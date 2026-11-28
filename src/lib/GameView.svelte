@@ -579,6 +579,9 @@
 	$: armBattleFallback(battleSplashing ? battleNews?.id ?? null : null);
 	function armBattleFallback(id: string | null) { if (id) setTimeout(() => (battleDoneId = id), 5000); } // if the splash never reports back
 	$: battle = battleSplashing ? null : $ms.battle ?? null;
+	let bbMin = false; // the battle panel folded to a pill (phones: it covered the minions and the piece toolbar)
+	let bbKey = '';
+	$: { const k = battle ? `${$ms.round}:${battle.loser}` : ''; if (k !== bbKey) { bbKey = k; bbMin = false; } }
 	$: battleMarks = battle ? Object.values($ms.pieces ?? {}).filter((p) => canBattleRemove($ms, p.id)).map((p) => ({ hex: p.hex, r: 0, team: battle?.loser ?? 'orange', color: '' })) : []; // the losing team's own colour
 	$: iChooseBattle = !!battle && (iAmHost || (iPlay && myTeam === battle.loser));
 	// a minion left outside the battle zone with several ways back: its team (or the host) picks the space
@@ -1375,7 +1378,7 @@
 
 <svelte:window on:keydown={(e) => { if (e.key !== 'Escape') return; if (wheelOpen) { wheelOpen = false; heroFx = null; } else if (lobbyOpen) lobbyOpen = false; else if (confirmLeave) confirmLeave = false; else if (ringAsk) ringDone(); else { pendingSpawn = null; pendingToken = null; pendingDouble = null; pingArmed = false; if (clearing) cancelClear(); } }} bind:innerWidth={winW} bind:innerHeight={winH} />
 
-<div class="gamewrap" bind:clientWidth={wrapW} bind:clientHeight={wrapH} class:sea={boardLook === 'island' && !boardTheme} class:paper={boardTheme === 'ink'} class:dsea={boardTheme === 'doodle'} class:mob={mobile} class:p2={phone2} class:land class:notchl={notch === 'l'} class:notchr={notch === 'r'} class:lshut={lShut} class:rshut={rShut} class:h2={hud2} class:dashfull={!mobile && !hud2 && lay.underHud} style={mobile ? '' : layoutVars(lay) + (hud2 ? `; --dh:${88 * lay.s}px` : '')}>
+<div class="gamewrap" bind:clientWidth={wrapW} bind:clientHeight={wrapH} class:sea={boardLook === 'island' && !boardTheme} class:paper={boardTheme === 'ink'} class:dsea={boardTheme === 'doodle'} class:mob={mobile} class:p2={phone2} class:land class:notchl={notch === 'l'} class:notchr={notch === 'r'} class:lshut={lShut} class:rshut={rShut} class:h2={hud2} class:bbon={!!battle && !bbMin} class:dashfull={!mobile && !hud2 && lay.underHud} style={mobile ? '' : layoutVars(lay) + (hud2 ? `; --dh:${88 * lay.s}px` : '')}>
 	{#if $ms.wonBy}
 		<button class="placehint won" on:click={() => (victoryClosed = false)} title="Show the victory screen again">🏆 {teamName($ms.wonBy.team)} win — {$ms.wonBy.reason}</button>
 	{:else if clearing}
@@ -1388,7 +1391,12 @@
 		</div>
 	{:else if battle && !pendingToken && !pendingRespawn && !(mobile && pendingSpawn)}
 		<!-- the battle's removal step: who removes how many of THEIR OWN minions, impossible to miss -->
+		{#if bbMin}
+			<!-- folded: a small pill, tap to open the panel again -->
+			<button class="bbpill" style="--lc:{battle.loser === 'blue' ? '#2f7fe6' : '#ef7d22'}; --lt:{battle.loser === 'blue' ? '#8cc0ff' : '#ffb27a'}" on:click={() => (bbMin = false)} title="Show the minion battle">⚔ <b>{teamName(battle.loser)}</b> remove <b>{battle.remove}</b> ▾</button>
+		{:else}
 		<div class="battlebox" style="--lc:{battle.loser === 'blue' ? '#2f7fe6' : '#ef7d22'}; --lt:{battle.loser === 'blue' ? '#8cc0ff' : '#ffb27a'}">
+			<button class="bbx" on:click={() => (bbMin = true)} title="Fold away — tap your glowing minions on the board" aria-label="Fold away">▴</button>
 			<div class="bbhead">⚔ Minion battle · <b class="to">Atlanteans {battle.orange}</b> : <b class="tb">{battle.blue} Titans</b></div>
 			<div class="bbmain">
 				<span>The <b class="lt">{teamName(battle.loser)}</b> remove <b class="n">{battle.remove}</b> of their own minion{battle.remove === 1 ? '' : 's'}</span>
@@ -1401,6 +1409,7 @@
 				<div class="bbsub">Waiting for the {teamName(battle.loser)} to remove {battle.remove === 1 ? 'a minion' : `${battle.remove} minions`}…</div>
 			{/if}
 		</div>
+		{/if}
 	{:else if (outgoing.length || hostWatch.length) && !pendingToken && !pendingRespawn}
 		<div class="placehint atk">
 			{#each outgoing as [t, a] (t)}
@@ -2130,6 +2139,21 @@
 	.bbpips { display: flex; gap: 4px; }
 	.bbpips i { width: 12px; height: 12px; border-radius: 50%; background: var(--lt); box-shadow: 0 0 8px var(--lc); }
 	.bbsub { font-size: .78rem; color: #cbd5e1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+	/* taps go through the panel to the board (only its buttons take them) */
+	.battlebox { pointer-events: none; } .battlebox :is(button) { pointer-events: auto; }
+	.bbx { position: absolute; top: 4px; right: 6px; width: 26px; height: 26px; border-radius: 50%; font: inherit; font-size: .8rem; line-height: 1; cursor: pointer; color: #f6ead2; background: rgba(11, 16, 26, .6); border: 1px solid var(--lt); }
+	.bbpill { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 9; font: inherit; font-size: .82rem; padding: 5px 14px; border-radius: 999px; cursor: pointer; white-space: nowrap; color: #f6ead2;
+		background: linear-gradient(180deg, color-mix(in srgb, var(--lc) 35%, rgba(11, 16, 26, .95)), rgba(11, 16, 26, .95)); border: 2px solid var(--lc); }
+	.bbpill b { font-weight: normal; color: var(--lt); }
+	.gamewrap.h2 .bbpill { top: calc(176px * var(--uis, 1)); z-index: 10; }
+	.gamewrap.mob .bbpill { top: 118px; }
+	.gamewrap.land .bbpill { top: 62px; left: calc(var(--lw) + (100% - var(--lw) - var(--rw)) / 2); }
+	/* phones: a compact panel, and the piece toolbar (For the battle) below it and above it */
+	.gamewrap.mob .battlebox { gap: 2px; padding: 6px 34px 8px 10px; }
+	.gamewrap.mob .battlebox .bbhead { font-size: .6rem; letter-spacing: .12em; }
+	.gamewrap.mob .battlebox .bbsub { font-size: .7rem; gap: 6px; }
+	.gamewrap.mob.bbon .pietool { top: 226px; z-index: 11; }
+	.gamewrap.land.bbon .pietool { top: 150px; }
 	.bbauto { font: inherit; font-size: .74rem; padding: 3px 12px; border-radius: 999px; cursor: pointer; color: #fff; background: color-mix(in srgb, var(--lc) 55%, transparent); border: 1px solid var(--lt); }
 	.placehint.lifeout { top: auto; bottom: 120px; border-color: rgba(240, 200, 120, .8); }
 	button.placehint.won { font: inherit; cursor: pointer; }
@@ -2406,7 +2430,7 @@
 	.gamewrap.mob .aktitle { font-size: 18px; }
 	.gamewrap.mob .pietool, .gamewrap.mob .placehint { top: 124px; max-width: 94vw; }
 	.gamewrap.mob .pietool { top: 172px; }
-	.gamewrap.mob .battlebox { top: 118px; min-width: 0; width: 94vw; padding: 8px 10px; } .gamewrap.mob .bbmain { font-size: 1rem; }
+	.gamewrap.mob .battlebox { top: 118px; min-width: 0; width: 94vw; padding: 6px 34px 8px 10px; } .gamewrap.mob .bbmain { font-size: 1rem; }
 	/* phone toolbar: everything stays inside the pill — the label gives way first */
 	.gamewrap.mob .pietool { gap: 6px; padding: 5px 6px 5px 10px; box-sizing: border-box; }
 	.gamewrap.mob .pietxt { min-width: 0; flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.72rem; }
