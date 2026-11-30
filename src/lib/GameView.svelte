@@ -11,6 +11,7 @@
 	const guardIcon = schoolIcon('abjuration');
 	import DefeatSplash from '$lib/DefeatSplash.svelte';
 	import BattleSplash from '$lib/BattleSplash.svelte';
+	import ForfeitAsk from '$lib/hud2/ForfeitAsk.svelte';
 	import NebkherSplash from '$lib/hud2/NebkherSplash.svelte';
 	import EmmittSplash from '$lib/hud2/EmmittSplash.svelte';
 	import IgnatiaSplash from '$lib/hud2/IgnatiaSplash.svelte';
@@ -147,6 +148,14 @@
 	$: myTeam = teamForSeat(mySeat, $ms.seats);
 	$: orientation = myTeam === 'orange' ? 180 : 0;
 	// splashes are drawn from your side: your team on the right (spectators watch as blue)
+	// forfeit vote (match.ts applyForfeit): only the voting team sees it
+	$: seatedMe = mySeat >= 0 && mySeat < $ms.seats;
+	$: ffVote = $ms.forfeit && seatedMe && $ms.forfeit.team === myTeam && !$ms.wonBy ? $ms.forfeit : null;
+	$: ffLobby = (!seatedMe || $ms.wonBy ? 'off' : ffVote ? 'asked' : 'can') as 'off' | 'can' | 'asked';
+	$: ffMembers = ffVote ? Object.entries($ms.seatMap ?? {}).filter(([seat]) => teamForSeat(Number(seat), $ms.seats) === ffVote.team)
+		.map(([, v]) => ({ id: v.id, name: v.name, color: colorHex($players.find((p) => p.id === v.id)?.color ?? ''), yes: ffVote.votes.includes(v.id) })) : [];
+	$: ffAsker = ffVote ? ($ms.seatMap ? Object.values($ms.seatMap).find((v) => v.id === ffVote.by)?.name : null) ?? 'A teammate' : '';
+	const forfeitVote = (yes: boolean) => session.cardAction({ kind: 'forfeit', pid: clientId, yes });
 	$: viewTeam = (mySeat >= 0 && mySeat < $ms.seats ? myTeam : 'blue') as Team;
 	$: iAmHost = $ms.host === clientId;
 	// a WATCHER (no seat, not the host) only watches: they can look around the board, read cards and the log, and ask
@@ -1478,6 +1487,7 @@
 			<button class="spcancel" on:click={cancelPlace}>Cancel</button>
 		</div>
 	{/if}
+	{#if ffVote}<ForfeitAsk asker={ffAsker} members={ffMembers} voted={ffVote.votes.includes(clientId)} {mobile} onVote={forfeitVote} />{/if}
 	{#if $ms.wonBy && !victoryClosed && !victoryHold}
 		<VictorySplash team={$ms.wonBy.team} reason={$ms.wonBy.reason} myTeam={mySeat >= 0 && mySeat < $ms.seats ? myTeam : null} {mobile} onClose={() => (victoryClosed = true)} round={$ms.round} stats={gameStats} />
 	{/if}
@@ -1665,7 +1675,7 @@
 		{#if lobbyOpen}
 			<GameLobby {room} conn={connLabel($status)} connClass={$status} seats={seatRows} watchers={spectators} requests={seatRequests} host={iAmHost} {clientId} {mySeat} myRequest={myRequestSeat}
 				colorOf={(id) => colorHex($players.find((p) => p.id === id)?.color ?? '')}
-				onKick={kickSeat} onSit={requestSeat} onResolve={resolveSeat} onGive={giveSeat} hostId={$ms.host} onHost={passHost} onDeck={mobile ? null : openDeckFor} onRunes={openRunesFor} onGold={openGoldFor} onBook={openBookFor} touchDrag={!!$ms.touchDrag} onTouchDrag={setTouchDrag} onLeave={() => { lobbyOpen = false; askLeave(); }} onEnd={endGame} onClose={() => (lobbyOpen = false)} />
+				onKick={kickSeat} onSit={requestSeat} onResolve={resolveSeat} onGive={giveSeat} hostId={$ms.host} onHost={passHost} onDeck={mobile ? null : openDeckFor} onRunes={openRunesFor} onGold={openGoldFor} onBook={openBookFor} touchDrag={!!$ms.touchDrag} onTouchDrag={setTouchDrag} onLeave={() => { lobbyOpen = false; askLeave(); }} forfeit={ffLobby} onForfeit={() => { lobbyOpen = false; forfeitVote(true); }} onEnd={endGame} onClose={() => (lobbyOpen = false)} />
 		{/if}
 	{/if}
 
@@ -1805,7 +1815,7 @@
 		{#if lobbyOpen}
 			<GameLobby phone {room} conn={connLabel($status)} connClass={$status} seats={seatRows} watchers={spectators} requests={seatRequests} host={iAmHost} {clientId} {mySeat} myRequest={myRequestSeat}
 				colorOf={(id) => colorHex($players.find((p) => p.id === id)?.color ?? '')} {log} canUndo={$canUndo} onUndo={() => session.undo()}
-				onKick={kickSeat} onSit={requestSeat} onResolve={resolveSeat} onGive={giveSeat} hostId={$ms.host} onHost={passHost} onDeck={mobile ? null : openDeckFor} onRunes={openRunesFor} onGold={openGoldFor} onBook={openBookFor} touchDrag={!!$ms.touchDrag} onTouchDrag={setTouchDrag} onLeave={() => { lobbyOpen = false; askLeave(); }} onEnd={endGame} onClose={() => (lobbyOpen = false)} />
+				onKick={kickSeat} onSit={requestSeat} onResolve={resolveSeat} onGive={giveSeat} hostId={$ms.host} onHost={passHost} onDeck={mobile ? null : openDeckFor} onRunes={openRunesFor} onGold={openGoldFor} onBook={openBookFor} touchDrag={!!$ms.touchDrag} onTouchDrag={setTouchDrag} onLeave={() => { lobbyOpen = false; askLeave(); }} forfeit={ffLobby} onForfeit={() => { lobbyOpen = false; forfeitVote(true); }} onEnd={endGame} onClose={() => (lobbyOpen = false)} />
 		{/if}
 	{/if}
 	{#if mobile}

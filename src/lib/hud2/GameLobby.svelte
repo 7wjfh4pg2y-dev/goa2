@@ -50,6 +50,14 @@
 		if (!endArm) { endArm = true; if (endT) clearTimeout(endT); endT = setTimeout(() => (endArm = false), 3000); return; }
 		endArm = false; onEnd();
 	}
+	/** a seated player: ask the team to forfeit (tap, then tap again); 'asked' = a vote of this team is running */
+	export let forfeit: 'off' | 'can' | 'asked' = 'off';
+	export let onForfeit: () => void = () => {};
+	let ffArm = false, ffT: ReturnType<typeof setTimeout> | null = null;
+	function ffTap() {
+		if (!ffArm) { ffArm = true; if (ffT) clearTimeout(ffT); ffT = setTimeout(() => (ffArm = false), 3000); return; }
+		ffArm = false; onForfeit();
+	}
 	export let onClose: () => void = () => {};
 	/** the phone's ☰: the whole screen, with the log (newest first) and the host's Undo */
 	export let phone = false;
@@ -109,6 +117,7 @@
 		<div class="gopt"><small>Touch screens</small><span class="gopth">{touchDrag ? 'Drag pieces straight away' : 'Move, then tap a hex — a drag pans the board'}</span>{#if host && onTouchDrag}<button class="gok" class:on={touchDrag} on:click={() => onTouchDrag?.(!touchDrag)} title="Let phone and tablet players drag pieces (off: they pick a piece, tap Move, then tap a hex)">{touchDrag ? 'Dragging on' : 'Dragging off'}</button>{/if}</div>
 		<div class="gfoot">
 			<button class="gleave" class:half={host} on:click={onLeave}>Leave</button>
+			{#if forfeit !== 'off'}<button class="gff" class:arm={ffArm} disabled={forfeit === 'asked'} on:click={ffTap} title="Ask your team to forfeit — everyone on it must agree, then the other team wins">{forfeit === 'asked' ? 'Vote running' : ffArm ? 'Tap to ask' : 'Forfeit'}</button>{/if}
 			{#if host}<button class="gend" class:arm={endArm} on:click={endTap}>{endArm ? 'Tap again to end' : 'End game'}</button>{/if}
 		</div>
 	</div>
@@ -181,7 +190,10 @@
 	.gll p b { font-weight: 400; color: #f4dfa8; }
 	.gll .none { color: #8a9fb3; }
 	.gfoot { align-self: stretch; display: flex; gap: 8px; }
-	.gleave.half { flex: 0 0 calc(50% - 4px); }
+	.gleave.half { flex: 1; }
+	.gff { flex: 1; height: 38px; border-radius: 12px; font: inherit; font-size: 14px; cursor: pointer; color: #f3d9d4; background: rgba(60, 18, 18, .85); border: 1px solid #a8483c; white-space: nowrap; }
+	.gff.arm { color: #fff; background: linear-gradient(180deg, #e5484d, #8f1d1d); border-color: #ffb4a8; }
+	.gff:disabled { opacity: .55; cursor: default; }
 	.gend { flex: 1; height: 38px; border-radius: 12px; font: inherit; font-size: 14px; cursor: pointer; color: #2a1c06; border: 1px solid #f9ebc6; background: linear-gradient(180deg, #f6e2ad, #d8b36a 50%, #b98e42); }
 	.gend.arm { color: #fff; border-color: #ffb4a8; background: linear-gradient(180deg, #e5484d, #8f1d1d); }
 	.gleave { flex: 1; height: 38px; border-radius: 12px; font-size: 14px; color: #fff; background: linear-gradient(180deg, #c2412f, #8f2a1c); border: 0; cursor: pointer; }
