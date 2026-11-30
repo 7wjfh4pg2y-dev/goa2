@@ -90,7 +90,7 @@ export type CardReq =
 	| { kind: 'claim'; pid: string } // a tied player takes the card acting now from a teammate (the team's choice)
 	| { kind: 'hurry'; pid: string; target: string } // Hanu's Hurry up! (acting): the target's unresolved card goes to printed initiative 11
 	| { kind: 'save'; pid: string; idx?: number } // Brogan's Shield / Bolster / Fortify: discard idx to keep the defeated minion; no idx = let it fall (autocards)
-	| { kind: 'forfeit'; pid: string; yes: boolean } // a vote to forfeit: the first yes asks the team, every teammate's yes ends the game, one no calls it off
+	| { kind: 'forfeit'; pid: string; yes: boolean; for?: string } // a vote to forfeit: the first yes asks the team, every teammate's yes ends the game, one no calls it off; for = the host votes for an away member
 	| { kind: 'gift'; pid: string; target: string } // War Drummer / Master Skald (acting): the coins to a friendly hero in range (autocards)
 
 /** a card request on the wire: who sent it and its place in their sequence (see hostApplyReq) */
@@ -258,7 +258,7 @@ function applyCardReqBase(s: MatchState, req: Exclude<CardReq, PowerReq>): Parti
 		return { acting: { key, idx: at + 1, done, pin: done } }
 	}
 	// a tied player claims the card acting now from their teammate (the team chooses who goes first)
-	if (req.kind === 'forfeit') return applyForfeit(s, req.pid, req.yes)
+	if (req.kind === 'forfeit') return applyForfeit(s, req.pid, req.yes, req.for)
 	if (req.kind === 'save') return resolveSave(s, req.pid, req.idx)
 	if (req.kind === 'gift') {
 		const by = actorOf(s), c = actingCard(s, req.pid, by), g = giftOffer(s, req.pid, c), mark = markOf(s, actingIdx(s))
@@ -1811,7 +1811,8 @@ export function joinMatch(
 		if (req.kind === 'power' && req.op === 'nkCrack' && patch.power && local.power?.[req.pid]?.crack?.key !== (patch.power as Record<string, PowerState>)[req.pid]?.crack?.key) note(req.pid, `splits the board in two (${heroCards(NEB)[local.cards?.[req.pid]?.pending ?? -1]?.name ?? 'Crack in Reality'})`)
 		if (req.kind === 'power' && req.op === 'ignatiaFlip' && patch.tieBreaker) note(req.pid, `flips the tie-breaker coin to the ${teamName(patch.tieBreaker)} (Chaos Incarnate)`)
 		if (req.kind === 'forfeit' && 'forfeit' in patch) {
-			if (patch.wonBy) note(req.pid, `agrees — the ${teamName(patch.wonBy.team === 'orange' ? 'blue' : 'orange')} forfeit. The ${teamName(patch.wonBy.team)} win!`)
+			if (patch.wonBy && req.for && req.for !== req.pid) note(req.pid, `forfeits for ${nameOf(req.for)} (away, host) — the ${teamName(patch.wonBy.team === 'orange' ? 'blue' : 'orange')} forfeit. The ${teamName(patch.wonBy.team)} win!`)
+			else if (patch.wonBy) note(req.pid, `agrees — the ${teamName(patch.wonBy.team === 'orange' ? 'blue' : 'orange')} forfeit. The ${teamName(patch.wonBy.team)} win!`)
 		}
 		if (req.kind === 'removeHero' && patch.defeated) note(req.pid, 'took their hero off the board — back with their next card')
 		if (req.kind === 'power' && req.op === 'rzSpawn' && patch.pieces) note(req.pid, 'spawns a double (Stunt Doubles)')
@@ -2152,8 +2153,11 @@ export function teamMembers(s: Pick<MatchState, 'seatMap' | 'seats'>, team: Team
 /** A forfeit vote: yes from a member starts or joins the team's vote, and once every member has said yes the other
  *  team wins ('<Team> forfeited' — the Hall files any win that isn't a throne / final push / Life as Forfeit). No
  *  from a member calls the vote off. One vote at a time; nothing once the game is won. */
-export function applyForfeit(s: MatchState, pid: string, yes: boolean): Partial<MatchState> {
+export function applyForfeit(s: MatchState, by: string, yes: boolean, forId?: string): Partial<MatchState> {
 	if (s.wonBy) return {}
+	// the host may vote for an away member (the UI offers it only on away seats)
+	if (forId && forId !== by && by !== s.host) return {}
+	const pid = forId || by
 	const team = teamOf(s, pid)
 	if (!team) return {}
 	const members = teamMembers(s, team)

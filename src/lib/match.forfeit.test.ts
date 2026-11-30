@@ -36,6 +36,15 @@ describe('forfeit', () => {
 		s = apply(s, 'sam', true)
 		expect(s.wonBy?.team).toBe('orange')
 	})
+	it('the host votes for an away member; nobody else may', () => {
+		const h = { ...base(), host: 'mo' } as MatchState
+		expect(applyForfeit(h, 'zara', true, 'priya')).toEqual({}) // not the host
+		let s = apply(h, 'zara', true)
+		s = { ...s, ...applyForfeit(s, 'mo', true, 'priya') } as MatchState // the host (on the other team) for away Priya
+		expect(s.wonBy).toEqual({ team: 'blue', reason: 'Atlanteans forfeited' })
+		const t = { ...h, ...applyForfeit(h, 'mo', true, 'zara') } as MatchState // the host can start it for an away player too
+		expect(t.forfeit).toMatchObject({ team: 'orange', votes: ['zara'] })
+	})
 	it('does nothing once the game is won or for a watcher', () => {
 		expect(applyForfeit({ ...base(), wonBy: { team: 'blue', reason: 'x' } }, 'zara', true)).toEqual({})
 		expect(applyForfeit(base(), 'watcher', true)).toEqual({})

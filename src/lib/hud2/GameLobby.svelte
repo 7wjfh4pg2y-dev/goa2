@@ -58,6 +58,14 @@
 		if (!ffArm) { ffArm = true; if (ffT) clearTimeout(ffT); ffT = setTimeout(() => (ffArm = false), 3000); return; }
 		ffArm = false; onForfeit();
 	}
+	/** the host: forfeit for an away member ('yes' = already agreed in the running vote); tap, then tap again */
+	export let ffAway: Record<string, 'can' | 'yes'> = {};
+	export let onForfeitFor: (id: string) => void = () => {};
+	let ffFor = '', ffForT: ReturnType<typeof setTimeout> | null = null;
+	function ffForTap(id: string) {
+		if (ffFor !== id) { ffFor = id; if (ffForT) clearTimeout(ffForT); ffForT = setTimeout(() => (ffFor = ''), 3000); return; }
+		ffFor = ''; onForfeitFor(id);
+	}
 	export let onClose: () => void = () => {};
 	/** the phone's ☰: the whole screen, with the log (newest first) and the host's Undo */
 	export let phone = false;
@@ -82,6 +90,7 @@
 							<span class="gn"><b>{s.hero ? heroById(s.hero)?.name ?? '' : 'Open seat'}</b><em>{s.name || '—'}{s.id === clientId ? ' · you' : !s.present && s.name ? ' · away' : ''}{s.id && s.id === hostId ? ' · host' : ''}</em></span>
 							{#if host && onDeck && s.id && s.hero}<button class="gok deck" on:click={() => { onDeck?.(s.id); onClose(); }} title="Edit {s.name || 'their'}'s deck — level up / down, free">Deck</button>{/if}{#if host && onRunes && s.id && s.hero === 'snorri'}<button class="gok deck" on:click={() => { onRunes?.(s.id); onClose(); }} title="Set {s.name || 'their'}'s runes">Runes</button>{/if}{#if host && onGold && s.id && s.hero === 'takahide'}<button class="gok deck" on:click={() => { onGold?.(s.id); onClose(); }} title="Swap {s.name || 'their'}'s gold card">Gold</button>{/if}{#if host && onBook && s.id && s.hero === 'gydion'}<button class="gok deck" on:click={() => { onBook?.(s.id); onClose(); }} title="Fix {s.name || 'their'}'s spellbook">Book</button>{/if}
 							{#if host && onHost && s.present && s.id && s.id !== clientId}<button class="gok hostb" class:arm={hostArm === s.id} on:click={() => hostTap(s.id)} title="Make {s.name} the host">{hostArm === s.id ? 'Sure?' : 'Host'}</button>{/if}
+							{#if host && !s.present && s.id && ffAway[s.id]}{#if ffAway[s.id] === 'yes'}<span class="greq">Forfeit ✓</span>{:else}<button class="gok ffb" class:arm={ffFor === s.id} on:click={() => ffForTap(s.id)} title="Forfeit for {s.name} (away) — their team must still all agree">{ffFor === s.id ? 'Sure?' : 'Forfeit'}</button>{/if}{/if}
 							{#if host && s.present && s.id && s.id !== clientId}<button class="gkick" on:click={() => onKick(s.id)}>Kick</button>{/if}
 							{#if host && giving && !s.present}<button class="gok give" on:click={() => { onGive(giving ?? '', s.seat); giving = null; }} title="Give this seat to {givingName}">Give</button>
 							{:else if mySeat < 0 && !s.present}
@@ -153,6 +162,8 @@
 	.gkick { color: #ffb4a8; border-color: rgba(194, 65, 47, 0.6); }
 	.gok { color: #86efac; border-color: rgba(34, 197, 94, 0.6); }
 	.gok:disabled { opacity: 0.4; cursor: default; }
+	.gok.ffb { color: #ffb4a8; border-color: rgba(229, 72, 77, 0.6); }
+	.gok.ffb.arm { color: #fff; background: #8f1d1d; }
 	.gok.hostb { color: #e9cf8e; border-color: rgba(216, 179, 106, 0.6); }
 	.gok.hostb.arm { color: #2a1c06; border-color: #f9ebc6; background: linear-gradient(180deg, #f6e2ad, #d8b36a); }
 	.gok.deck { color: #e9cf8e; border-color: rgba(216, 179, 106, 0.6); }
