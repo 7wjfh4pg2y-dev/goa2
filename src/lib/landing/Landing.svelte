@@ -282,7 +282,7 @@
 	.kb { position: absolute; inset: 0; transform: skewX(var(--sk)) scale(1.12); transform-origin: calc(50%) calc(var(--fy) * 100%); animation: kb 14s linear forwards; }
 	@keyframes kb { to { transform: skewX(var(--sk)) scale(1.02); } }
 	.kb img { position: absolute; top: 0; left: 50%; height: 100%; width: auto; max-width: none; transform: translateX(calc(var(--fx) * -100%)); filter: brightness(0.82) saturate(0.95); }
-	.vac { position: absolute; inset: 0; transform: skewX(var(--sk)); background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 30%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 26%, #061526), #03101e 75%); display: flex; align-items: flex-start; justify-content: center; padding-top: 13vh; }
+	.vac { position: absolute; top: 0; bottom: 0; left: -45%; right: -45%; transform: skewX(var(--sk)); background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 30%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 26%, #061526), #03101e 75%); display: flex; align-items: flex-start; justify-content: center; padding-top: 13vh; }
 	.vac.taken { background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 42%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 34%, #061526), #03101e 75%); }
 	.vin { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 0 8px; max-width: 100%; }
 	.vdot, .vplus { width: clamp(48px, 7vw, 84px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: clamp(22px, 3vw, 38px); }
