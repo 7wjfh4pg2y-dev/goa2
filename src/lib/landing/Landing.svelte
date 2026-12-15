@@ -1,0 +1,403 @@
+<script lang="ts">
+	// The first screen (the user's design, 2026-12: "Cinema doors"). START: one whole picture — the island with the
+	// crest over it. A tap: the crest gathers light, then the picture splits into slanted DOORS that slide apart
+	// (up / down in turn) onto CINEMA: the games on now, a game filling up, the latest finished games, each with
+	// its heroes' paintings as slanted strips behind its card. The doors are cut exactly where Cinema cuts the
+	// first item's strips (feed.ts panelCount: a room's SET-UP seats, a replay's players).
+	// Motion: transform / opacity only (the glow is a pre-glowed copy fading in); nothing runs once it has settled
+	// but the strips' slow drift and the rail's timer bar.
+	import { onDestroy, onMount } from 'svelte'
+	import { base } from '$app/paths'
+	import { heroAvatar, heroById, heroSplash, splashFace, HEROES } from '$lib/heroes'
+	import { warmSplashes } from '$lib/warmArt'
+	import { teamName } from '$lib/teams'
+	import { panelCount, stripBox, TEAM_HEX, type FeedItem, type FeedSeat } from './feed'
+
+	export let items: FeedItem[] = []
+	export let logo: string
+	/** paints the island into a canvas (SeaBackdrop.paintPicture) — the doors carry it */
+	export let paint: ((cv: HTMLCanvasElement, w: number, h: number) => Promise<boolean>) | null = null
+	/** show the doors first (false = straight onto Cinema, e.g. coming back from the menus) */
+	export let gate = true
+	export let mobile = false
+	export let gm = false
+	export let rejoining = ''
+	export let onCreate: () => void = () => {}
+	export let onJoin: (code?: string) => void = () => {}
+	export let onLearn: () => void = () => {}
+	export let onGM: () => void = () => {}
+	export let onReplay: (id: string) => void = () => {}
+	export let onOpened: () => void = () => {}
+
+	const ROT = 7000
+	const GLOW = 1100, OPEN = 1800, STAG = 120
+	const TURN = ['I', 'II', 'III', 'IV']
+	const SIDES: ('orange' | 'blue')[] = ['orange', 'blue']
+	const ZONE = ['the Atlantean beach', 'the centre', 'the Titan beach']
+	const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
+	let W = 0, H = 0
+	let phase: 'closed' | 'glow' | 'open' | 'done' = gate ? 'closed' : 'done'
+	let frozenN = 0
+	let isle = ''
+	let painted = ''
+	let timers: ReturnType<typeof setTimeout>[] = []
+
+	// when there's nothing on: six heroes, chosen once
+	const quiet: FeedItem = (() => {
+		const ids = HEROES.map((h) => h.id).sort(() => Math.random() - 0.5).slice(0, 6)
+		return { kind: 'replay', key: 'quiet', code: '', seats: ids.map((h, i) => ({ name: null, hero: h, color: TEAM_HEX[i < 3 ? 'orange' : 'blue'], team: i < 3 ? 'orange' : 'blue' })) }
+	})()
+	$: list = items.length ? items : [quiet]
+	$: isQuiet = !items.length
+
+	// ---- the doors -----------------------------------------------------------------------------------
+	$: n = phase === 'closed' ? panelCount(list) : frozenN || panelCount(list)
+	$: ang = (mobile ? 6 : 10) * Math.PI / 180
+	$: doors = W && H ? doorClips(n, W, H, ang) : []
+	function doorClips(n: number, W: number, H: number, a: number) {
+		const off = (H / 2) * Math.tan(a), w = (W - 4 * (n - 1)) / n
+		return Array.from({ length: n }, (_, k) => {
+			let x0 = k * (w + 4), x1 = x0 + w
+			if (k === 0) x0 = -off - 4; else x0 -= 2.5 // inner edges overlap: no seam ever shows
+			if (k === n - 1) x1 = W + off + 4; else x1 += 2.5
+			return `polygon(${x0 + off}px 0, ${x1 + off}px 0, ${x1 - off}px ${H}px, ${x0 - off}px ${H}px)`
+		})
+	}
+	// the island picture the doors carry: painted at the stage size (repainted when the size settles)
+	let paintT: ReturnType<typeof setTimeout> | null = null
+	$: if (gate && phase === 'closed' && W && H && paint) schedulePaint(W, H)
+	function schedulePaint(w: number, h: number) {
+		const k = `${w}x${h}`
+		if (k === painted) return
+		if (paintT) clearTimeout(paintT)
+		paintT = setTimeout(async () => {
+			const cv = document.createElement('canvas')
+			try {
+				if (paint && (await paint(cv, w, h))) { isle = cv.toDataURL('image/jpeg', 0.86); painted = k }
+			} catch { /* the doors stay plain navy */ }
+		}, isle ? 250 : 0)
+	}
+
+	function open() {
+		if (phase !== 'closed') return
+		frozenN = panelCount(list)
+		c = 0
+		if (reduce) { finish(); return }
+		phase = 'glow'
+		timers.push(setTimeout(() => (phase = 'open'), GLOW))
+		timers.push(setTimeout(() => (cardIn = true), GLOW + 1500))
+		timers.push(setTimeout(finish, GLOW + OPEN + STAG * n))
+	}
+	function finish() { phase = 'done'; cardIn = true; restart(); onOpened() }
+	const doorDelay = (k: number) => 120 + Math.abs(k - (n - 1) / 2) * STAG
+
+	// ---- cinema --------------------------------------------------------------------------------------
+	let c = 0
+	let cardIn = !gate
+	let rot: ReturnType<typeof setInterval> | null = null
+	let still = true // the first set of strips shows without sweeping in (the doors reveal it)
+	$: if (c >= list.length) c = 0
+	$: shown = list[c] ?? quiet
+	function show(i: number) { c = (i + list.length) % list.length; still = false; restart() }
+	function restart() {
+		if (rot) clearInterval(rot)
+		rot = setInterval(() => { if (list.length > 1) { c = (c + 1) % list.length; still = false } }, ROT)
+	}
+	$: warm(list)
+	function warm(l: FeedItem[]) { const ids = [...new Set(l.flatMap((it) => it.seats.map((s) => s.hero).filter(Boolean)))] as string[]; if (ids.length) warmSplashes(ids) }
+
+	function stripIn(_: Element, { k, skip }: { k: number; skip: boolean }) {
+		if (skip || reduce) return { duration: 0 }
+		const dy = k % 2 ? -100 : 100
+		return { duration: 900, delay: k * 90, css: (t: number) => { const e = 1 - Math.pow(1 - t, 3); return `transform: skewX(calc(-1 * var(--sk))) translateY(${(1 - e) * dy}%); opacity: ${Math.min(1, t * 2)}` } }
+	}
+	function setOut(_n: Element) { return reduce ? { duration: 0 } : { duration: 700, css: (t: number) => `opacity: ${t}` } }
+
+	const names = (it: FeedItem, team: 'orange' | 'blue') => it.seats.filter((s) => s.team === team && s.name).map((s) => s.name).join(' & ')
+	const seated = (it: FeedItem) => it.seats.filter((s) => s.name).length
+	const faceX = (h: string | null) => (h ? splashFace(h)[0] : 0.5)
+	const faceY = (h: string | null) => (h ? splashFace(h)[1] : 0.4)
+	function sub(it: FeedItem): string {
+		if (it.kind === 'replay') return [it.rounds ? `${it.rounds} rounds` : '', `${it.seats.length / 2} v ${it.seats.length / 2}`, when(it.endedAt)].filter(Boolean).join(' · ')
+		if (it.phase === 'lobby') return `${seated(it)} of ${it.seats.length} seated · ${it.seats.length / 2} v ${it.seats.length / 2}`
+		if (it.phase === 'draft') return 'Hero select'
+		return `Round ${it.round ?? 1}${it.turn ? ' · Turn ' + TURN[it.turn - 1] : ''}${it.lane != null ? ' · battle at ' + ZONE[it.lane] : ''}`
+	}
+	function when(iso?: string | null): string {
+		if (!iso) return ''
+		const d = new Date(iso), now = new Date()
+		const days = Math.floor((new Date(now.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86400000)
+		return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? d.toLocaleDateString(undefined, { weekday: 'long' }) : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+	}
+	const tab = (it: FeedItem) => (it.kind === 'mine' ? 'Yours' : it.kind === 'live' ? 'Live' : it.kind === 'open' ? 'Open' : 'Replay')
+	const tabName = (it: FeedItem) => (it.kind === 'replay' ? when(it.endedAt) || it.code : it.code)
+	const heroTitle = (s: FeedSeat) => (s.hero ? `${s.name ? s.name + ' · ' : ''}${heroById(s.hero)?.name ?? ''}` : s.name ?? 'Open seat')
+	const pipsOf = (n: number, max: number) => Array.from({ length: max }, (_, i) => i < n)
+
+	function onKey(e: KeyboardEvent) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open() } }
+	onMount(() => { if (!gate) restart() })
+	onDestroy(() => { timers.forEach(clearTimeout); if (rot) clearInterval(rot); if (paintT) clearTimeout(paintT) })
+</script>
+
+<div class="landing" class:mobile bind:clientWidth={W} bind:clientHeight={H}>
+	<!-- CINEMA: the strips -->
+	<div class="strips" class:dim={phase !== 'done' && !cardIn}>
+		{#key shown.key}
+			<div class="set" out:setOut>
+				{#each shown.seats as s, k (k)}
+					{@const b = stripBox(k, shown.seats.length)}
+					<div class="s" class:empty={!s.hero} style:left={b.left} style:width={b.width} style:--c={s.color} in:stripIn|global={{ k, skip: still }}>
+						{#if s.hero}
+							<span class="kb" style:--fx={faceX(s.hero)} style:--fy={faceY(s.hero)}><img src={heroSplash(s.hero)} alt="" style:--fx={faceX(s.hero)} /></span>
+						{:else}
+							<span class="vac" class:taken={!!s.name} style:--t={TEAM_HEX[s.team]}>
+								<span class="vin">
+									{#if s.name}<i class="vdot" style:--c={s.color}>{s.name.slice(0, 1)}</i><span class="vn">{s.name}</span><span class="vs">Seated</span>
+									{:else}<i class="vplus">+</i><span class="vn">{mobile ? 'Open' : 'Open seat'}</span><span class="vs">{teamName(s.team)}</span>{/if}
+								</span>
+							</span>
+						{/if}
+					</div>
+				{/each}
+			</div>
+		{/key}
+	</div>
+	<div class="vig"></div>
+
+	<button class="corner" aria-label="Guards of Atlantis II"><img src={logo} alt="" /></button>
+	<button class="gmlink" class:in={cardIn} on:click={onGM}>{gm ? 'GM tools' : 'GM'}</button>
+
+	<!-- the game's card -->
+	<div class="cardw" class:in={cardIn}>
+		{#key shown.key}
+			<div class="cc">
+				{#if isQuiet}
+					<span class="k">All quiet</span>
+					<div class="ttl small">No games on right now</div>
+					<div class="sub">Start one and it shows up here for everyone.</div>
+					<div class="row"><button class="go fill" on:click={onCreate}>Start a game</button></div>
+				{:else}
+					<span class="k {shown.kind}"><span class="glow"></span>{shown.kind === 'mine' ? 'Your game · live' : shown.kind === 'live' ? 'Live' : shown.kind === 'open' ? `${shown.seats.length - seated(shown)} seat${shown.seats.length - seated(shown) === 1 ? '' : 's'} open` : 'Finished'}</span>
+					{#if shown.kind === 'replay'}
+						<div class="ttl small">{#if shown.winner}<span class={shown.winner === 'orange' ? 'or' : 'bl'}>{teamName(shown.winner)}</span> won{:else}Game over{/if}</div>
+						{#if shown.reason}<div class="sub">{shown.reason}</div>{/if}
+					{:else}
+						<div class="ttl">{shown.code}</div>
+					{/if}
+					<div class="sub">{sub(shown)}</div>
+					<div class="teams">
+						{#each SIDES as t, i}
+							{#if i}<span class="v">v</span>{/if}
+							<div>
+								<div class="fcs">
+									{#each shown.seats.filter((s) => s.team === t) as s}
+										{#if s.hero}<i class="fc" title={heroTitle(s)} style:--c={s.color} style:background-image="url({heroAvatar(s.hero)})"></i>
+										{:else if s.name}<i class="fc nh" title={s.name} style:--c={s.color}>{s.name.slice(0, 1)}</i>
+										{:else}<i class="fc vacf" title="Open seat"></i>{/if}
+									{/each}
+								</div>
+								<div class="tn {t === 'orange' ? 'or' : 'bl'}">{names(shown, t) || teamName(t)}</div>
+							</div>
+						{/each}
+					</div>
+					{#if shown.life && shown.lifeMax}
+						<div class="life">Life
+							<span class="pips">{#each pipsOf(shown.life[0], shown.lifeMax) as on}<i class:off={!on} style:--c="var(--or)"></i>{/each}</span>
+							<span class="pips">{#each pipsOf(shown.life[1], shown.lifeMax) as on}<i class:off={!on} style:--c="var(--bl)"></i>{/each}</span>
+						</div>
+					{/if}
+					<div class="row">
+						{#if shown.kind === 'mine'}<button class="go fill" on:click={() => onJoin(shown.code)}>Rejoin</button>
+						{:else if shown.kind === 'live'}<button class="go" on:click={() => onJoin(shown.code)}>Watch</button>
+						{:else if shown.kind === 'open'}<button class="go fill" on:click={() => onJoin(shown.code)}>Take a seat</button>
+						{:else if gm && shown.gameId}<button class="go fill" on:click={() => onReplay(shown.gameId ?? '')}>▶ Watch the replay</button>{/if}
+					</div>
+				{/if}
+			</div>
+		{/key}
+	</div>
+
+	{#if !isQuiet && list.length > 1}
+		<div class="rail" class:in={cardIn}>
+			{#each list.slice(0, 5) as it, i (it.key)}
+				<button class:on={i === c} on:click={() => show(i)}>
+					<span class="k {it.kind}">{tab(it)}</span><b>{tabName(it)}</b>
+					{#if i === c && phase === 'done'}{#key c + ':' + shown.key}<i style:--rot="{ROT}ms"></i>{/key}{/if}
+				</button>
+			{/each}
+		</div>
+	{/if}
+
+	<nav class="nav" class:in={cardIn}>
+		<button class="main" on:click={onCreate}>Create a game</button>
+		<button on:click={() => onJoin()}>Join</button>
+		<button on:click={onLearn}>Learn</button>
+		<a href={base + '/heroes'}>Heroes</a>
+	</nav>
+
+	{#if rejoining}<div class="rejoin">Rejoining room {rejoining}…</div>{/if}
+
+	<!-- START: the doors -->
+	{#if phase !== 'done'}
+		<div class="gate" class:glowing={phase !== 'closed'} class:opening={phase === 'open'} role="button" tabindex="0" aria-label="Enter Guards of Atlantis II" on:click={open} on:keydown={onKey}>
+			{#each doors as clip, k}
+				<div class="door" style:--d="{doorDelay(k)}ms" style:--dir={k % 2 ? -1 : 1} style:--od="{OPEN}ms">
+					<div class="face" style:clip-path={clip}>
+						{@render face()}
+					</div>
+				</div>
+			{/each}
+			{#if phase === 'closed' || phase === 'glow'}<div class="door whole"><div class="face">{@render face()}</div></div>{/if}
+			<div class="hint" class:gone={phase !== 'closed'}><span class="dk">Click</span><span class="ph">Tap</span> the crest</div>
+		</div>
+	{/if}
+</div>
+
+{#snippet face()}
+	{#if isle}<img class="isle" src={isle} alt="" />{/if}
+	<div class="shade"></div>
+	<div class="halo"></div>
+	<div class="glw"></div>
+	<div class="gc"><img src={logo} alt="" /><img class="lit" src={logo} alt="" /></div>
+	<div class="shine"></div>
+{/snippet}
+
+<style>
+	.landing {
+		--or: #ef7d22; --bl: #2f7fe6; --brass: #d8b36a; --brass-hi: #f4dfa8; --ink: #eef2f7; --ink2: #aab6c6; --ink3: #7d8aa0;
+		--live: #f4c96a; --open: #5fd3b0; --hair: rgba(255, 255, 255, 0.1); --line: rgba(216, 179, 106, 0.45);
+		--sk: 10deg;
+		position: fixed; inset: 0; z-index: 3; overflow: hidden; background: #02070e; color: var(--ink);
+		font-family: inherit;
+	}
+	.landing.mobile { --sk: 6deg; }
+	button { font: inherit; color: inherit; }
+
+	/* strips */
+	.strips { position: absolute; inset: 0; }
+	.set { position: absolute; inset: 0; }
+	.s { position: absolute; top: 0; bottom: 0; overflow: hidden; transform: skewX(calc(-1 * var(--sk))); }
+	.s::after { content: ''; position: absolute; inset: 0; border-left: 2px solid var(--c); border-right: 2px solid var(--c); opacity: 0.7; pointer-events: none; }
+	.kb { position: absolute; inset: 0; transform: skewX(var(--sk)) scale(1.12); transform-origin: calc(50%) calc(var(--fy) * 100%); animation: kb 14s linear forwards; }
+	@keyframes kb { to { transform: skewX(var(--sk)) scale(1.02); } }
+	.kb img { position: absolute; top: 0; left: 50%; height: 100%; width: auto; max-width: none; transform: translateX(calc(var(--fx) * -100%)); filter: brightness(0.82) saturate(0.95); }
+	.vac { position: absolute; inset: 0; transform: skewX(var(--sk)); background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 30%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 26%, #061526), #03101e 75%); display: flex; align-items: flex-start; justify-content: center; padding-top: 13vh; }
+	.vac.taken { background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 42%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 34%, #061526), #03101e 75%); }
+	.vin { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 0 8px; max-width: 100%; }
+	.vdot, .vplus { width: clamp(48px, 7vw, 84px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: clamp(22px, 3vw, 38px); }
+	.vdot { background: rgba(4, 13, 24, 0.6); box-shadow: 0 0 0 3px var(--c), 0 0 24px color-mix(in srgb, var(--c) 45%, transparent); color: var(--ink); }
+	.vplus { border: 2px dashed rgba(255, 255, 255, 0.3); color: rgba(255, 255, 255, 0.5); animation: pulse 2.4s ease-in-out infinite; }
+	.vn { font-size: clamp(14px, 1.6vw, 22px); letter-spacing: 0.08em; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+	.vac:not(.taken) .vn { color: var(--ink2); }
+	.vs { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink3); }
+	.mobile .vs { display: none; }
+	.mobile .vac { padding-top: 15vh; }
+	.mobile .vn { font-size: 12px; letter-spacing: 0.04em; }
+	.vig { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(2, 7, 14, 0.9), rgba(2, 7, 14, 0.55) 38%, rgba(2, 7, 14, 0) 62%), linear-gradient(0deg, rgba(2, 7, 14, 0.85), transparent 30%); }
+
+	.corner { position: absolute; left: 34px; top: 26px; width: 110px; z-index: 5; background: none; border: 0; padding: 0; cursor: default; }
+	.corner img { width: 100%; display: block; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.6)); }
+	.gmlink { position: absolute; right: 30px; top: 26px; z-index: 6; background: none; border: 1px solid var(--hair); border-radius: 999px; padding: 6px 14px; font-size: 13px; color: var(--ink3); cursor: pointer; opacity: 0; transition: opacity 0.6s; }
+	.gmlink:hover { color: var(--brass-hi); border-color: var(--line); }
+
+	.in { opacity: 1 !important; }
+	.cardw, .rail, .nav { opacity: 0; transition: opacity 0.7s; }
+	.cardw { position: absolute; left: 34px; top: 50%; transform: translateY(-44%); width: min(460px, calc(100% - 68px)); z-index: 5; }
+	.cc { animation: cin 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
+	@keyframes cin { from { opacity: 0; transform: translateX(-30px); } }
+	.k { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink3); display: inline-flex; align-items: center; gap: 8px; }
+	.k.mine, .k.live { color: var(--live); }
+	.k.open { color: var(--open); }
+	.k .glow { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; animation: pulse 2s ease-in-out infinite; }
+	.k.replay .glow { display: none; }
+	@keyframes pulse { 50% { opacity: 0.35; } }
+	.ttl { font-size: clamp(46px, 6vw, 76px); line-height: 0.95; margin: 8px 0 6px; letter-spacing: 0.04em; }
+	.ttl.small { font-size: clamp(32px, 4vw, 50px); line-height: 1.05; }
+	.sub { font-size: 15px; color: var(--ink2); }
+	.or { color: var(--or); } .bl { color: var(--bl); }
+	.teams { display: flex; align-items: center; gap: 14px; margin-top: 18px; flex-wrap: wrap; }
+	.fcs { display: flex; gap: 6px; }
+	.fc { width: 38px; height: 38px; border-radius: 50%; display: inline-grid; place-items: center; background: #0b1a2c center / cover; box-shadow: 0 0 0 2px var(--c); font-style: normal; font-size: 16px; color: var(--ink2); }
+	.fc.vacf { box-shadow: none; border: 1.5px dashed rgba(255, 255, 255, 0.28); background: none; }
+	.v { color: var(--ink3); }
+	.tn { font-size: 14px; margin-top: 6px; }
+	.life { margin-top: 12px; font-size: 15px; color: var(--ink2); display: flex; gap: 10px; align-items: center; }
+	.pips { display: inline-flex; gap: 3px; }
+	.pips i { width: 7px; height: 9px; border-radius: 2px; background: var(--c); }
+	.pips i.off { background: rgba(255, 255, 255, 0.14); }
+	.row { display: flex; gap: 10px; margin-top: 20px; align-items: center; min-height: 40px; }
+	.go { border: 1px solid var(--line); background: rgba(4, 13, 24, 0.6); color: var(--brass-hi); border-radius: 999px; padding: 10px 20px; font-size: 16px; cursor: pointer; }
+	.go.fill { background: var(--brass-hi); color: #1a1408; border-color: var(--brass-hi); }
+	.go:hover { filter: brightness(1.08); }
+
+	.rail { position: absolute; right: 34px; bottom: 30px; z-index: 6; display: flex; gap: 10px; }
+	.rail button { position: relative; width: 130px; padding: 10px 12px 12px; text-align: left; border: 1px solid var(--hair); border-radius: 12px; background: rgba(4, 13, 24, 0.82); cursor: pointer; overflow: hidden; }
+	.rail button .k { display: block; font-size: 10px; }
+	.rail button b { font-weight: 400; font-size: 17px; letter-spacing: 0.06em; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.rail button.on { border-color: var(--line); }
+	.rail button i { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--brass-hi); transform-origin: left; transform: scaleX(0); animation: bar var(--rot) linear forwards; }
+	@keyframes bar { to { transform: scaleX(1); } }
+	.nav { position: absolute; left: 34px; bottom: 30px; z-index: 6; display: flex; gap: 22px; align-items: center; }
+	.nav button, .nav a { background: none; border: 0; padding: 4px 0; font-size: 17px; color: var(--ink2); cursor: pointer; text-decoration: none; }
+	.nav .main { color: var(--brass-hi); }
+	.nav button:hover, .nav a:hover { color: var(--ink); }
+	.rejoin { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); z-index: 40; padding: 8px 16px; border-radius: 999px; background: rgba(4, 13, 24, 0.92); border: 1px solid var(--line); color: var(--brass-hi); font-size: 14px; }
+
+	/* the doors */
+	.gate { position: absolute; inset: 0; z-index: 30; cursor: pointer; outline: none; }
+	.door { position: absolute; inset: 0; }
+	.face { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(60% 60% at 50% 46%, #123456 0%, #061526 55%, #02070e 100%); }
+	.isle { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+	.shade { position: absolute; inset: 0; background: radial-gradient(70% 70% at 50% 46%, rgba(2, 7, 14, 0.12), rgba(2, 7, 14, 0.5) 70%, rgba(2, 7, 14, 0.82)); }
+	.halo, .glw, .gc { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); }
+	.halo { width: min(560px, 90vw); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(244, 223, 168, 0.22), transparent 62%); animation: breathe 4s ease-in-out infinite; }
+	@keyframes breathe { 50% { opacity: 0.45; } }
+	.glw { width: min(620px, 100vw); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(255, 236, 190, 0.75), rgba(244, 200, 110, 0.35) 35%, transparent 66%); opacity: 0; }
+	.gc { width: min(380px, 62vw); }
+	.gc img { display: block; width: 100%; filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.7)); }
+	.gc .lit { position: absolute; inset: 0; opacity: 0; filter: brightness(1.45) drop-shadow(0 0 30px rgba(255, 220, 150, 0.95)); }
+	.shine { position: absolute; inset: 0; background: linear-gradient(100deg, transparent 40%, rgba(255, 236, 190, 0.35) 50%, transparent 60%); opacity: 0; transform: translateX(-60%); }
+	.hint { position: absolute; left: 0; right: 0; top: calc(46% + min(190px, 31vw) + 10px); text-align: center; font-size: 15px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--brass-hi); text-shadow: 0 2px 8px #000; animation: blink 2.2s ease-in-out infinite; transition: opacity 0.25s; pointer-events: none; }
+	.hint.gone { opacity: 0; animation: none; }
+	.hint .ph { display: none; }
+	@keyframes blink { 50% { opacity: 0.3; } }
+	.gate:hover .gc .lit { opacity: 0.25; transition: opacity 0.3s; }
+
+	/* 1 · the crest gathers light (every copy at once, so the doors carry the same glow) */
+	.glowing .halo { animation: none; opacity: 0; transition: opacity 0.4s; }
+	.glowing .glw { animation: gather 1.1s ease-in forwards; }
+	.glowing .gc { animation: swell 1.1s ease-in forwards; }
+	.glowing .gc .lit { animation: lit 1.1s ease-in forwards; }
+	@keyframes gather { from { opacity: 0; transform: translate(-50%, -50%) scale(0.6); } 55% { opacity: 0.7; } to { opacity: 1; transform: translate(-50%, -50%) scale(1.15); } }
+	@keyframes swell { to { transform: translate(-50%, -50%) scale(1.07); } }
+	@keyframes lit { to { opacity: 1; } }
+	/* 2 · a glint runs across, the doors part (the middle ones first) */
+	.opening .shine { animation: shine 0.52s ease-in-out; }
+	@keyframes shine { 30% { opacity: 1; } to { opacity: 0; transform: translateX(60%); } }
+	.opening .door { transition: transform var(--od) cubic-bezier(0.65, 0, 0.3, 1) var(--d); transform: translateY(calc(var(--dir) * 104%)); }
+	.door.whole { transform: none !important; }
+
+	@media (max-width: 760px), (max-height: 520px) and (orientation: landscape) {
+		.corner { left: 16px; top: 14px; width: 84px; }
+		.gmlink { right: 14px; top: 16px; }
+		.cardw { left: 18px; right: 18px; width: auto; top: auto; bottom: 150px; transform: none; }
+		.ttl { font-size: 46px; }
+		.fc { width: 32px; height: 32px; }
+		.teams { gap: 10px; }
+		.rail { left: 12px; right: 12px; bottom: 58px; overflow-x: auto; scrollbar-width: none; }
+		.rail button { flex: none; width: 110px; padding: 8px 10px 10px; }
+		.nav { left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); justify-content: space-between; gap: 8px; }
+		.nav button, .nav a { font-size: 15px; }
+		.hint .dk { display: none; }
+		.hint .ph { display: inline; }
+	}
+	@media (max-height: 520px) and (orientation: landscape) {
+		.cardw { left: 24px; right: auto; width: min(420px, 50vw); bottom: auto; top: 54%; transform: translateY(-50%); }
+		.ttl { font-size: 38px; }
+		.rail { left: auto; right: 16px; bottom: 54px; }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.kb, .halo, .hint, .k .glow { animation: none; }
+	}
+</style>

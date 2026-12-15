@@ -25,7 +25,15 @@ export interface RoomInfo {
 	round?: number;
 	/** the seated players' names (the seat owners once the draft has begun) — so a dropped player can find their game */
 	names?: string[];
+	/** one entry per seat (index = seat; null = open): who sits there, their hero once picked, their colour (hex) — the landing screen draws the game from it */
+	seatInfo?: (SeatInfo | null)[];
+	turn?: number;
+	lane?: number;
+	life?: [number, number]; // [Atlanteans, Titans]
+	lifeMax?: number;
 }
+
+export interface SeatInfo { n: string; h: string | null; c: string }
 
 // supabase.channel(topic) hands back an existing channel with the same topic — even one that is being removed —
 // so a rebuild purges the old one from the client first (the same trick as match.ts dropChannel)

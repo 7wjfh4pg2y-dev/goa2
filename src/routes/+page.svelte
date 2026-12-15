@@ -18,7 +18,7 @@
 	import { role, tryAdmin, enterAsPlayer, signOut, leaveRole, gmActive } from '$lib/role';
 	import { availableMaps, setPublished, type MapChoice, type GameMap } from '$lib/maps';
 	import { loadPublished } from '$lib/mapstore';
-	import { announceRoom, browseRooms, type RoomInfo } from '$lib/lobby';
+	import { announceRoom, browseRooms, type RoomInfo, type SeatInfo } from '$lib/lobby';
 	import { claimIdentity, tabClientId, writeTicket, clearTicket, type ResumeTicket } from '$lib/identity';
 	import { colorMoves } from '$lib/seatcolor';
 	import {
@@ -56,6 +56,10 @@
 	// the pre-game screens: the Tide theme (tide.css is global; pregame.css adds what only these screens use)
 	import '$lib/ui/pregame.css';
 	import SeaBackdrop from '$lib/ui/SeaBackdrop.svelte';
+	import Landing from '$lib/landing/Landing.svelte';
+	import { buildFeed } from '$lib/landing/feed';
+	import { supabase } from '$lib/supabase';
+	import { goto } from '$app/navigation';
 	import Icon from '$lib/ui/Icon.svelte';
 
 	type Mode = 'landing' | 'choose' | 'admin' | 'adminhub' | 'menu' | 'learn' | 'create' | 'join' | 'lobby' | 'draft' | 'game';
@@ -178,6 +182,27 @@
 	let roomHandle: ReturnType<typeof announceRoom> | null = null;
 	let browseHandle: ReturnType<typeof browseRooms> | null = null;
 	let openRooms: RoomInfo[] = [];
+	// the landing screen: the games on now (the directory) + the latest finished games (goa2_games)
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	let replayRows: any[] = [];
+	$: feed = buildFeed(openRooms, name, replayRows);
+	// the doors open once per tab; back on the landing later = straight onto the games
+	const DOORS_KEY = 'goa2-doors-open';
+	let doorsOpen = false;
+	try { doorsOpen = typeof sessionStorage !== 'undefined' && sessionStorage.getItem(DOORS_KEY) === '1'; } catch { /* private mode */ }
+	function doorsOpened() { doorsOpen = true; try { sessionStorage.setItem(DOORS_KEY, '1'); } catch { /* ignore */ } }
+	async function loadReplays() {
+		try {
+			const { data } = await supabase.from('goa2_games').select('id,room,ended_at,winner,reason,rounds,players:data->players').order('ended_at', { ascending: false }).limit(4);
+			if (Array.isArray(data)) replayRows = data;
+		} catch { /* no replays: the landing shows the games on now */ }
+	}
+	const paintLanding = (cv: HTMLCanvasElement, w: number, h: number) => (sea ? sea.paintPicture(cv, w, h, { t: 0, r: 0, b: 0, l: 0 }, 0.5) : Promise.resolve(false));
+	function landTo(m: 'create' | 'join' | 'learn', code = '') {
+		goPlayer();
+		if (m === 'join') { room = code; joinError = ''; }
+		mode = m;
+	}
 
 	// measured heights → animated stage
 	let h: Record<string, number> = {};
@@ -199,6 +224,7 @@
 
 	onMount(() => {
 		sweepJournals();
+		void loadReplays();
 		ensureLoaded(); // the maps: the backdrop shows the island from the first screen on
 		// maps published from the editor (every host's); the list keeps whichever map was picked
 		loadPublished().then((r) => {
@@ -440,7 +466,20 @@
 		? Object.values($state.seatMap).map((o) => o.name)
 		: $players.filter((p) => p.seat >= 0).map((p) => p.name);
 	$: roomPhase = ($state.started ? 'game' : $state.draft ? 'draft' : 'lobby') as 'game' | 'draft' | 'lobby';
-	$: if (roomHandle) roomHandle.update({ count: seatedCount, started: $state.started, phase: roomPhase, round: $state.round, names: roomNames });
+	// …and each seat's player, hero and colour (the landing screen draws the game from it)
+	$: roomSeats = (() => {
+		const out: (SeatInfo | null)[] = [];
+		for (let i = 0; i < seatCount; i++) {
+			const owner = $state.seatMap?.[String(i)];
+			const p = owner ? $players.find((q) => q.id === owner.id) : bySeat[i];
+			const id = owner?.id ?? p?.id;
+			const n = owner?.name ?? p?.name;
+			out.push(n ? { n, h: (id && $state.draft?.picks?.[id]) || null, c: colorHex(p?.color ?? '') } : null);
+		}
+		return out;
+	})();
+	$: roomExtra = { seatInfo: roomSeats, turn: $state.started ? $state.turn : undefined, lane: $state.started ? $state.lane ?? 1 : undefined, life: $state.started ? [$state.life.orange, $state.life.blue] as [number, number] : undefined, lifeMax: $state.lifeMax };
+	$: if (roomHandle) roomHandle.update({ count: seatedCount, started: $state.started, phase: roomPhase, round: $state.round, names: roomNames, ...roomExtra });
 
 	// (host hand-over lives in match.ts: a grace period, seat order, an epoch so a stale
 	// update can't undo it, and the creator takes the role back when they're here)
@@ -448,13 +487,13 @@
 	// whoever is host keeps the room in the public directory (covers handoff),
 	// in every in-game phase so it stays discoverable/spectatable throughout
 	$: if (browser && session && iAmHost && !roomHandle && (mode === 'lobby' || mode === 'draft' || mode === 'game')) {
-		roomHandle = announceRoom({ room, host: name, seats: $state.seats, count: seatedCount, started: $state.started, phase: roomPhase, round: $state.round, names: roomNames });
+		roomHandle = announceRoom({ room, host: name, seats: $state.seats, count: seatedCount, started: $state.started, phase: roomPhase, round: $state.round, names: roomNames, ...roomExtra });
 	}
 
 	// browse open rooms only while on the Join screen
 	function manageBrowse(m: Mode) {
-		if (m === 'join') {
-			if (!room.trim()) room = lastRoom(); // prefill the last room so no retyping
+		if (m === 'join' || m === 'landing') {
+			if (m === 'join' && !room.trim()) room = lastRoom(); // prefill the last room so no retyping
 			if (!browseHandle) browseHandle = browseRooms((rs) => (openRooms = rs));
 		} else if (browseHandle) {
 			browseHandle.leave();
@@ -835,21 +874,19 @@
 {:else}
 <SeaBackdrop bind:this={sea} scene={bgScene} map={bgMap} mobile={mobile || (portrait && family)} effects={!seaCalm} />
 <div class="uiscale tide pre" class:land={land && mode === 'lobby'} style="--ui:{mode === 'lobby' ? uiL : ui}">
-	{#if family}
-		<!-- landing · role · admin · menu · join: the crest and one column of steps beside the island -->
-		<main class="screen s-col" class:landing={mode === 'landing'} class:compact={mode === 'join' || mode === 'admin'} class:gmhub={mode === 'adminhub'} class:placed={!!crestW} style:--crest-w={crestW ? crestW + 'px' : null} style:--crest-x={crestW ? Math.round(crestL / 2 - crestW / 2) + 'px' : null} transition:reveal>
+	{#if mode === 'landing'}
+		<Landing items={feed} logo={logoImage} paint={paintLanding} gate={!doorsOpen} mobile={mobile || portrait} gm={$role === 'admin' || gmActive()} rejoining={joining ? room : ''}
+			onCreate={() => landTo('create')} onJoin={(c) => landTo('join', c ?? '')} onLearn={() => landTo('learn')}
+			onGM={() => (mode = gmActive() ? 'adminhub' : 'admin')} onReplay={(id) => goto(`${base}/replay?game=${encodeURIComponent(id)}`)} onOpened={doorsOpened} />
+	{:else if family}
+		<!-- role · admin · menu · join: the crest and one column of steps beside the island -->
+		<main class="screen s-col" class:compact={mode === 'join' || mode === 'admin'} class:gmhub={mode === 'adminhub'} class:placed={!!crestW} style:--crest-w={crestW ? crestW + 'px' : null} style:--crest-x={crestW ? Math.round(crestL / 2 - crestW / 2) + 'px' : null} transition:reveal>
 			<div class="leftcol">
-				<button id="crest-home" class="home" bind:this={homeEl} on:click={onLogo} aria-label={mode === 'landing' ? 'Enter' : 'Main menu'}>
+				<button id="crest-home" class="home" bind:this={homeEl} on:click={onLogo} aria-label="Main menu">
 					<img class="logo" src={logoImage} alt="Guards of Atlantis II" />
 				</button>
 				<div class="stage" style:height={stageH ? stageH + 'px' : ''}>
-					{#if mode === 'landing'}
-						<div class="step enterstep" transition:reveal bind:clientHeight={h['landing']}>
-							<!-- the crest above is the way in (no separate Enter button) -->
-							<label class="crest-hint" for="crest-home"><span class="deskonly">Click</span><span class="phoneonly">Tap</span> the crest to enter</label>
-							<p class="t-small rejoin slot">{joining ? `Rejoining room ${room}…` : ''}</p>
-						</div>
-					{:else if mode === 'choose'}
+					{#if mode === 'choose'}
 						<div class="step" transition:reveal bind:clientHeight={h['choose']}>
 							<div class="choices">
 								<button class="choice card p" on:click={goPlayer}>
@@ -1226,35 +1263,17 @@
 	/* ------------------------------------------------ landing · role · admin · menu · join */
 	.s-col { padding: 32px max(40px, 7%); }
 	.leftcol { width: 420px; max-width: 100%; margin: auto 0; display: flex; flex-direction: column; align-items: flex-start; }
-	.s-col.landing .leftcol { width: 420px; }
 	/* the GM tools: two bubbles a row with the icon beside the words — a little wider so every title fits */
 	.s-col.gmhub .leftcol { width: 470px; }
 	.s-col .home { width: 168px; margin: 0 0 20px -10px; transform-origin: 0 0; will-change: transform; }
 	.s-col.compact .home { width: 124px; margin-bottom: 14px; }
-	.s-col.landing .home { width: 400px; margin: 0 0 22px -14px; }
-	/* landscape desktop: the crest centred in the gap left of the island, sized to it */
-	@media (min-width: 761px) and (min-aspect-ratio: 1001/1000), (orientation: landscape) and (max-height: 520px) {
-		.s-col.landing.placed { padding-left: 0; padding-right: 0; }
-		.s-col.landing.placed .leftcol { width: var(--crest-w); margin-left: var(--crest-x); align-items: center; }
-		.s-col.landing.placed .home { width: 100%; margin: 0 0 22px; }
-		.s-col.landing.placed .enterstep { left: 0; right: 0; width: auto; }
-	}
-	.s-col.landing .logo { filter: drop-shadow(0 20px 46px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 34px rgba(216, 179, 106, 0.26)); }
 	.stage { position: relative; width: 100%; transition: height 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
-	.s-col.landing .stage { min-height: var(--h-btn-lg); } /* (room for Enter before the step is measured: no jump on load) */
 	.step { position: absolute; top: 0; left: 0; right: 0; display: flex; flex-direction: column; gap: 16px; }
 	.phoneonly { display: none; }
-	.enterstep { right: auto; width: 484px; align-items: center; gap: 14px; }
 	/* a dark pool behind the crest so its banner reads over the island */
 	.home { position: relative; isolation: isolate; }
 	.home::before { content: ''; position: absolute; inset: -12% -10%; z-index: -1; border-radius: 50%; pointer-events: none;
 		background: radial-gradient(closest-side, rgba(3, 12, 24, 0.72), rgba(3, 12, 24, 0.38) 62%, transparent); }
-	.crest-hint { cursor: pointer; white-space: nowrap; padding: 9px 22px; border-radius: var(--r-pill); font-size: 1.05rem; letter-spacing: 0.14em; text-transform: uppercase;
-		color: var(--brass-hi); background: rgba(4, 14, 26, 0.82); border: 1px solid var(--brass-line); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-		text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); animation: hintglow 2.4s ease-in-out infinite; }
-	@keyframes hintglow { 0%, 100% { opacity: 1; } 50% { opacity: 0.62; } }
-	@media (prefers-reduced-motion: reduce) { .crest-hint { animation: none; } }
-	.step .rejoin { color: var(--ink); }
 	/* each screen's title sits on a dark plate so it reads over the island */
 	.head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; align-self: flex-start; padding: 10px 18px 12px; border-radius: 14px;
 		background: linear-gradient(180deg, rgba(4, 14, 26, 0.84), rgba(4, 14, 26, 0.7)); border: 1px solid var(--brass-line); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
@@ -1417,8 +1436,6 @@
 		.s-col { padding: 32px 40px; }
 		.leftcol { margin: auto; align-items: center; }
 		.s-col .home, .s-col.compact .home { margin-left: 0; }
-		.s-col.landing .home { margin-left: 0; }
-		.enterstep { right: 0; width: auto; }
 		.head { align-items: center; text-align: center; }
 	}
 	/* a narrow window (the canvas is under 1440 wide): the lobby's settings stack */
@@ -1460,10 +1477,6 @@
 		.leftcol { width: 100%; margin: auto; align-items: center; }
 		.s-col .home { width: 132px; margin: 0 0 14px; }
 		.s-col.compact .home { width: 96px; margin-bottom: 10px; }
-		.s-col.landing .leftcol { width: 100%; }
-		.s-col.landing .home { width: min(350px, 88vw); margin: 0 0 18px; }
-		.enterstep { right: 0; width: auto; }
-		.crest-hint { font-size: 0.95rem; padding: 8px 18px; }
 		.head { align-items: center; text-align: center; align-self: center; padding: 8px 16px 10px; }
 		.step .formpanel { padding: 16px; gap: 14px; }
 		.step .openpanel { padding: 14px 16px 16px; }

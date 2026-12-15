@@ -1,0 +1,112 @@
+// The landing screen's feed: which games the Cinema screen shows, in what order, and how many doors the
+// start screen splits into. Pure — +page feeds it the public room directory, the player's last room and
+// the latest finished games (goa2_games).
+//
+// The doors are cut where Cinema cuts its hero strips, so their number = the strips of the FIRST item:
+// a room counts the seats it was SET UP for (a 2 v 2 still filling up = 4), a replay its players.
+
+import type { RoomInfo, SeatInfo } from '../lobby'
+import type { Team } from '../match'
+
+export interface FeedSeat {
+	name: string | null // null = an open seat
+	hero: string | null // null = no hero yet (lobby / hero select) or an open seat
+	color: string // the player's colour (hex), or the team's for an open seat
+	team: Team
+}
+
+export interface FeedItem {
+	kind: 'mine' | 'live' | 'open' | 'replay'
+	key: string
+	code: string // room code (rooms) or the room it was played in (replays)
+	seats: FeedSeat[] // seat order: the Atlanteans first, then the Titans
+	phase?: 'lobby' | 'draft' | 'game'
+	round?: number
+	turn?: number
+	lane?: number
+	life?: [number, number] // [Atlanteans, Titans]
+	lifeMax?: number
+	// replays
+	gameId?: string
+	winner?: Team | null
+	reason?: string | null
+	rounds?: number | null
+	endedAt?: string | null
+}
+
+export const TEAM_HEX: Record<Team, string> = { orange: '#ef7d22', blue: '#2f7fe6' }
+const teamOfSeat = (seat: number, seats: number): Team => (seat < Math.floor(seats / 2) ? 'orange' : 'blue')
+const key = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
+
+/** One room of the directory → its item: one seat per seat the room was set up for. */
+export function roomItem(r: RoomInfo, me = ''): FeedItem {
+	const n = Math.max(2, r.seats || 0)
+	const info: (SeatInfo | null | undefined)[] = r.seatInfo ?? []
+	const names = (r.names ?? []).slice()
+	const seats: FeedSeat[] = []
+	for (let i = 0; i < n; i++) {
+		const team = teamOfSeat(i, n)
+		const s = info[i]
+		// older hosts only announce names: fill the seats in order with them
+		const name = s ? s.n : r.seatInfo ? null : i < r.count ? names[i] ?? null : null
+		seats.push({ name, hero: s?.h ?? null, color: s?.c ?? TEAM_HEX[team], team })
+	}
+	const mine = !!me && seats.some((s) => s.name && key(s.name) === key(me))
+	const phase = r.phase ?? (r.started ? 'game' : 'lobby')
+	return {
+		kind: mine ? 'mine' : phase === 'lobby' ? 'open' : 'live',
+		key: 'room:' + r.room, code: r.room, seats, phase,
+		round: r.round, turn: r.turn, lane: r.lane, life: r.life, lifeMax: r.lifeMax
+	}
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row = { id: string; room?: string | null; ended_at?: string | null; winner?: string | null; reason?: string | null; rounds?: number | null; seats?: number | null; players?: Record<string, any> | null }
+
+/** A finished game (goa2_games) → a replay item (null when it has no players to show). */
+export function replayItem(row: Row): FeedItem | null {
+	const ps = Object.values(row.players ?? {}).filter((p) => p && typeof p.hero === 'string')
+	if (ps.length < 2) return null
+	ps.sort((a, b) => (a.seat ?? 0) - (b.seat ?? 0))
+	const n = ps.length
+	const seats: FeedSeat[] = ps.map((p, i) => {
+		const team: Team = p.team === 'orange' || p.team === 'blue' ? p.team : teamOfSeat(i, n)
+		return { name: String(p.name ?? ''), hero: p.hero, color: typeof p.color === 'string' && p.color.startsWith('#') ? p.color : TEAM_HEX[team], team }
+	})
+	seats.sort((a, b) => Number(a.team === 'blue') - Number(b.team === 'blue'))
+	const w = row.winner === 'orange' || row.winner === 'blue' ? row.winner : null
+	return { kind: 'replay', key: 'game:' + row.id, code: row.room ?? '', seats, gameId: row.id, winner: w, reason: row.reason ?? null, rounds: row.rounds ?? null, endedAt: row.ended_at ?? null }
+}
+
+const RANK = { mine: 0, live: 1, open: 2, replay: 3 } as const
+
+/** Everything the Cinema screen rotates through: your game, live games, games filling up, then up to `maxReplays` replays. */
+export function buildFeed(rooms: RoomInfo[], me: string, replays: Row[], maxReplays = 2): FeedItem[] {
+	const seen = new Set<string>()
+	const items: FeedItem[] = []
+	for (const r of rooms) {
+		if (!r?.room || seen.has(r.room)) continue
+		seen.add(r.room)
+		items.push(roomItem(r, me))
+	}
+	items.sort((a, b) => RANK[a.kind] - RANK[b.kind] || a.code.localeCompare(b.code))
+	let k = 0
+	for (const row of replays) {
+		if (k >= maxReplays) break
+		const it = replayItem(row)
+		if (it) { items.push(it); k++ }
+	}
+	return items
+}
+
+/** How many doors the start screen splits into = the strips of the first item (2–10; 6 when there is nothing to show). */
+export function panelCount(items: FeedItem[]): number {
+	const n = items[0]?.seats.length ?? 6
+	return Math.min(10, Math.max(2, n))
+}
+
+/** Each strip's box in % of the width (with `gap` px between): the doors are cut at the same places. */
+export function stripBox(i: number, n: number, gap = 4): { left: string; width: string } {
+	const g = gap * (n - 1)
+	return { left: `calc(${i} * ((100% - ${g}px) / ${n} + ${gap}px))`, width: `calc((100% - ${g}px) / ${n})` }
+}
