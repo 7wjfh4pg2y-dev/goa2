@@ -55,6 +55,8 @@
 	$: n = phase === 'closed' ? panelCount(list) : frozenN || panelCount(list)
 	$: ang = (mobile ? 6 : 10) * Math.PI / 180
 	$: doors = W && H ? doorClips(n, W, H, ang) : []
+	// the outer strips reach past the screen edges by their slant, so no corner is ever left empty
+	$: ext = H ? Math.ceil((H / 2) * Math.tan(ang)) + 6 : 40
 	function doorClips(n: number, W: number, H: number, a: number) {
 		const off = (H / 2) * Math.tan(a), w = (W - 4 * (n - 1)) / n
 		return Array.from({ length: n }, (_, k) => {
@@ -147,7 +149,9 @@
 			<div class="set" out:setOut>
 				{#each shown.seats as s, k (k)}
 					{@const b = stripBox(k, shown.seats.length)}
-					<div class="s" class:empty={!s.hero} style:left={b.left} style:width={b.width} style:--c={s.color} in:stripIn|global={{ k, skip: still }}>
+					{@const pl = k === 0 ? ext : 0}
+					{@const pr = k === shown.seats.length - 1 ? ext : 0}
+					<div class="s" class:empty={!s.hero} style:left="calc({b.left} - {pl}px)" style:width="calc({b.width} + {pl + pr}px)" style:--pl="{pl}px" style:--pr="{pr}px" style:--c={s.color} in:stripIn|global={{ k, skip: still }}>
 						{#if s.hero}
 							<span class="kb" style:--fx={faceX(s.hero)} style:--fy={faceY(s.hero)}><img src={heroSplash(s.hero)} alt="" style:--fx={faceX(s.hero)} /></span>
 						{:else}
@@ -279,10 +283,10 @@
 	.set { position: absolute; inset: 0; }
 	.s { position: absolute; top: 0; bottom: 0; overflow: hidden; transform: skewX(calc(-1 * var(--sk))); }
 	.s::after { content: ''; position: absolute; inset: 0; border-left: 2px solid var(--c); border-right: 2px solid var(--c); opacity: 0.7; pointer-events: none; }
-	.kb { position: absolute; inset: 0; transform: skewX(var(--sk)) scale(1.12); transform-origin: calc(50%) calc(var(--fy) * 100%); animation: kb 14s linear forwards; }
+	.kb { position: absolute; top: 0; bottom: 0; left: var(--pl, 0px); right: var(--pr, 0px); transform: skewX(var(--sk)) scale(1.12); transform-origin: calc(50%) calc(var(--fy) * 100%); animation: kb 14s linear forwards; }
 	@keyframes kb { to { transform: skewX(var(--sk)) scale(1.02); } }
 	.kb img { position: absolute; top: 0; left: 50%; height: 100%; width: auto; max-width: none; transform: translateX(calc(var(--fx) * -100%)); filter: brightness(0.82) saturate(0.95); }
-	.vac { position: absolute; top: 0; bottom: 0; left: -45%; right: -45%; transform: skewX(var(--sk)); background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 30%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 26%, #061526), #03101e 75%); display: flex; align-items: flex-start; justify-content: center; padding-top: 13vh; }
+	.vac { position: absolute; top: 0; bottom: 0; left: -45%; right: -45%; transform: skewX(var(--sk)); background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 30%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 26%, #061526), #03101e 75%); display: flex; align-items: flex-start; justify-content: center; padding-top: 13vh; padding-left: var(--pl, 0px); padding-right: var(--pr, 0px); }
 	.vac.taken { background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 42%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 34%, #061526), #03101e 75%); }
 	.vin { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 0 8px; max-width: 100%; }
 	.vdot, .vplus { width: clamp(48px, 7vw, 84px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: clamp(22px, 3vw, 38px); }
