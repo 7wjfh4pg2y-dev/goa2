@@ -192,7 +192,7 @@
 					{@const b = stripBox(k, shown.seats.length)}
 					{@const pl = k === 0 ? ext : 0}
 					{@const pr = k === shown.seats.length - 1 ? ext : 0}
-					<div class="s" class:empty={!s.hero} class:last={k === shown.seats.length - 1} style:left="calc({b.left} - {pl}px)" style:width="calc({b.width} + {pl + pr}px)" style:--pl="{pl}px" style:--pr="{pr}px" style:--c={s.color} in:stripIn|global={{ k, skip: still }}>
+					<div class="s" class:empty={!s.hero} class:last={k === shown.seats.length - 1} style:left="calc({b.left} - {pl}px)" style:width="calc({b.width} + {pl + pr}px)" style:--pl="{pl}px" style:--pr="{pr}px" style:--c={s.color} style:--tc={TEAM_HEX[s.team]} in:stripIn|global={{ k, skip: still }}>
 						{#if s.hero}
 							{@const ab = artBox(s.hero, k, shown.seats.length, W, H, ext, ang, ars[s.hero])}
 							<span class="kb" style:--fx={faceX(s.hero)} style:--fy={faceAt(faceY(s.hero), W, H)}><img src={heroSplash(s.hero)} alt="" style:left={ab?.left} style:top={ab?.top} style:height={ab?.h} on:load={(e) => s.hero && gotAr(s.hero, e)} /></span>
@@ -335,7 +335,8 @@
 	.strips { position: absolute; inset: 0; }
 	.set { position: absolute; inset: 0; }
 	.s { position: absolute; top: 0; bottom: 0; overflow: hidden; transform: skewX(calc(-1 * var(--sk))); }
-	.s::after { content: ''; position: absolute; inset: 0; border-left: 2px solid var(--c); border-right: 2px solid var(--c); opacity: 0.7; pointer-events: none; }
+	/* each panel's edges: the TEAM colour outside, the player's own colour as a thin second line inside it */
+	.s::after { content: ''; position: absolute; inset: 0; border-left: 4px solid var(--tc); border-right: 4px solid var(--tc); box-shadow: inset 2px 0 0 var(--c), inset -2px 0 0 var(--c); pointer-events: none; }
 	.kb { position: absolute; top: 0; bottom: 0; left: var(--pl, 0px); right: var(--pr, 0px); transform: skewX(var(--sk)) scale(1.12); transform-origin: calc(50%) calc(var(--fy) * 100%); animation: kb 14s linear forwards; }
 	@keyframes kb { to { transform: skewX(var(--sk)) scale(1.02); } }
 	.kb img { position: absolute; top: 0; left: 0; height: 100%; width: auto; max-width: none; filter: brightness(0.82) saturate(0.95); }
