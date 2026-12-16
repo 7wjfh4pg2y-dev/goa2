@@ -182,7 +182,6 @@
 							{#if shown.kind === 'replay' && s.name}
 								<span class="pcap">
 									<b style:color={s.color}>{s.name}</b><small>{heroById(s.hero)?.name ?? ''}</small>
-									{#if s.hero && shown.stats?.kd?.[s.hero]}{@const kd = shown.stats.kd[s.hero]}<i class="kd"><em>K / D</em>{kd[0]} / {kd[1]}</i>{/if}
 								</span>
 							{/if}
 						{:else}
@@ -249,6 +248,9 @@
 					{/if}
 					{#if shown.kind === 'replay' && shown.stats}
 						{#if shown.stats.facts?.length}<div class="rules">{#each shown.stats.facts as f}<span>{f}</span>{/each}</div>{/if}
+						{#if shown.stats.totals?.length}
+							<div class="totals">{#each shown.stats.totals as t}<span class="tt"><small>{t.label}</small><b class="or">{t.v[0]}</b><i>–</i><b class="bl">{t.v[1]}</b></span>{/each}</div>
+						{/if}
 					{/if}
 					{#if shown.rules && shown.kind !== 'replay'}
 						<div class="rules">{#each ruleBits(shown.rules) as r}<span>{r}</span>{/each}</div>
@@ -373,10 +375,12 @@
 	.pcap { position: absolute; top: 17vh; left: var(--pl, 0px); right: var(--pr, 0px); transform: skewX(var(--sk)); display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; pointer-events: none; text-shadow: 0 2px 6px #000, 0 0 2px #000; }
 	.pcap b { font-weight: 400; font-size: clamp(15px, 1.6vw, 22px); letter-spacing: 0.06em; }
 	.pcap small { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink2); }
-	.kd { margin-top: 6px; font-style: normal; font-size: 16px; letter-spacing: 0.04em; color: var(--ink); background: rgba(4, 13, 24, 0.72); border: 1px solid var(--hair); border-radius: 999px; padding: 3px 12px; display: inline-flex; align-items: baseline; gap: 7px; text-shadow: none; white-space: nowrap; }
-	.kd em { font-style: normal; font-size: 10px; letter-spacing: 0.14em; color: var(--ink3); }
+	.totals { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; }
+	.tt { display: inline-flex; align-items: baseline; gap: 6px; font-size: 20px; }
+	.tt small { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink3); margin-right: 2px; }
+	.tt b { font-weight: 400; } .tt i { font-style: normal; color: var(--ink3); }
 	.mobile .pcap { top: 13vh; } .mobile .pcap small { display: none; } .mobile .pcap b { font-size: 12px; }
-	.mobile .kd em { display: none; } .mobile .kd { font-size: 12px; padding: 2px 6px; }
+	.mobile .tt { font-size: 17px; }
 	button.vin { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
 	button.vin:hover .vplus, button.vin:focus-visible .vplus { border-color: var(--brass-hi); color: var(--brass-hi); }
 	button.vin:hover .vn { color: var(--brass-hi); }

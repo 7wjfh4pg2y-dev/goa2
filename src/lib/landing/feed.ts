@@ -36,21 +36,17 @@ export interface FeedItem {
 	endedAt?: string | null
 	stats?: ReplayStats
 }
-/** One finished game's own numbers (never anyone's career): game facts, and each hero's defeats / falls in it */
-export interface ReplayStats { facts?: string[]; kd?: Record<string, [number, number]> }
+/** One finished game's own numbers (never anyone's career): game facts, and team totals [Atlanteans, Titans] */
+export interface ReplayStats { facts?: string[]; totals?: { label: string; v: [number, number] }[] }
 
-/** The landing's numbers for one recorded game (from league.ts `gameOfRow`). */
-export function statsOfGame(g: Pick<LeagueGame, 'minutes' | 'players' | 'events'>): ReplayStats {
-	const kd: Record<string, [number, number]> = {}
-	for (const p of g.players) if (p.kills != null && p.deaths != null) kd[p.hero] = [p.kills, p.deaths]
-	const sum = (f: (p: LeagueGame['players'][number]) => number | null) => g.players.reduce((n, p) => n + (f(p) ?? 0), 0)
-	const known = (f: (p: LeagueGame['players'][number]) => number | null) => g.players.some((p) => f(p) != null)
-	const facts = [
-		g.minutes > 0 ? `${g.minutes} minutes` : '',
-		known((p) => p.kills) ? `${sum((p) => p.kills)} hero defeats` : '',
-		known((p) => p.minions) ? `${sum((p) => p.minions)} minions defeated` : '',
-	].filter(Boolean)
-	return { facts, kd }
+type GP = LeagueGame['players'][number]
+/** The landing's numbers for one recorded game (from league.ts `gameOfRow`): its length, and each team's kills, minions and coins. */
+export function statsOfGame(g: Pick<LeagueGame, 'minutes' | 'players'>): ReplayStats {
+	const team = (t: Team, f: (p: GP) => number | null) => g.players.filter((p) => p.team === t).reduce((n, p) => n + (f(p) ?? 0), 0)
+	const totals: { label: string; v: [number, number] }[] = []
+	for (const [label, f] of [['Kills', (p: GP) => p.kills], ['Minions', (p: GP) => p.minions], ['Coins', (p: GP) => p.coins]] as const)
+		if (g.players.some((p) => f(p) != null)) totals.push({ label, v: [team('orange', f), team('blue', f)] })
+	return { facts: g.minutes > 0 ? [`${g.minutes} minutes`] : [], totals }
 }
 
 export const TEAM_HEX: Record<Team, string> = { orange: '#ef7d22', blue: '#2f7fe6' }
