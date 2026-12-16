@@ -22,7 +22,6 @@
 	export let mobile = false
 	export let gm = false
 	export let rejoining = ''
-	export let onCreate: () => void = () => {}
 	export let onJoin: (code?: string) => void = () => {}
 	export let onLearn: () => void = () => {}
 	export let onPlay: () => void = () => {}
@@ -150,6 +149,13 @@
 		const days = Math.floor((new Date(now.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86400000)
 		return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? d.toLocaleDateString(undefined, { weekday: 'long' }) : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 	}
+	const DRAFT_NAME: Record<string, string> = { 'all-pick': 'All Pick', 'all-random': 'All Random', 'single-draft': 'Single Draft', 'pick-ban': 'Pick & Ban' }
+	// the game as set up, in a few words: map · waves · Life · hero draft · hero complexity
+	function ruleBits(r: NonNullable<FeedItem['rules']>): string[] {
+		const st = (r.stars ?? []).slice().sort()
+		const stars = st.length ? (st.length > 1 && st[st.length - 1] - st[0] === st.length - 1 ? `${st[0]}–${st[st.length - 1]}★ heroes` : `${st.join(' ')}★ heroes`) : ''
+		return [r.map ?? '', r.waves ? `${r.waves} waves` : '', r.life ? `${r.life} Life` : '', r.draft ? DRAFT_NAME[r.draft] ?? '' : '', stars].filter(Boolean)
+	}
 	const tab = (it: FeedItem) => (it.kind === 'mine' ? 'Yours' : it.kind === 'live' ? 'Live' : it.kind === 'open' ? 'Open' : 'Replay')
 	const tabName = (it: FeedItem) => (it.kind === 'replay' ? when(it.endedAt) || it.code : it.code)
 	const heroTitle = (s: FeedSeat) => (s.hero ? `${s.name ? s.name + ' · ' : ''}${heroById(s.hero)?.name ?? ''}` : s.name ?? 'Open seat')
@@ -175,10 +181,11 @@
 							<span class="kb" style:--fx={faceX(s.hero)} style:--fy={faceAt(faceY(s.hero), W, H)}><img src={heroSplash(s.hero)} alt="" style:left={ab?.left} style:top={ab?.top} style:height={ab?.h} on:load={(e) => s.hero && gotAr(s.hero, e)} /></span>
 						{:else}
 							<span class="vac" class:taken={!!s.name} style:--t={TEAM_HEX[s.team]}>
-								<span class="vin">
-									{#if s.name}<i class="vdot" style:--c={s.color}>{s.name.slice(0, 1)}</i><span class="vn">{s.name}</span><span class="vs">Seated</span>
-									{:else}<i class="vplus">+</i><span class="vn">{mobile ? 'Open' : 'Open seat'}</span><span class="vs">{teamName(s.team)}</span>{/if}
-								</span>
+								{#if s.name}
+									<span class="vin"><i class="vdot" style:--c={s.color}>{s.name.slice(0, 1)}</i><span class="vn">{s.name}</span><span class="vs">Seated</span></span>
+								{:else}
+									<button class="vin sit" on:click={() => onJoin(shown.code)} title="Take a seat on the {teamName(s.team)}"><i class="vplus">+</i><span class="vn">{mobile ? 'Sit' : 'Take a seat'}</span><span class="vs">{teamName(s.team)}</span></button>
+								{/if}
 							</span>
 						{/if}
 					</div>
@@ -199,15 +206,19 @@
 					<span class="k">All quiet</span>
 					<div class="ttl small">No games on right now</div>
 					<div class="sub">Start one and it shows up here for everyone.</div>
-					<div class="row"><button class="go fill" on:click={onCreate}>Start a game</button></div>
 				{:else}
 					<span class="k {shown.kind}"><span class="glow"></span>{shown.kind === 'mine' ? 'Your game · live' : shown.kind === 'live' ? 'Live' : shown.kind === 'open' ? `${shown.seats.length - seated(shown)} seat${shown.seats.length - seated(shown) === 1 ? '' : 's'} open` : 'Finished'}</span>
-					{#if shown.kind === 'replay'}
-						<div class="ttl small">{#if shown.winner}<span class={shown.winner === 'orange' ? 'or' : 'bl'}>{teamName(shown.winner)}</span> won{:else}Game over{/if}</div>
-						{#if shown.reason}<div class="sub">{shown.reason}</div>{/if}
-					{:else}
-						<div class="ttl">{shown.code}</div>
-					{/if}
+					<div class="th">
+						{#if shown.kind === 'replay'}
+							<div class="ttl small">{#if shown.winner}<span class={shown.winner === 'orange' ? 'or' : 'bl'}>{teamName(shown.winner)}</span> won{:else}Game over{/if}</div>
+						{:else}
+							<div class="ttl">{shown.code}</div>
+						{/if}
+						{#if shown.kind === 'mine'}<button class="go fill" on:click={() => onJoin(shown.code)}>Rejoin</button>
+						{:else if shown.kind === 'live'}<button class="go" on:click={() => onJoin(shown.code)}>Watch</button>
+						{:else if shown.kind === 'replay' && gm && shown.gameId}<button class="go" on:click={() => onReplay(shown.gameId ?? '')}>▶ Replay</button>{/if}
+					</div>
+					{#if shown.kind === 'replay' && shown.reason}<div class="sub">{shown.reason}</div>{/if}
 					<div class="sub">{sub(shown)}</div>
 					<div class="teams">
 						{#each SIDES as t, i}
@@ -230,12 +241,9 @@
 							<span class="pips">{#each pipsOf(shown.life[1], shown.lifeMax) as on}<i class:off={!on} style:--c="var(--bl)"></i>{/each}</span>
 						</div>
 					{/if}
-					<div class="row">
-						{#if shown.kind === 'mine'}<button class="go fill" on:click={() => onJoin(shown.code)}>Rejoin</button>
-						{:else if shown.kind === 'live'}<button class="go" on:click={() => onJoin(shown.code)}>Watch</button>
-						{:else if shown.kind === 'open'}<button class="go fill" on:click={() => onJoin(shown.code)}>Take a seat</button>
-						{:else if gm && shown.gameId}<button class="go fill" on:click={() => onReplay(shown.gameId ?? '')}>▶ Watch the replay</button>{/if}
-					</div>
+					{#if shown.rules && shown.kind !== 'replay'}
+						<div class="rules">{#each ruleBits(shown.rules) as r}<span>{r}</span>{/each}</div>
+					{/if}
 				{/if}
 			</div>
 		{/key}
@@ -304,7 +312,7 @@
 	.kb { position: absolute; top: 0; bottom: 0; left: var(--pl, 0px); right: var(--pr, 0px); transform: skewX(var(--sk)) scale(1.12); transform-origin: calc(50%) calc(var(--fy) * 100%); animation: kb 14s linear forwards; }
 	@keyframes kb { to { transform: skewX(var(--sk)) scale(1.02); } }
 	.kb img { position: absolute; top: 0; left: 0; height: 100%; width: auto; max-width: none; filter: brightness(0.82) saturate(0.95); }
-	.vac { position: absolute; top: 0; bottom: 0; left: -45%; right: -45%; transform: skewX(var(--sk)); background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 30%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 26%, #061526), #03101e 75%); display: flex; align-items: flex-start; justify-content: center; padding-top: 13vh; padding-left: var(--pl, 0px); padding-right: var(--pr, 0px); }
+	.vac { position: absolute; top: 0; bottom: 0; left: -45%; right: -45%; transform: skewX(var(--sk)); background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 30%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 26%, #061526), #03101e 75%); display: flex; align-items: center; justify-content: center; padding-bottom: 16vh; padding-left: var(--pl, 0px); padding-right: var(--pr, 0px); }
 	.vac.taken { background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 42%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 34%, #061526), #03101e 75%); }
 	.vin { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 0 8px; max-width: 100%; }
 	.vdot, .vplus { width: clamp(48px, 7vw, 84px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: clamp(22px, 3vw, 38px); }
@@ -314,7 +322,7 @@
 	.vac:not(.taken) .vn { color: var(--ink2); }
 	.vs { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink3); }
 	.mobile .vs { display: none; }
-	.mobile .vac { padding-top: 15vh; }
+	.mobile .vac { padding-bottom: 38vh; }
 	.mobile .vn { font-size: 12px; letter-spacing: 0.04em; }
 	/* the game card sits in the bottom band, under the heroes' faces (they are all in the top half of their paintings) */
 	.vig { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg, rgba(2, 7, 14, 0.94), rgba(2, 7, 14, 0.72) 26%, rgba(2, 7, 14, 0.25) 46%, transparent 58%); }
@@ -349,7 +357,13 @@
 	.pips { display: inline-flex; gap: 3px; }
 	.pips i { width: 7px; height: 9px; border-radius: 2px; background: var(--c); }
 	.pips i.off { background: rgba(255, 255, 255, 0.14); }
-	.row { display: flex; gap: 10px; margin-top: 20px; align-items: center; min-height: 40px; }
+	.th { display: flex; align-items: center; gap: 10px 18px; flex-wrap: wrap; margin: 8px 0 6px; }
+	.th .ttl { margin: 0; }
+	.rules { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+	.rules span { font-size: 12px; letter-spacing: 0.05em; color: var(--ink2); border: 1px solid var(--hair); background: rgba(4, 13, 24, 0.55); border-radius: 999px; padding: 4px 10px; }
+	button.vin { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+	button.vin:hover .vplus, button.vin:focus-visible .vplus { border-color: var(--brass-hi); color: var(--brass-hi); }
+	button.vin:hover .vn { color: var(--brass-hi); }
 	.go { border: 1px solid var(--line); background: rgba(4, 13, 24, 0.6); color: var(--brass-hi); border-radius: 999px; padding: 10px 20px; font-size: 16px; cursor: pointer; }
 	.go.fill { background: var(--brass-hi); color: #1a1408; border-color: var(--brass-hi); }
 	.go:hover { filter: brightness(1.08); }
@@ -420,7 +434,7 @@
 	@media (max-height: 520px) and (orientation: landscape) {
 		/* a phone on its side: a short card in the bottom band (no team names or Life), the faces sit higher (artBox) */
 		.cardw { left: 24px; right: auto; width: min(400px, 46vw); top: auto; bottom: calc(68px + env(safe-area-inset-bottom, 0px)); transform: none; }
-		.cardw .tn, .cardw .life, .cardw .sub + .sub { display: none; }
+		.cardw .tn, .cardw .life, .cardw .rules, .cardw .sub + .sub { display: none; }
 		.cardw .teams { margin: 6px 0; }
 		.ttl { font-size: 38px; }
 		.rail { left: auto; right: 16px; bottom: 54px; }

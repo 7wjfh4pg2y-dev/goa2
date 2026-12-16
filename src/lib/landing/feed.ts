@@ -5,7 +5,7 @@
 // The doors are cut where Cinema cuts its hero strips, so their number = the strips of the FIRST item:
 // a room counts the seats it was SET UP for (a 2 v 2 still filling up = 4), a replay its players.
 
-import type { RoomInfo, SeatInfo } from '../lobby'
+import type { RoomInfo, RoomRules, SeatInfo } from '../lobby'
 import type { Team } from '../match'
 
 export interface FeedSeat {
@@ -26,6 +26,7 @@ export interface FeedItem {
 	lane?: number
 	life?: [number, number] // [Atlanteans, Titans]
 	lifeMax?: number
+	rules?: RoomRules
 	// replays
 	gameId?: string
 	winner?: Team | null
@@ -56,7 +57,7 @@ export function roomItem(r: RoomInfo, me = ''): FeedItem {
 	return {
 		kind: mine ? 'mine' : phase === 'lobby' ? 'open' : 'live',
 		key: 'room:' + r.room, code: r.room, seats, phase,
-		round: r.round, turn: r.turn, lane: r.lane, life: r.life, lifeMax: r.lifeMax
+		round: r.round, turn: r.turn, lane: r.lane, life: r.life, lifeMax: r.lifeMax, rules: r.rules
 	}
 }
 

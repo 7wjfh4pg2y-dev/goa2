@@ -31,7 +31,10 @@ export interface RoomInfo {
 	lane?: number;
 	life?: [number, number]; // [Atlanteans, Titans]
 	lifeMax?: number;
+	/** the game as set up: map name, wave tokens, Life per team, hero draft system, hero complexity stars */
+	rules?: RoomRules;
 }
+export interface RoomRules { map?: string; waves?: number; life?: number; draft?: string; stars?: number[] }
 
 export interface SeatInfo { n: string; h: string | null; c: string }
 

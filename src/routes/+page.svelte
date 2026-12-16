@@ -478,7 +478,7 @@
 		}
 		return out;
 	})();
-	$: roomExtra = { seatInfo: roomSeats, turn: $state.started ? $state.turn : undefined, lane: $state.started ? $state.lane ?? 1 : undefined, life: $state.started ? [$state.life.orange, $state.life.blue] as [number, number] : undefined, lifeMax: $state.lifeMax };
+	$: roomExtra = { seatInfo: roomSeats, turn: $state.started ? $state.turn : undefined, lane: $state.started ? $state.lane ?? 1 : undefined, life: $state.started ? [$state.life.orange, $state.life.blue] as [number, number] : undefined, lifeMax: $state.lifeMax, rules: { map: $state.map?.name, waves: $state.wavesMax, life: $state.lifeMax, draft: $state.draftSystem, stars: $state.draftStars } };
 	$: if (roomHandle) roomHandle.update({ count: seatedCount, started: $state.started, phase: roomPhase, round: $state.round, names: roomNames, ...roomExtra });
 
 	// (host hand-over lives in match.ts: a grace period, seat order, an epoch so a stale
@@ -876,7 +876,7 @@
 <div class="uiscale tide pre" class:land={land && mode === 'lobby'} style="--ui:{mode === 'lobby' ? uiL : ui}">
 	{#if mode === 'landing'}
 		<Landing items={feed} logo={logoImage} paint={paintLanding} gate={!doorsOpen} mobile={mobile || portrait} gm={$role === 'admin' || gmActive()} rejoining={joining ? room : ''}
-			onPlay={goPlayer} onCreate={() => landTo('create')} onJoin={(c) => landTo('join', c ?? '')} onLearn={() => landTo('learn')}
+			onPlay={goPlayer} onJoin={(c) => landTo('join', c ?? '')} onLearn={() => landTo('learn')}
 			onGM={() => (mode = gmActive() ? 'adminhub' : 'admin')} onReplay={(id) => goto(`${base}/replay?game=${encodeURIComponent(id)}`)} onOpened={doorsOpened} />
 	{:else if family}
 		<!-- role · admin · menu · join: the crest and one column of steps beside the island -->
