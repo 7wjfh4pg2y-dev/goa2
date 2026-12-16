@@ -33,7 +33,10 @@ export interface FeedItem {
 	reason?: string | null
 	rounds?: number | null
 	endedAt?: string | null
+	stats?: ReplayStats
 }
+/** A finished game's friendly highlights: moments on a seat (index into `seats`), game facts, team totals (no ratings, no deaths) */
+export interface ReplayStats { moments?: { seat: number; label: string; icon: string }[]; facts?: string[]; totals?: { label: string; v: [number, number] }[] }
 
 export const TEAM_HEX: Record<Team, string> = { orange: '#ef7d22', blue: '#2f7fe6' }
 const teamOfSeat = (seat: number, seats: number): Team => (seat < Math.floor(seats / 2) ? 'orange' : 'blue')
@@ -76,7 +79,7 @@ export function replayItem(row: Row): FeedItem | null {
 	})
 	seats.sort((a, b) => Number(a.team === 'blue') - Number(b.team === 'blue'))
 	const w = row.winner === 'orange' || row.winner === 'blue' ? row.winner : null
-	return { kind: 'replay', key: 'game:' + row.id, code: row.room ?? '', seats, gameId: row.id, winner: w, reason: row.reason ?? null, rounds: row.rounds ?? null, endedAt: row.ended_at ?? null }
+	return { kind: 'replay', key: 'game:' + row.id, code: row.room ?? '', seats, gameId: row.id, winner: w, reason: row.reason ?? null, rounds: row.rounds ?? null, endedAt: row.ended_at ?? null, stats: (row as { stats?: ReplayStats }).stats }
 }
 
 const RANK = { mine: 0, live: 1, open: 2, replay: 3 } as const
