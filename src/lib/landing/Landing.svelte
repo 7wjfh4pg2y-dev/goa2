@@ -25,6 +25,7 @@
 	export let onCreate: () => void = () => {}
 	export let onJoin: (code?: string) => void = () => {}
 	export let onLearn: () => void = () => {}
+	export let onPlay: () => void = () => {}
 	export let onGM: () => void = () => {}
 	export let onReplay: (id: string) => void = () => {}
 	export let onOpened: () => void = () => {}
@@ -249,8 +250,7 @@
 	{/if}
 
 	<nav class="nav" class:in={cardIn}>
-		<button class="main" on:click={onCreate}>Create a game</button>
-		<button on:click={() => onJoin()}>Join</button>
+		<button class="main" on:click={onPlay}>Play</button>
 		<button on:click={onLearn}>Learn</button>
 		<a href={base + '/heroes'}>Heroes</a>
 	</nav>
@@ -359,7 +359,8 @@
 	@keyframes bar { to { transform: scaleX(1); } }
 	.nav { position: absolute; left: 34px; bottom: 30px; z-index: 6; display: flex; gap: 22px; align-items: center; }
 	.nav button, .nav a { background: none; border: 0; padding: 4px 0; font-size: 17px; color: var(--ink2); cursor: pointer; text-decoration: none; }
-	.nav .main { color: var(--brass-hi); }
+	.nav .main { padding: 11px 38px; border-radius: 999px; font-size: 21px; color: #fff; background: linear-gradient(90deg, #ef7d22, #2f7fe6); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55); margin-right: 8px; }
+	.nav .main:hover { color: #fff; }
 	.nav button:hover, .nav a:hover { color: var(--ink); }
 	.rejoin { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); z-index: 40; padding: 8px 16px; border-radius: 999px; background: rgba(4, 13, 24, 0.92); border: 1px solid var(--line); color: var(--brass-hi); font-size: 14px; }
 
@@ -400,13 +401,14 @@
 	@media (max-width: 760px), (max-height: 520px) and (orientation: landscape) {
 		.corner { left: 16px; top: 14px; width: 84px; }
 		.gmlink { right: 14px; top: 16px; }
-		.cardw { left: 18px; right: 18px; width: auto; top: auto; bottom: 150px; transform: none; }
+		.cardw { left: 18px; right: 18px; width: auto; top: auto; bottom: calc(184px + env(safe-area-inset-bottom, 0px)); transform: none; }
 		.ttl { font-size: 46px; }
 		.fc { width: 32px; height: 32px; }
 		.teams { gap: 10px; }
-		.rail { left: 12px; right: 12px; bottom: 58px; overflow-x: auto; scrollbar-width: none; }
+		.rail { left: 12px; right: 12px; bottom: calc(104px + env(safe-area-inset-bottom, 0px)); overflow-x: auto; scrollbar-width: none; }
 		.rail button { flex: none; width: 110px; padding: 8px 10px 10px; }
-		.nav { left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); justify-content: space-between; gap: 8px; }
+		.nav { left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); flex-wrap: wrap; justify-content: center; gap: 10px 34px; }
+		.nav .main { flex-basis: 100%; margin-right: 0; padding: 11px 0; font-size: 19px; }
 		.nav button, .nav a { font-size: 15px; }
 		.hint .dk { display: none; }
 		.hint .ph { display: inline; }
@@ -415,6 +417,8 @@
 		.cardw { left: 24px; right: auto; width: min(420px, 50vw); bottom: auto; top: 54%; transform: translateY(-50%); }
 		.ttl { font-size: 38px; }
 		.rail { left: auto; right: 16px; bottom: 54px; }
+		.nav { justify-content: flex-start; gap: 22px; }
+		.nav .main { flex-basis: auto; padding: 8px 28px; font-size: 17px; }
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.kb, .halo, .hint, .k .glow { animation: none; }

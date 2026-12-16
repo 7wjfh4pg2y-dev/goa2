@@ -876,7 +876,7 @@
 <div class="uiscale tide pre" class:land={land && mode === 'lobby'} style="--ui:{mode === 'lobby' ? uiL : ui}">
 	{#if mode === 'landing'}
 		<Landing items={feed} logo={logoImage} paint={paintLanding} gate={!doorsOpen} mobile={mobile || portrait} gm={$role === 'admin' || gmActive()} rejoining={joining ? room : ''}
-			onCreate={() => landTo('create')} onJoin={(c) => landTo('join', c ?? '')} onLearn={() => landTo('learn')}
+			onPlay={goPlayer} onCreate={() => landTo('create')} onJoin={(c) => landTo('join', c ?? '')} onLearn={() => landTo('learn')}
 			onGM={() => (mode = gmActive() ? 'adminhub' : 'admin')} onReplay={(id) => goto(`${base}/replay?game=${encodeURIComponent(id)}`)} onOpened={doorsOpened} />
 	{:else if family}
 		<!-- role · admin · menu · join: the crest and one column of steps beside the island -->
