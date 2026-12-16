@@ -123,15 +123,18 @@
 	// hero's face as near the panel's middle as the painting allows
 	let ars: Record<string, number> = {}
 	const gotAr = (h: string, e: Event) => { const i = e.currentTarget as HTMLImageElement; if (i.naturalHeight) ars = { ...ars, [h]: i.naturalWidth / i.naturalHeight } }
+	// the face sits no lower than this share of the height, clear of the game card in the bottom band
+	const faceAt = (fy: number, W: number, H: number) => Math.min(fy, W > H && H <= 520 ? 0.26 : W <= 760 ? 0.32 : 0.42)
 	function artBox(h: string, k: number, count: number, W: number, H: number, ext: number, ang: number, ar: number | undefined) {
 		if (!W || !H) return null
 		const [fx, fy] = splashFace(h), a = ar ?? 1
 		const w = (W - 4 * (count - 1)) / count, pl = k === 0 ? ext : 0, pr = k === count - 1 ? ext : 0
-		const slack = Math.max(fy, 1 - fy) * H * Math.tan(ang) + 8
+		const ty = faceAt(fy, W, H) * H
+		const slack = Math.max(ty / H, 1 - ty / H) * H * Math.tan(ang) + 8
 		const need = w + pl + pr + 2 * slack
-		const ih = Math.max(H, need / a), iw = ih * a
+		const ih = Math.max(H, need / a, (H - ty) / (1 - fy)), iw = ih * a
 		const left = Math.min(-(pl + slack), Math.max(w + pr + slack - iw, w / 2 - fx * iw))
-		return { left: `${left}px`, top: `${fy * H - fy * ih}px`, h: `${ih}px` }
+		return { left: `${left}px`, top: `${ty - fy * ih}px`, h: `${ih}px` }
 	}
 	const faceX = (h: string | null) => (h ? splashFace(h)[0] : 0.5)
 	const faceY = (h: string | null) => (h ? splashFace(h)[1] : 0.4)
@@ -169,7 +172,7 @@
 					<div class="s" class:empty={!s.hero} style:left="calc({b.left} - {pl}px)" style:width="calc({b.width} + {pl + pr}px)" style:--pl="{pl}px" style:--pr="{pr}px" style:--c={s.color} in:stripIn|global={{ k, skip: still }}>
 						{#if s.hero}
 							{@const ab = artBox(s.hero, k, shown.seats.length, W, H, ext, ang, ars[s.hero])}
-							<span class="kb" style:--fx={faceX(s.hero)} style:--fy={faceY(s.hero)}><img src={heroSplash(s.hero)} alt="" style:left={ab?.left} style:top={ab?.top} style:height={ab?.h} on:load={(e) => s.hero && gotAr(s.hero, e)} /></span>
+							<span class="kb" style:--fx={faceX(s.hero)} style:--fy={faceAt(faceY(s.hero), W, H)}><img src={heroSplash(s.hero)} alt="" style:left={ab?.left} style:top={ab?.top} style:height={ab?.h} on:load={(e) => s.hero && gotAr(s.hero, e)} /></span>
 						{:else}
 							<span class="vac" class:taken={!!s.name} style:--t={TEAM_HEX[s.team]}>
 								<span class="vin">
@@ -313,7 +316,8 @@
 	.mobile .vs { display: none; }
 	.mobile .vac { padding-top: 15vh; }
 	.mobile .vn { font-size: 12px; letter-spacing: 0.04em; }
-	.vig { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(2, 7, 14, 0.9), rgba(2, 7, 14, 0.55) 38%, rgba(2, 7, 14, 0) 62%), linear-gradient(0deg, rgba(2, 7, 14, 0.85), transparent 30%); }
+	/* the game card sits in the bottom band, under the heroes' faces (they are all in the top half of their paintings) */
+	.vig { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg, rgba(2, 7, 14, 0.94), rgba(2, 7, 14, 0.72) 26%, rgba(2, 7, 14, 0.25) 46%, transparent 58%); }
 
 	.corner { position: absolute; left: 34px; top: 26px; width: 110px; z-index: 5; background: none; border: 0; padding: 0; cursor: default; }
 	.corner img { width: 100%; display: block; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.6)); }
@@ -322,7 +326,7 @@
 
 	.in { opacity: 1 !important; }
 	.cardw, .rail, .nav { opacity: 0; transition: opacity 0.7s; }
-	.cardw { position: absolute; left: 34px; top: 50%; transform: translateY(-44%); width: min(460px, calc(100% - 68px)); z-index: 5; }
+	.cardw { position: absolute; left: 34px; bottom: 104px; width: min(520px, calc(100% - 68px)); z-index: 5; }
 	.cc { animation: cin 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
 	@keyframes cin { from { opacity: 0; transform: translateX(-30px); } }
 	.k { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink3); display: inline-flex; align-items: center; gap: 8px; }
@@ -414,7 +418,10 @@
 		.hint .ph { display: inline; }
 	}
 	@media (max-height: 520px) and (orientation: landscape) {
-		.cardw { left: 24px; right: auto; width: min(420px, 50vw); bottom: auto; top: 54%; transform: translateY(-50%); }
+		/* a phone on its side: a short card in the bottom band (no team names or Life), the faces sit higher (artBox) */
+		.cardw { left: 24px; right: auto; width: min(400px, 46vw); top: auto; bottom: calc(68px + env(safe-area-inset-bottom, 0px)); transform: none; }
+		.cardw .tn, .cardw .life, .cardw .sub + .sub { display: none; }
+		.cardw .teams { margin: 6px 0; }
 		.ttl { font-size: 38px; }
 		.rail { left: auto; right: 16px; bottom: 54px; }
 		.nav { justify-content: flex-start; gap: 22px; }
