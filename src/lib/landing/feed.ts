@@ -36,8 +36,8 @@ export interface FeedItem {
 	endedAt?: string | null
 	stats?: ReplayStats
 }
-/** One finished game's own numbers (never anyone's career): game facts, and team totals [Atlanteans, Titans] */
-export interface ReplayStats { facts?: string[]; totals?: { label: string; v: [number, number] }[] }
+/** One finished game's own numbers (never anyone's career): its length, and team totals [Atlanteans, Titans] */
+export interface ReplayStats { minutes?: number; totals?: { label: string; v: [number, number] }[] }
 
 type GP = LeagueGame['players'][number]
 /** The landing's numbers for one recorded game (from league.ts `gameOfRow`): its length, and each team's kills, minions and coins. */
@@ -46,7 +46,7 @@ export function statsOfGame(g: Pick<LeagueGame, 'minutes' | 'players'>): ReplayS
 	const totals: { label: string; v: [number, number] }[] = []
 	for (const [label, f] of [['Kills', (p: GP) => p.kills], ['Minions', (p: GP) => p.minions], ['Coins', (p: GP) => p.coins]] as const)
 		if (g.players.some((p) => f(p) != null)) totals.push({ label, v: [team('orange', f), team('blue', f)] })
-	return { facts: g.minutes > 0 ? [`${g.minutes} minutes`] : [], totals }
+	return { minutes: g.minutes > 0 ? g.minutes : undefined, totals }
 }
 
 export const TEAM_HEX: Record<Team, string> = { orange: '#ef7d22', blue: '#2f7fe6' }

@@ -123,6 +123,23 @@
 	let ars: Record<string, number> = {}
 	const gotAr = (h: string, e: Event) => { const i = e.currentTarget as HTMLImageElement; if (i.naturalHeight) ars = { ...ars, [h]: i.naturalWidth / i.naturalHeight } }
 	// the face sits no lower than this share of the height, clear of the game card in the bottom band
+	// keep a line on one row: shrink it (CSS zoom, layout and all) until it fits the width its box has
+	function fit(node: HTMLElement, _dep?: unknown) {
+		const run = () => {
+			node.style.zoom = ''
+			const box = node.parentElement
+			if (!box) return
+			const cs = getComputedStyle(box)
+			const avail = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+			const need = Math.max(node.scrollWidth, node.getBoundingClientRect().width)
+			if (avail > 0 && need > avail + 0.5) node.style.zoom = String(Math.max(0.4, Math.floor((avail / need) * 1000) / 1000))
+		}
+		const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(run) : null
+		if (node.parentElement) ro?.observe(node.parentElement)
+		queueMicrotask(run)
+		document.fonts?.ready.then(run)
+		return { update: () => queueMicrotask(run), destroy: () => ro?.disconnect() }
+	}
 	const faceAt = (fy: number, W: number, H: number) => Math.min(fy, W > H && H <= 520 ? 0.26 : W <= 760 ? 0.32 : 0.42)
 	function artBox(h: string, k: number, count: number, W: number, H: number, ext: number, ang: number, ar: number | undefined) {
 		if (!W || !H) return null
@@ -138,7 +155,7 @@
 	const faceX = (h: string | null) => (h ? splashFace(h)[0] : 0.5)
 	const faceY = (h: string | null) => (h ? splashFace(h)[1] : 0.4)
 	function sub(it: FeedItem): string {
-		if (it.kind === 'replay') return [it.rounds ? `${it.rounds} rounds` : '', `${it.seats.length / 2} v ${it.seats.length / 2}`, when(it.endedAt)].filter(Boolean).join(' · ')
+		if (it.kind === 'replay') return [it.rounds ? `${it.rounds} rounds` : '', it.stats?.minutes ? `${it.stats.minutes} min` : '', `${it.seats.length / 2} v ${it.seats.length / 2}`, when(it.endedAt)].filter(Boolean).join(' · ')
 		if (it.phase === 'lobby') return `${seated(it)} of ${it.seats.length} seated · ${it.seats.length / 2} v ${it.seats.length / 2}`
 		if (it.phase === 'draft') return 'Hero select'
 		return `Round ${it.round ?? 1}${it.turn ? ' · Turn ' + TURN[it.turn - 1] : ''}${it.lane != null ? ' · battle at ' + ZONE[it.lane] : ''}`
@@ -175,13 +192,13 @@
 					{@const b = stripBox(k, shown.seats.length)}
 					{@const pl = k === 0 ? ext : 0}
 					{@const pr = k === shown.seats.length - 1 ? ext : 0}
-					<div class="s" class:empty={!s.hero} style:left="calc({b.left} - {pl}px)" style:width="calc({b.width} + {pl + pr}px)" style:--pl="{pl}px" style:--pr="{pr}px" style:--c={s.color} in:stripIn|global={{ k, skip: still }}>
+					<div class="s" class:empty={!s.hero} class:last={k === shown.seats.length - 1} style:left="calc({b.left} - {pl}px)" style:width="calc({b.width} + {pl + pr}px)" style:--pl="{pl}px" style:--pr="{pr}px" style:--c={s.color} in:stripIn|global={{ k, skip: still }}>
 						{#if s.hero}
 							{@const ab = artBox(s.hero, k, shown.seats.length, W, H, ext, ang, ars[s.hero])}
 							<span class="kb" style:--fx={faceX(s.hero)} style:--fy={faceAt(faceY(s.hero), W, H)}><img src={heroSplash(s.hero)} alt="" style:left={ab?.left} style:top={ab?.top} style:height={ab?.h} on:load={(e) => s.hero && gotAr(s.hero, e)} /></span>
 							{#if shown.kind === 'replay' && s.name}
 								<span class="pcap">
-									<b style:color={s.color}>{s.name}</b><small>{heroById(s.hero)?.name ?? ''}</small>
+									<b style:color={s.color} use:fit={W}>{s.name}</b><small use:fit={W}>{heroById(s.hero)?.name ?? ''}</small>
 								</span>
 							{/if}
 						{:else}
@@ -210,10 +227,10 @@
 				{#if isQuiet}
 					<span class="k">All quiet</span>
 					<div class="ttl small">No games on right now</div>
-					<div class="sub">Start one and it shows up here for everyone.</div>
+					<div class="sub" use:fit={W}>Start one and it shows up here for everyone.</div>
 				{:else}
-					<span class="k {shown.kind}"><span class="glow"></span>{shown.kind === 'mine' ? 'Your game · live' : shown.kind === 'live' ? 'Live' : shown.kind === 'open' ? `${shown.seats.length - seated(shown)} seat${shown.seats.length - seated(shown) === 1 ? '' : 's'} open` : 'Finished'}</span>
-					<div class="th">
+					<span class="k {shown.kind}" use:fit={W}><span class="glow"></span>{shown.kind === 'mine' ? 'Your game · live' : shown.kind === 'live' ? 'Live' : shown.kind === 'open' ? `${shown.seats.length - seated(shown)} seat${shown.seats.length - seated(shown) === 1 ? '' : 's'} open` : 'Finished'}</span>
+					<div class="th" use:fit={W}>
 						{#if shown.kind === 'replay'}
 							<div class="ttl small">{#if shown.winner}<span class={shown.winner === 'orange' ? 'or' : 'bl'}>{teamName(shown.winner)}</span> won{:else}Game over{/if}</div>
 						{:else}
@@ -223,8 +240,8 @@
 						{:else if shown.kind === 'live'}<button class="go" on:click={() => onJoin(shown.code)}>Watch</button>
 						{:else if shown.kind === 'replay' && gm && shown.gameId}<button class="go" on:click={() => onReplay(shown.gameId ?? '')}>▶ Replay</button>{/if}
 					</div>
-					{#if shown.kind === 'replay' && shown.reason}<div class="sub">{shown.reason}</div>{/if}
-					<div class="sub">{sub(shown)}</div>
+					{#if shown.kind === 'replay' && shown.reason}<div class="sub" use:fit={W}>{shown.reason}</div>{/if}
+					<div class="sub" use:fit={W}>{sub(shown)}</div>
 					<div class="teams">
 						{#each SIDES as t, i}
 							{#if i}<span class="v">v</span>{/if}
@@ -247,13 +264,12 @@
 						</div>
 					{/if}
 					{#if shown.kind === 'replay' && shown.stats}
-						{#if shown.stats.facts?.length}<div class="rules">{#each shown.stats.facts as f}<span>{f}</span>{/each}</div>{/if}
 						{#if shown.stats.totals?.length}
-							<div class="totals">{#each shown.stats.totals as t}<span class="tt"><small>{t.label}</small><b class="or">{t.v[0]}</b><i>–</i><b class="bl">{t.v[1]}</b></span>{/each}</div>
+							<div class="totals" use:fit={W}>{#each shown.stats.totals as t}<span class="tt"><small>{t.label}</small><b class="or">{t.v[0]}</b><i>–</i><b class="bl">{t.v[1]}</b></span>{/each}</div>
 						{/if}
 					{/if}
 					{#if shown.rules && shown.kind !== 'replay'}
-						<div class="rules">{#each ruleBits(shown.rules) as r}<span>{r}</span>{/each}</div>
+						<div class="rules" use:fit={W}>{#each ruleBits(shown.rules) as r}<span>{r}</span>{/each}</div>
 					{/if}
 				{/if}
 			</div>
@@ -357,8 +373,17 @@
 	.ttl { font-size: clamp(46px, 6vw, 76px); line-height: 0.95; margin: 8px 0 6px; letter-spacing: 0.04em; }
 	.ttl.small { font-size: clamp(32px, 4vw, 50px); line-height: 1.05; }
 	.sub { font-size: 15px; color: var(--ink2); }
+	/* every line of the game info stays one row: `fit` shrinks it (zoom) to the width it has */
+	.sub, .th, .teams, .totals, .rules, .k, .tn, .pcap b, .pcap small { white-space: nowrap; }
+	.th, .rules, .totals { flex-wrap: nowrap !important; }
+	.th > *, .rules > *, .totals > * { flex-shrink: 0; }
+	/* the teams row keeps its faces whole; only a team's names shorten (…) when there's no room */
+	.teams > div { min-width: 0; flex: 0 1 auto; } .teams .v { flex-shrink: 0; } .fcs { flex-wrap: nowrap; }
+	.tn { overflow: hidden; text-overflow: ellipsis; }
+	/* past the smallest size `fit` allows, a line ends in … rather than spilling over */
+	.sub, .pcap b, .pcap small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 	.or { color: var(--or); } .bl { color: var(--bl); }
-	.teams { display: flex; align-items: center; gap: 14px; margin-top: 18px; flex-wrap: wrap; }
+	.teams { display: flex; align-items: center; gap: 14px; margin-top: 18px; flex-wrap: nowrap; }
 	.fcs { display: flex; gap: 6px; }
 	.fc { width: 38px; height: 38px; border-radius: 50%; display: inline-grid; place-items: center; background: #0b1a2c center / cover; box-shadow: 0 0 0 2px var(--c); font-style: normal; font-size: 16px; color: var(--ink2); }
 	.fc.vacf { box-shadow: none; border: 1.5px dashed rgba(255, 255, 255, 0.28); background: none; }
@@ -379,6 +404,9 @@
 	.tt { display: inline-flex; align-items: baseline; gap: 6px; font-size: 20px; }
 	.tt small { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink3); margin-right: 2px; }
 	.tt b { font-weight: 400; } .tt i { font-style: normal; color: var(--ink3); }
+	/* the last panel slants off the right edge: its label ends at the screen edge (the slant moves it right by (50vh − top) × tan) */
+	.s.last .pcap { right: calc(var(--pr, 0px) + 33vh * tan(var(--sk))); }
+	.mobile .s.last .pcap { right: calc(var(--pr, 0px) + 37vh * tan(var(--sk))); }
 	.mobile .pcap { top: 13vh; } .mobile .pcap small { display: none; } .mobile .pcap b { font-size: 12px; }
 	.mobile .tt { font-size: 17px; }
 	button.vin { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }

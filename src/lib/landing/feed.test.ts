@@ -53,12 +53,12 @@ describe('statsOfGame', () => {
 	const p = (team: string, kills: number | null, minions: number | null, coins: number | null) => ({ team, kills, minions, coins }) as never
 	it('adds up each team’s kills, minions and coins, Atlanteans first', () => {
 		const s = statsOfGame({ minutes: 42, players: [p('orange', 3, 9, 20), p('blue', 1, 4, 15), p('orange', 2, 1, 10)] })
-		expect(s.facts).toEqual(['42 minutes'])
+		expect(s.minutes).toBe(42)
 		expect(s.totals).toEqual([{ label: 'Kills', v: [5, 1] }, { label: 'Minions', v: [10, 4] }, { label: 'Coins', v: [30, 15] }])
 	})
 	it('leaves out what the record did not keep', () => {
 		const s = statsOfGame({ minutes: 0, players: [p('orange', null, null, 12)] })
-		expect(s.facts).toEqual([])
+		expect(s.minutes).toBeUndefined()
 		expect(s.totals).toEqual([{ label: 'Coins', v: [12, 0] }])
 	})
 })
