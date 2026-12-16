@@ -1,9 +1,9 @@
 // HINDSIGHT — what a replay knows that a live game doesn't (2026-12, the user: "broadcast by default with chapters,
-// spoiler-free with a reveal switch", plus the tides graphs and each hero's path + cards when focused). Pure: built
+// spoiler-free with a reveal switch" — later: rounds and turns, no chapters — plus the tides graphs and each hero's path + cards when focused). Pure: built
 // from a Watch (replayWatch.ts) once, read by the replay player at any step. Tested in hindsight.test.ts.
 //
 // Spoiler-free is the player's default: everything here can be cut at the step being watched (`upTo`), and the
-// lines that tell the future (a caption's "the first of 9", the turning point, a chapter's summary) only show with
+// lines that tell the future (a caption's "the first of 9", the turning point) only show with
 // the reveal switch on.
 import type { Team } from './match'
 import type { Watch } from './replayWatch'
@@ -11,7 +11,6 @@ import { heroById } from './heroes'
 
 export type Kill = { step: number; by: string; v: string; a: string[] }
 export type Push = { step: number; winner: Team; from: number; to: number }
-export type Chapter = { n: number; title: string; kick: string; from: number; to: number; star: string | null; line: string }
 export type Journey = { path: { step: number; hex: string }[]; cards: { r: number; t: number; step: number; card: string; color: string }[]; kills: number[]; falls: number[]; gold: number[] }
 export type Hindsight = {
 	kills: Kill[]
@@ -22,12 +21,10 @@ export type Hindsight = {
 	gold: Record<Team, number[]>
 	/** the step after which the winner led to the end (null: no winner, or they led from the start) */
 	turning: number | null
-	chapters: Chapter[]
 	heroes: Record<string, Journey>
 	final: Record<string, { k: number; d: number; a: number; gold: number }>
 }
 
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII']
 export const teamWord = (t: Team) => (t === 'orange' ? 'Atlanteans' : 'Titans')
 export const LANE_WORD = ['the Atlantean Beach', 'the Centre', 'the Titan Beach']
 /** gold earned so far: coins held + what every level cost (level L → L+1 costs L) */
@@ -75,38 +72,8 @@ export function hindsightOf(w: Watch): Hindsight {
 		heroes[pid] = { path, cards, kills: kills.filter((k) => k.by === pid).map((k) => k.step), falls: kills.filter((k) => k.v === pid).map((k) => k.step), gold: steps.map((s) => earned(s.score.coins[pid] ?? 0, s.score.lv[pid] ?? 1)) }
 	}
 	const final = Object.fromEntries(pids.map((p) => [p, { k: heroes[p].kills.length, d: heroes[p].falls.length, a: kills.filter((k) => k.a.includes(p)).length, gold: heroes[p].gold[steps.length - 1] ?? 0 }]))
-	return { kills, pushes, tide, life, gold, turning, chapters: chaptersOf(w, kills, pushes), heroes, final }
+	return { kills, pushes, tide, life, gold, turning, heroes, final }
 }
-
-/** The story in chapters: the opening, first blood, each push, and the last round. */
-function chaptersOf(w: Watch, kills: Kill[], pushes: Push[]): Chapter[] {
-	const steps = w.rp.steps, N = steps.length
-	const name = (pid: string | null) => (pid ? w.rp.st.players[pid]?.name ?? '' : '')
-	const starts: { at: number; title: string }[] = [{ at: 0, title: 'The Opening' }]
-	if (kills.length && kills[0].step > 0) starts.push({ at: kills[0].step, title: 'First Blood' })
-	const lastRound = steps[N - 1].r
-	const finale = steps.findIndex((s) => s.r === lastRound)
-	// a push in the last round is part of the finale
-	for (const p of pushes) if (!(w.winner && finale > 0 && p.step >= finale)) starts.push({ at: p.step, title: `The ${teamWord(p.winner)} Push` })
-	if (w.winner && finale > 0) starts.push({ at: finale, title: 'The Final Round' })
-	// in order, one per step, and none too short to be worth a chapter (a later one wins the spot)
-	starts.sort((a, b) => a.at - b.at)
-	const keep: typeof starts = []
-	for (const s of starts) { while (keep.length > 1 && s.at - keep[keep.length - 1].at < 4) keep.pop(); keep.push(s) }
-	return keep.map((s, i) => {
-		const to = (keep[i + 1]?.at ?? N) - 1
-		const inside = kills.filter((k) => k.step >= s.at && k.step <= to)
-		const tally = new Map<string, number>()
-		for (const k of inside) tally.set(k.by, (tally.get(k.by) ?? 0) + 1)
-		const star = [...tally.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
-		const r0 = steps[s.at].r, r1 = steps[to].r
-		const line = inside.length ? `${inside.length} hero${inside.length > 1 ? 'es' : ''} fall${inside.length > 1 ? '' : 's'}${star ? ` — ${name(star)} leads the way` : ''}.` : 'Nobody falls — the heroes jostle for the lane.'
-		return { n: i + 1, title: s.title, kick: r0 === r1 ? `Round ${r0}` : `Rounds ${r0}–${r1}`, from: s.at, to, star, line }
-	})
-}
-
-export const chapterNumeral = (c: Chapter) => ROMAN[c.n - 1] ?? String(c.n)
-export const chapterAt = (h: Hindsight, step: number) => h.chapters.find((c) => step >= c.from && step <= c.to) ?? h.chapters[0]
 
 export type Caption = { tag: string; kind: 'kill' | 'push' | 'turn'; t1: string; t2: string }
 /** The broadcast's line for a step (null = nothing to say). `reveal` adds what only the end of the game knows. */

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { watchOf } from './replayWatch'
-import { hindsightOf, captionAt, chapterAt } from './hindsight'
+import { hindsightOf, captionAt } from './hindsight'
 
 // a made-up 1 v 1: Zara (Atlanteans, arien) and Priya (Titans, brogan) on a tiny strip of map (as replay.test.ts)
 const zones = { '1_1': 'Orange Base', '2_1': 'Center', '3_1': 'Center', '4_1': 'Blue Jungle', '5_1': 'Blue Base' }
@@ -56,11 +56,5 @@ describe('hindsight', () => {
 		expect(captionAt(w, h, 2, true)!.t2).toMatch(/first of 1 defeats/)
 		expect(captionAt(w, h, 4, false)!.kind).toBe('push')
 		expect(captionAt(w, h, 1, false)).toBeNull()
-	})
-	it('chapters cover every step, in order', () => {
-		const c = h.chapters
-		expect(c[0].from).toBe(0); expect(c[c.length - 1].to).toBe(w.rp.steps.length - 1)
-		for (let i = 1; i < c.length; i++) expect(c[i].from).toBe(c[i - 1].to + 1)
-		expect(chapterAt(h, 0).title).toBe('The Opening')
 	})
 })

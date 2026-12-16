@@ -82,6 +82,8 @@
 	export let onEnter: () => void = () => {}; // game start: pick a spawn point for your hero
 	export let pingArmed = false; // the next board tap pings
 	export let onPing: () => void = () => {}; // arm a ping (pressed again: ping your own hero)
+	/** no reveal curtain (the replay: the moment is marked on the board and the card shown instead) */
+	export let noCurtain = false;
 	export let mobile = false; // phone layout (set by GameView at ≤760px wide): strip + compact dash
 	/** the 2.0 phone (segment 9): the restyled player strip with level pips, PhoneDash, PhoneBoard; arm-then-confirm like hud2 */
 	export let phone2 = false;
@@ -973,6 +975,7 @@
 	}
 	// a snapshot as it opens: a later claim / Emmitt's pick doesn't re-deal it
 	function showCurtain() {
+		if (noCurtain) return;
 		const p = turnPlan($ms);
 		const entries = seatedWithCards.map((pl): RevealEntry => {
 			const cs = viewCards[pl.id], i = cs?.pending, play = i != null && i >= 0;
