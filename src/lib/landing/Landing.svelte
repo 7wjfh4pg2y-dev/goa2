@@ -53,7 +53,7 @@
 
 	// ---- the doors -----------------------------------------------------------------------------------
 	$: n = phase === 'closed' ? panelCount(list) : frozenN || panelCount(list)
-	$: ang = (mobile ? 6 : 10) * Math.PI / 180
+	$: ang = (mobile ? 3 : 10) * Math.PI / 180
 	$: doors = W && H ? doorClips(n, W, H, ang) : []
 	// the outer strips reach past the screen edges by their slant, so no corner is ever left empty
 	$: ext = H ? Math.ceil((H / 2) * Math.tan(ang)) + 6 : 40
@@ -275,7 +275,7 @@
 		position: fixed; inset: 0; z-index: 3; overflow: hidden; background: #02070e; color: var(--ink);
 		font-family: inherit;
 	}
-	.landing.mobile { --sk: 6deg; }
+	.landing.mobile { --sk: 3deg; }
 	button { font: inherit; color: inherit; }
 
 	/* strips */
