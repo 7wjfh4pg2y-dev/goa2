@@ -118,6 +118,20 @@
 
 	const names = (it: FeedItem, team: 'orange' | 'blue') => it.seats.filter((s) => s.team === team && s.name).map((s) => s.name).join(' & ')
 	const seated = (it: FeedItem) => it.seats.filter((s) => s.name).length
+	// a painting is slid (and only if it must, enlarged) so it always fills its slanted panel, with the
+	// hero's face as near the panel's middle as the painting allows
+	let ars: Record<string, number> = {}
+	const gotAr = (h: string, e: Event) => { const i = e.currentTarget as HTMLImageElement; if (i.naturalHeight) ars = { ...ars, [h]: i.naturalWidth / i.naturalHeight } }
+	function artBox(h: string, k: number, count: number, W: number, H: number, ext: number, ang: number, ar: number | undefined) {
+		if (!W || !H) return null
+		const [fx, fy] = splashFace(h), a = ar ?? 1
+		const w = (W - 4 * (count - 1)) / count, pl = k === 0 ? ext : 0, pr = k === count - 1 ? ext : 0
+		const slack = Math.max(fy, 1 - fy) * H * Math.tan(ang) + 8
+		const need = w + pl + pr + 2 * slack
+		const ih = Math.max(H, need / a), iw = ih * a
+		const left = Math.min(-(pl + slack), Math.max(w + pr + slack - iw, w / 2 - fx * iw))
+		return { left: `${left}px`, top: `${fy * H - fy * ih}px`, h: `${ih}px` }
+	}
 	const faceX = (h: string | null) => (h ? splashFace(h)[0] : 0.5)
 	const faceY = (h: string | null) => (h ? splashFace(h)[1] : 0.4)
 	function sub(it: FeedItem): string {
@@ -153,7 +167,8 @@
 					{@const pr = k === shown.seats.length - 1 ? ext : 0}
 					<div class="s" class:empty={!s.hero} style:left="calc({b.left} - {pl}px)" style:width="calc({b.width} + {pl + pr}px)" style:--pl="{pl}px" style:--pr="{pr}px" style:--c={s.color} in:stripIn|global={{ k, skip: still }}>
 						{#if s.hero}
-							<span class="kb" style:--fx={faceX(s.hero)} style:--fy={faceY(s.hero)}><img src={heroSplash(s.hero)} alt="" style:--fx={faceX(s.hero)} /></span>
+							{@const ab = artBox(s.hero, k, shown.seats.length, W, H, ext, ang, ars[s.hero])}
+							<span class="kb" style:--fx={faceX(s.hero)} style:--fy={faceY(s.hero)}><img src={heroSplash(s.hero)} alt="" style:left={ab?.left} style:top={ab?.top} style:height={ab?.h} on:load={(e) => s.hero && gotAr(s.hero, e)} /></span>
 						{:else}
 							<span class="vac" class:taken={!!s.name} style:--t={TEAM_HEX[s.team]}>
 								<span class="vin">
@@ -285,7 +300,7 @@
 	.s::after { content: ''; position: absolute; inset: 0; border-left: 2px solid var(--c); border-right: 2px solid var(--c); opacity: 0.7; pointer-events: none; }
 	.kb { position: absolute; top: 0; bottom: 0; left: var(--pl, 0px); right: var(--pr, 0px); transform: skewX(var(--sk)) scale(1.12); transform-origin: calc(50%) calc(var(--fy) * 100%); animation: kb 14s linear forwards; }
 	@keyframes kb { to { transform: skewX(var(--sk)) scale(1.02); } }
-	.kb img { position: absolute; top: 0; left: 50%; height: 100%; width: auto; max-width: none; transform: translateX(calc(var(--fx) * -100%)); filter: brightness(0.82) saturate(0.95); }
+	.kb img { position: absolute; top: 0; left: 0; height: 100%; width: auto; max-width: none; filter: brightness(0.82) saturate(0.95); }
 	.vac { position: absolute; top: 0; bottom: 0; left: -45%; right: -45%; transform: skewX(var(--sk)); background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 30%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 26%, #061526), #03101e 75%); display: flex; align-items: flex-start; justify-content: center; padding-top: 13vh; padding-left: var(--pl, 0px); padding-right: var(--pr, 0px); }
 	.vac.taken { background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 42%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 34%, #061526), #03101e 75%); }
 	.vin { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 0 8px; max-width: 100%; }
