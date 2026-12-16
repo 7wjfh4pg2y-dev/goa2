@@ -6,6 +6,7 @@
 // a room counts the seats it was SET UP for (a 2 v 2 still filling up = 4), a replay its players.
 
 import type { RoomInfo, RoomRules, SeatInfo } from '../lobby'
+import type { LeagueGame } from '../league'
 import type { Team } from '../match'
 
 export interface FeedSeat {
@@ -35,8 +36,22 @@ export interface FeedItem {
 	endedAt?: string | null
 	stats?: ReplayStats
 }
-/** A finished game's friendly highlights: moments on a seat (index into `seats`), game facts, team totals (no ratings, no deaths) */
-export interface ReplayStats { moments?: { seat: number; label: string; icon: string }[]; facts?: string[]; totals?: { label: string; v: [number, number] }[] }
+/** One finished game's own numbers (never anyone's career): game facts, and each hero's defeats / falls in it */
+export interface ReplayStats { facts?: string[]; kd?: Record<string, [number, number]> }
+
+/** The landing's numbers for one recorded game (from league.ts `gameOfRow`). */
+export function statsOfGame(g: Pick<LeagueGame, 'minutes' | 'players' | 'events'>): ReplayStats {
+	const kd: Record<string, [number, number]> = {}
+	for (const p of g.players) if (p.kills != null && p.deaths != null) kd[p.hero] = [p.kills, p.deaths]
+	const sum = (f: (p: LeagueGame['players'][number]) => number | null) => g.players.reduce((n, p) => n + (f(p) ?? 0), 0)
+	const known = (f: (p: LeagueGame['players'][number]) => number | null) => g.players.some((p) => f(p) != null)
+	const facts = [
+		g.minutes > 0 ? `${g.minutes} minutes` : '',
+		known((p) => p.kills) ? `${sum((p) => p.kills)} hero defeats` : '',
+		known((p) => p.minions) ? `${sum((p) => p.minions)} minions defeated` : '',
+	].filter(Boolean)
+	return { facts, kd }
+}
 
 export const TEAM_HEX: Record<Team, string> = { orange: '#ef7d22', blue: '#2f7fe6' }
 const teamOfSeat = (seat: number, seats: number): Team => (seat < Math.floor(seats / 2) ? 'orange' : 'blue')

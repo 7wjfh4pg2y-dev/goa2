@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildFeed, panelCount, replayItem, roomItem } from './feed'
+import { buildFeed, panelCount, replayItem, roomItem, statsOfGame } from './feed'
 import type { RoomInfo } from '../lobby'
 
 const room = (o: Partial<RoomInfo>): RoomInfo => ({ room: 'ABCD', host: 'Zara', seats: 4, count: 0, started: false, ...o })
@@ -46,5 +46,19 @@ describe('landing feed', () => {
 		const r = replayItem({ id: 'y', room: 'R', winner: 'orange', players: { a: { name: 'A', seat: 2, hero: 'wasp', team: 'blue' }, b: { name: 'B', seat: 0, hero: 'arien', team: 'orange' } } })!
 		expect(r.seats.map((s) => s.team)).toEqual(['orange', 'blue'])
 		expect(r.winner).toBe('orange')
+	})
+})
+
+describe('statsOfGame', () => {
+	const p = (hero: string, kills: number | null, deaths: number | null, minions: number | null) => ({ hero, kills, deaths, minions }) as never
+	it('gives each hero its own K / D and the game facts', () => {
+		const s = statsOfGame({ minutes: 42, events: true, players: [p('wasp', 3, 1, 9), p('arien', 1, 2, 4)] })
+		expect(s.kd).toEqual({ wasp: [3, 1], arien: [1, 2] })
+		expect(s.facts).toEqual(['42 minutes', '4 hero defeats', '13 minions defeated'])
+	})
+	it('leaves out what the record did not keep', () => {
+		const s = statsOfGame({ minutes: 0, events: false, players: [p('wasp', null, null, null)] })
+		expect(s.kd).toEqual({})
+		expect(s.facts).toEqual([])
 	})
 })

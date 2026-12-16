@@ -57,7 +57,7 @@
 	import '$lib/ui/pregame.css';
 	import SeaBackdrop from '$lib/ui/SeaBackdrop.svelte';
 	import Landing from '$lib/landing/Landing.svelte';
-	import { buildFeed } from '$lib/landing/feed';
+	import { buildFeed, statsOfGame } from '$lib/landing/feed';
 	import { supabase } from '$lib/supabase';
 	import { goto } from '$app/navigation';
 	import Icon from '$lib/ui/Icon.svelte';
@@ -193,8 +193,16 @@
 	function doorsOpened() { doorsOpen = true; try { sessionStorage.setItem(DOORS_KEY, '1'); } catch { /* ignore */ } }
 	async function loadReplays() {
 		try {
-			const { data } = await supabase.from('goa2_games').select('id,room,ended_at,winner,reason,rounds,players:data->players').order('ended_at', { ascending: false }).limit(4);
-			if (Array.isArray(data)) replayRows = data;
+			// the record parts the league reads (not the log) — one game's own numbers only: its facts and each hero's K / D
+			const L = await import('$lib/league');
+			const { data } = await supabase.from('goa2_games').select(L.LEAGUE_SELECT).order('ended_at', { ascending: false }).limit(3);
+			if (!Array.isArray(data)) return;
+			replayRows = data.map((r) => {
+				const row = L.rowOfSelect(r);
+				let stats;
+				try { const g = L.gameOfRow(row); if (g) stats = statsOfGame(g); } catch { /* no numbers for this one */ }
+				return { id: row.id, room: row.room, ended_at: row.ended_at, winner: row.winner, reason: row.reason, rounds: row.rounds, players: row.data?.players, stats };
+			});
 		} catch { /* no replays: the landing shows the games on now */ }
 	}
 	const paintLanding = (cv: HTMLCanvasElement, w: number, h: number) => (sea ? sea.paintPicture(cv, w, h, { t: 0, r: 0, b: 0, l: 0 }, 0.5) : Promise.resolve(false));
