@@ -66,6 +66,10 @@
 	/** something extra drawn on the board, above the pieces (the replay's hero paths); board units, never hit-tested */
 	/** the replay: no card-reveal curtain */
 	export let noCurtain = false;
+	/** a replay: the board, the sea and the big moments' splashes only — no HUD of any kind; the caller lays its own
+	 *  controls over it and says how much room they take (`bareInset`, px) */
+	export let bare = false;
+	export let bareInset = { t: 60, b: 80, l: 0, r: 0 };
 	export let boardOver: import('svelte').Snippet<[{ at: (hex: string) => { x: number; y: number }; size: number; rot: number }]> | undefined = undefined;
 	// quietly journal the game; a full game (first turn → win) is filed away when it ends
 	const recorder = createRecorder(room, clientId);
@@ -277,7 +281,7 @@
 	$: allCompact = $boardPrefs.compact && $boardPrefs.cTop && $boardPrefs.cOrder && $boardPrefs.cLog;
 	$: platesTop = $boardPrefs.compact && $boardPrefs.cTop;
 	let topW = 640; // (from CardLayer) the compact top bar's width
-	$: boardInset = land ? { t: 4, b: 34, l: 0, r: 0 } : hud2 ? {
+	$: boardInset = bare ? bareInset : land ? { t: 4, b: 34, l: 0, r: 0 } : hud2 ? {
 		t: ($boardPrefs.cTop ? 62 + ($boardPrefs.cOrder ? 30 : 60) + 6 : 172) * lay.s,
 		b: 112 * lay.s,
 		l: (platesTop ? 40 : $boardPrefs.compact ? 372 : 372) * lay.s,
@@ -1396,7 +1400,8 @@
 <svelte:window on:keydown={(e) => { if (e.key !== 'Escape') return; if (wheelOpen) { wheelOpen = false; heroFx = null; } else if (lobbyOpen) lobbyOpen = false; else if (confirmLeave) confirmLeave = false; else if (ringAsk) ringDone(); else { pendingSpawn = null; pendingToken = null; pendingDouble = null; pingArmed = false; if (clearing) cancelClear(); } }} bind:innerWidth={winW} bind:innerHeight={winH} />
 
 <div class="gamewrap" bind:clientWidth={wrapW} bind:clientHeight={wrapH} class:sea={boardLook === 'island' && !boardTheme} class:paper={boardTheme === 'ink'} class:dsea={boardTheme === 'doodle'} class:mob={mobile} class:p2={phone2} class:land class:notchl={notch === 'l'} class:notchr={notch === 'r'} class:lshut={lShut} class:rshut={rShut} class:h2={hud2} class:bbon={!!battle && !bbMin} class:dashfull={!mobile && !hud2 && lay.underHud} style={mobile ? '' : layoutVars(lay) + (hud2 ? `; --dh:${88 * lay.s}px` : '')}>
-	{#if $ms.wonBy}
+	{#if bare}<!-- a replay: no prompts -->
+	{:else if $ms.wonBy}
 		<button class="placehint won" on:click={() => (victoryClosed = false)} title="Show the victory screen again">🏆 {teamName($ms.wonBy.team)} win — {$ms.wonBy.reason}</button>
 	{:else if clearing}
 		<!-- Clear action: choose which of the tokens next to your hero leave the board -->
@@ -1499,7 +1504,7 @@
 	{#if $ms.wonBy && !victoryClosed && !victoryHold}
 		<VictorySplash team={$ms.wonBy.team} reason={$ms.wonBy.reason} myTeam={mySeat >= 0 && mySeat < $ms.seats ? myTeam : null} {mobile} onClose={() => (victoryClosed = true)} round={$ms.round} stats={gameStats} />
 	{/if}
-	<ControlWheel open={wheelOpen} ring={wheelRing} hub={wheelHub} {mobile} {views} {viewLabel} onGo={goView} onSave={saveView} onClose={() => { wheelOpen = false; heroFx = null; }} />
+	{#if !bare}<ControlWheel open={wheelOpen} ring={wheelRing} hub={wheelHub} {mobile} {views} {viewLabel} onGo={goView} onSave={saveView} onClose={() => { wheelOpen = false; heroFx = null; }} />{/if}
 	{#if lifeOut && lifeDismissed !== lifeOut}
 			{@const win = lifeOut === 'orange' ? 'blue' : 'orange'}
 			<!-- a team's Life ran out: the last token breaks, and the host decides whether the game ends here -->
@@ -1544,12 +1549,15 @@
 	<DefeatSplash news={$ms.lastDefeat ?? null} pieces={$ms.pieces} cards={$ms.cards ?? {}} defeated={$ms.defeated ?? {}} names={(id) => playerName(id)} {lifeArt} {mobile} myTeam={viewTeam} />
 	<div class="ocean"></div>
 	<!-- on a phone the board sits between the top bar + player strip and the dash -->
-	<div class="boardarea" class:mob={mobile} class:p2={phone2} class:land>
+	<div class="boardarea" class:mob={mobile && !bare} class:p2={phone2} class:land>
 	<BoardCanvas bind:this={board} map={$ms.map ?? {}} inset={boardInset} look={boardLook} theme={boardTheme} {glowZone} activeZone={$ms.wonBy ? null : battleZone($ms)} effects={!deckCovered} sea={$boardPrefs.sea} rims={$boardPrefs.rims} rotation={orientation} interactive={true} touchDrag={!!$ms.touchDrag} {placing} {placeGhost} holdColor={myHoldColor} onCancelPlace={cancelPlace} {areas} marks={boardMarks} badges={defBadges} {swords} zoomLock={mobile && $boardPrefs.zoomLock} wisps={$boardPrefs.wisps} pieces={boardPieces} onMovePiece={move} onSelect={onSelectPiece} onHex={onBoardHex} {thrones} pings={boardPings} onPing={doPing} {pingArmed} over={boardOver} />
 	</div>
 
+	{#if !bare}
 	<CardLayer {noCurtain} bind:this={cardLayer} bind:lShut bind:rShut bind:turnCtx bind:crackPreview bind:gyRaise areaW={gvw} areaH={gvh} {mobile} {hud2} {phone2} {land} ringAsk={ringAsk ?? swapAsk ?? autoAsk} onResults={() => (victoryClosed = false)} compact={$boardPrefs.compact} cTop={$boardPrefs.cTop} cOrder={$boardPrefs.cOrder} cLog={$boardPrefs.cLog} bind:topW {session} {ms} {players} {clientId} onAdvanceTurn={advanceTurn} bind:covered={deckCovered} bind:phoneStatus onRespawn={placeMyHero} onEnter={placeMyHero} onArmToken={armToken} onArmDouble={armDouble} placingDouble={pendingDouble} holdingToken={!!pendingToken} {pingArmed} onPing={pingButton} bind:previewId />
+	{/if}
 
+	{#if !bare}
 	<!-- selected minion/token: offer delete (heroes aren't deletable) -->
 	{#if hud2 || land}
 		<!-- (the 2.0 HUD rings the piece with pills: see the .h2top layer; a phone on its side: .lpills below) -->
@@ -1687,6 +1695,7 @@
 		{/if}
 	{/if}
 
+	{/if}
 	{#if pickKiller}
 		<div class="modal-scrim" on:click={() => (pickKiller = false)} on:keydown={() => {}} role="presentation">
 			<div class="modal" on:click|stopPropagation on:keydown|stopPropagation role="dialog" aria-modal="true" tabindex="-1">
@@ -1815,6 +1824,7 @@
 		</div>
 	{/if}
 
+	{#if !bare}
 	{#if phone2}
 		<PhoneTop round={$ms.round} turn={$ms.turn} tieBreaker={$ms.tieBreaker} {tieArt} {tieFlip} waves={$ms.waves} life={$ms.life} {lifeSplit}
 			left={viewTeam === 'orange' ? 'blue' : 'orange'} coins={myCoins} conn={$status} badge={iAmHost ? seatRequests.length : 0}
@@ -2040,6 +2050,7 @@
 			</button>
 		</div>
 	</div>
+	{/if}
 	{/if}
 </div>
 

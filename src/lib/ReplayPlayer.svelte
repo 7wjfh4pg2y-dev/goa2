@@ -1,23 +1,22 @@
 <script lang="ts">
-	// REWATCHING (2026-12, the user: broadcast by default, rounds and turns (no chapters), spoiler-free with a reveal
-	// switch, the tides graph, each hero's path + cards when focused; spartan — no reveal curtain, the card being played
-	// shown and who did what drawn on the board: arrows, swords, shields). On top of:
-	// WATCH A REPLAY on the game's own screen (2026-12, the user's pick A): GameView, as a watcher, fed one rebuilt state
-	// per step (replayWatch.ts) through a pretend session (replaySession.ts), plus a playback bar in the HUD's look.
-	// Playing forward one step at a time lets the game play its own moments (the turn splash, the card reveal, a defeat,
-	// the minion battle, a push, the victory); a jump (timeline, ↑ ↓) is quiet.
+	// A REPLAY, STRIPPED BACK (2026-12, the user: the game's HUD got in the way — "the UI is really getting in the way of
+	// this being a REPLAY"; mock-up 'Simple replay'): the board fills the screen (GameView `bare`: board, sea and the big
+	// moments' splashes only), and over it ONE score strip, the players' tally (left; phones: on top), this turn's cards
+	// in the order they act with the one acting enlarged (right; phones: a row above the line), ONE line saying who does
+	// what, and ONE bar. On the board: who did what (ActLayer: the actor's ring, arrows, swords, shields, skulls).
+	// The states come from replayWatch.ts through a pretend session; playing forward one step at a time lets the game
+	// play its own moments (a push, the minion battle, the victory); a jump is quiet.
 	import { onDestroy, onMount } from 'svelte';
 	import GameView from '$lib/GameView.svelte';
 	import { stateAt, playersOf, VIEWER, type Watch } from '$lib/replayWatch';
 	import { replaySession } from '$lib/replaySession';
 	import type { Step } from '$lib/replay';
-	import { hindsightOf, captionAt, type Caption } from '$lib/hindsight';
-	import PathLayer from '$lib/rewatch/PathLayer.svelte';
+	import { hindsightOf } from '$lib/hindsight';
 	import ActLayer from '$lib/rewatch/ActLayer.svelte';
 	import Card from '$lib/cards/Card.svelte';
 	import { heroCards } from '$lib/cards/deck';
-	import HeroFocus from '$lib/rewatch/HeroFocus.svelte';
-	import { heroAvatar, heroById } from '$lib/heroes';
+	import { heroById, portraitCss } from '$lib/heroes';
+	import { LANE_WORD } from '$lib/hindsight';
 	import { colorHex } from '$lib/match';
 
 	export let w: Watch;
@@ -28,18 +27,10 @@
 	const steps = w.rp.steps;
 	let at = Math.max(0, Math.min(steps.length - 1, start));
 	const h = hindsightOf(w);
-	/** spoilers: off = only what has happened by `at` (the graph, the marks, the rounds, the captions' lines) */
-	let reveal = false;
-	let focus: string | null = null;
-	let navOpen = false;
 	/** the moment before a fight ends (its outcome isn't drawn yet) */
 	let pre = false;
-	// the broadcast's line
-	let caption: Caption | null = null, captionT: ReturnType<typeof setTimeout> | null = null;
-	function moment(n: number) {
-		const c = captionAt(w, h, n, reveal);
-		if (c) { caption = c; if (captionT) clearTimeout(captionT); captionT = setTimeout(() => (caption = null), 5200 / speed); }
-	}
+	// a number in the tally that just changed (stepping forward) flashes once
+	let flash = new Set<string>();
 	const session = replaySession(stateAt(w, at, null, Date.now()), playersOf(w));
 	// each turn's reveal moment, kept while the turn lasts (the game screen shows no curtain here: `noCurtain`)
 	let revealKey = '', revealT = 0;
@@ -51,7 +42,7 @@
 		else if (key !== revealKey) { revealKey = key; revealT = now - 50; }
 		// spartan: no attack / defeat banners — the board's sword, shield and skull and the caption say it
 		session.set({ ...stateAt(w, at, prev, now, revealT), lastDefeat: null, attacks: {} });
-		if (prev === at - 1) moment(at);
+		flash = prev === at - 1 ? changed(prev, at) : new Set();
 	}
 
 	// ── playback: each step waits long enough for the moment the game plays on it ──
@@ -119,200 +110,272 @@
 		else if (e.key === 'ArrowUp') { turnJump(-1); e.preventDefault(); }
 	}
 	onMount(() => { show(at, null); play(); });
-	onDestroy(() => { pause(); for (const t of [winT, captionT]) if (t) clearTimeout(t); });
+	onDestroy(() => { pause(); if (winT) clearTimeout(winT); });
 
-	// ── the timeline is the TIDE of the game: the Atlanteans' lead above the line, the Titans' below; moments marked;
-	// spoiler-free, nothing past the step being watched is drawn ──
+
+	// ── what the screen shows ──
 	$: step = steps[at];
 	const N = steps.length;
 	const pct = (i: number) => (N > 1 ? (i / (N - 1)) * 100 : 0);
-	const X = (i: number) => (N > 1 ? (i / (N - 1)) * 1000 : 0);
-	$: upto = reveal ? N - 1 : at;
-	$: amp = Math.max(8, ...h.tide.slice(0, upto + 1).map(Math.abs));
-	const Y = (v: number, a: number) => 30 - (v / a) * 26;
-	function area(sign: 1 | -1, to: number, a: number) {
-		let d = `M0,30`;
-		for (let i = 0; i <= to; i++) d += ` L${X(i).toFixed(1)},${Y(sign > 0 ? Math.max(0, h.tide[i]) : Math.min(0, h.tide[i]), a).toFixed(1)}`;
-		return d + ` L${X(to).toFixed(1)},30 Z`;
-	}
-	$: rounds = steps.map((s, i) => (i === 0 || steps[i - 1].r !== s.r ? i : -1)).filter((i) => i >= 0);
+	const roundAt = steps.map((s, i) => (i === 0 || steps[i - 1].r !== s.r ? i : -1)).filter((i) => i >= 0);
 	let bar: HTMLDivElement;
 	function trackClick(e: MouseEvent) {
 		const r = bar.getBoundingClientRect();
 		seek(Math.round(((e.clientX - r.left) / r.width) * (N - 1)));
 	}
-	// rounds and turns to jump to (spoiler-free: the ones reached so far)
-	$: navRounds = [...new Set(steps.map((s) => s.r))].filter((r) => reveal || r <= step.r).map((r) => ({
-		r, turns: [1, 2, 3, 4].map((t) => ({ t, i: steps.findIndex((s) => s.r === r && s.t === t && s.kind !== 'battle' && s.kind !== 'level') })),
-		battle: steps.findIndex((s) => s.r === r && s.kind === 'battle')
-	}));
-	$: turnTicks = steps.map((s, i) => (i > 0 && s.r === steps[i - 1].r && s.t !== steps[i - 1].t ? i : -1)).filter((i) => i > 0);
-	// the card being played now (the record's own: whose, which), and the board's colours for who did what
-	$: nowCard = step.card && step.card.card != null ? heroCards(w.rp.st.players[step.card.pid]?.hero ?? '')[step.card.card] ?? null : null;
-	$: nowWho = step.card ? w.rp.st.players[step.card.pid] : null;
+	const P = w.rp.st.players;
+	const pcolor = (pid: string) => colorHex((w.data.players?.[pid]?.color as string) ?? '');
+	const teamHex = (pid: string) => (P[pid]?.team === 'blue' ? '#2f7fe6' : '#ef7d22');
+	const heroName = (pid: string) => heroById(P[pid]?.hero ?? '')?.name ?? '';
+	const pids = Object.keys(P).sort((a, b) => (P[a].seat ?? 0) - (P[b].seat ?? 0));
+	const teamPids = { orange: pids.filter((p) => P[p].team !== 'blue'), blue: pids.filter((p) => P[p].team === 'blue') };
+	/** a player's numbers after step n: level, defeats, falls, minions, coins */
+	function tally(pid: string, n: number) {
+		const s = steps[n];
+		return {
+			lv: s.score.lv[pid] ?? 1,
+			k: h.kills.filter((x) => x.by === pid && x.step <= n).length,
+			d: h.kills.filter((x) => x.v === pid && x.step <= n).length,
+			m: h.minions[pid]?.[n] ?? 0,
+			g: s.score.coins[pid] ?? 0
+		};
+	}
+	function changed(a: number, b: number) {
+		const out = new Set<string>();
+		for (const pid of pids) {
+			const x = tally(pid, a), y = tally(pid, b);
+			for (const k of ['lv', 'k', 'd', 'm', 'g'] as const) if (x[k] !== y[k]) out.add(`${pid}:${k === 'd' ? 'k' : k}`);
+		}
+		return out;
+	}
+	$: rows = Object.fromEntries(pids.map((p) => [p, tally(p, at)]));
+	// the turn's cards in the order they act; the one acting now is enlarged
+	$: order = step.kind === 'battle' || step.kind === 'level' ? [] : step.order;
+	$: nowPos = step.kind === 'act' ? step.pos : -1;
+	const cardFor = (pid: string, idx: number | null) => (idx == null ? null : heroCards(P[pid]?.hero ?? '')[idx] ?? null);
+	const TURN = ['I', 'II', 'III', 'IV'];
+	$: turnWord = step.kind === 'battle' ? 'Minion battle' : step.kind === 'level' ? 'Level up' : `Turn ${TURN[step.t - 1] ?? step.t}`;
+	$: nowCard = step.card ? cardFor(step.card.pid, step.card.card) : null;
+	$: actor = step.card?.pid ?? null;
+	// the line: who did what this step, shortest first-said
+	$: what = whatOf(at);
+	function whatOf(n: number): { text: string; kind: '' | 'kill' | 'push' | 'block' } {
+		const s = steps[n];
+		const k = h.kills.find((x) => x.step === n);
+		if (k) return { text: `⚔ Defeats ${P[k.v]?.name ?? ''} (${heroName(k.v)})${h.kills[0] === k ? ' · first blood' : ''}`, kind: 'kill' };
+		const pu = h.pushes.find((x) => x.step === n);
+		if (pu) return { text: `◆ The ${pu.winner === 'orange' ? 'Atlanteans' : 'Titans'} push to ${LANE_WORD[pu.to] ?? 'the throne'}`, kind: 'push' };
+		if (s.kind === 'plan') return { text: 'Everyone chooses a card', kind: '' };
+		if (s.kind === 'battle') return { text: 'The minions in the battle zone fight', kind: '' };
+		if (s.kind === 'level') return { text: 'Heroes level up', kind: '' };
+		const c = s.clashes.find((x) => x.by === s.pid && x.kind === 'attack');
+		if (c) return { text: c.out === 'defended' ? `🛡 Attacks ${P[c.v]?.name ?? ''} — blocked` : `⚔ Attacks ${P[c.v]?.name ?? ''}`, kind: c.out === 'defended' ? 'block' : '' };
+		const f = s.clashes.find((x) => x.by === s.pid && x.kind !== 'attack');
+		if (f) return { text: `Makes ${P[f.v]?.name ?? ''} discard`, kind: '' };
+		const pid = s.pid ?? '';
+		const mk = n > 0 ? (h.minions[pid]?.[n] ?? 0) - (h.minions[pid]?.[n - 1] ?? 0) : 0;
+		if (mk > 0) return { text: `Defeats ${mk === 1 ? 'a minion' : `${mk} minions`}`, kind: '' };
+		if (s.moved.some((m) => m.id === pid)) return { text: 'Moves', kind: '' };
+		return { text: 'Plays the card', kind: '' };
+	}
+	let big: { hero: string; card: NonNullable<ReturnType<typeof cardFor>> } | null = null;
+	function read(pid: string, idx: number | null) { const c = cardFor(pid, idx); if (c) { pause(); big = { hero: P[pid].hero, card: c }; } }
 	const pcs = (w.data.pcs ?? {}) as Record<string, { k: string; tm: string; o?: string }>;
-	const colorOf = (id: string) => { const t = pcs[id]; if (!t) return '#fff'; if (t.k === 'hero') return colorHex((w.data.players?.[t.o ?? id]?.color as string) ?? ''); return t.tm === 'blue' ? '#2f7fe6' : t.tm === 'orange' ? '#ef7d22' : '#d6b26a'; };
+	const colorOf = (id: string) => { const t = pcs[id]; if (!t) return '#fff'; if (t.k === 'hero') return pcolor(t.o ?? id); return t.tm === 'blue' ? '#2f7fe6' : t.tm === 'orange' ? '#ef7d22' : '#d6b26a'; };
 	const kindOf = (id: string) => pcs[id]?.k ?? 'token';
-	const ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
-	// the focused hero's route on the board (so far, or the whole game with the reveal)
-	$: fj = focus ? h.heroes[focus] : null;
-	$: fPath = fj ? fj.path.filter((p) => p.step <= upto) : [];
-	$: fStrikes = fj ? h.kills.filter((k) => k.by === focus && k.step <= upto).map((k) => steps[k.step - 1]?.p[k.v] ?? steps[k.step].p[focus ?? ''] ?? '').filter(Boolean) : [];
-	$: fFalls = fj ? fj.falls.filter((s) => s <= upto).map((s) => steps[s - 1]?.p[focus ?? ''] ?? '').filter(Boolean) : [];
-	$: fColor = focus ? colorHex((w.data.players?.[focus]?.color as string) ?? '') : '#fff';
-	const pids = Object.keys(w.rp.st.players).sort((a, b) => Number(w.data.players?.[a]?.seat ?? 0) - Number(w.data.players?.[b]?.seat ?? 0));
+	// the room the overlays take (px), so the island rests clear of them
+	let vw = 1440, vh = 900;
+	$: phone = vw <= 760;
+	$: inset = phone ? { t: 52 + 30 * Math.max(teamPids.orange.length, teamPids.blue.length) + 14, b: 236, l: 0, r: 0 } : { t: 64, b: 130, l: 290, r: 232 };
+	const laneWord = (l: number) => (LANE_WORD[l] ?? '').replace(/^the /, '').replace(/^./, (c) => c.toUpperCase());
 </script>
 
-<svelte:window on:keydown={onKey} />
+<svelte:window on:keydown={onKey} bind:innerWidth={vw} bind:innerHeight={vh} />
 
-<div class="rpw">
-	<GameView {session} ms={session.state} players={session.players} clientId={VIEWER} room="" {onLeave} noCurtain>
+<div class="rpw" class:phone>
+	<GameView {session} ms={session.state} players={session.players} clientId={VIEWER} room="" {onLeave} noCurtain bare bareInset={inset}>
 		{#snippet boardOver(c)}
-			{#if focus}<PathLayer at={c.at} size={c.size} path={fPath} strikes={fStrikes} falls={fFalls} color={fColor} />{/if}
 			<ActLayer {step} {pre} at={c.at} size={c.size} rot={c.rot} {colorOf} {kindOf} />
 		{/snippet}
 	</GameView>
 
-	{#if nowCard && nowWho && step.card}
-		<div class="now" style:--c={colorHex((w.data.players?.[step.card.pid]?.color as string) ?? '')} style:--t={nowWho.team === 'blue' ? '#2f7fe6' : '#ef7d22'}>
-			<div class="who"><img src={heroAvatar(nowWho.hero)} alt="" /><span><b>{nowWho.name}</b><em>{heroById(nowWho.hero)?.name ?? ''} · {ORD[step.pos] ?? ''} of {step.of}</em></span></div>
-			<div class="cardbox"><Card heroId={nowWho.hero} card={nowCard} /></div>
-		</div>
-	{/if}
+	<button class="back" on:click={onLeave} aria-label="Leave the replay" title="Leave">←</button>
 
-	{#if caption}
-		<div class="lower {caption.kind}" role="status"><span class="tag">{caption.tag}</span><span class="txt"><b>{caption.t1}</b><span>{caption.t2}</span></span></div>
-	{/if}
-	{#if focus}
-		<div class="focusbox"><HeroFocus {w} {h} pid={focus} {at} {reveal} onClose={() => (focus = null)} onSeek={seek} /></div>
-	{/if}
+	<div class="score" aria-label="Score">
+		<span class="t"><i class="o"></i><span class="hrt">♥</span>{step.score.life.orange}</span>
+		<span class="sep"></span>
+		<span class="mid">R{step.r} · {turnWord}</span>
+		<span class="sep zone"></span>
+		<span class="sub zone">{laneWord(step.score.lane)} · {step.score.waves} {step.score.waves === 1 ? 'wave' : 'waves'}</span>
+		<span class="sep"></span>
+		<span class="t">{step.score.life.blue}<span class="hrt">♥</span><i class="b"></i></span>
+	</div>
 
-	<div class="rbar tide" role="group" aria-label="Replay">
-		<div class="btns">
-			<button class="ib" title="Back a turn (↑)" on:click={() => turnJump(-1)} aria-label="Back a turn">⏮</button>
-			<button class="ib" title="Back a step (←)" on:click={() => stepBy(-1)} aria-label="Back a step">‹</button>
-			<button class="pp" class:on={playing} title={playing ? 'Pause (space)' : 'Play (space)'} on:click={toggle} aria-label={playing ? 'Pause' : 'Play'}>{playing ? '❚❚' : '▶'}</button>
-			<button class="ib" title="Next step (→)" on:click={() => stepBy(1)} aria-label="Next step">›</button>
-			<button class="ib" title="Next turn (↓)" on:click={() => turnJump(1)} aria-label="Next turn">⏭</button>
-		</div>
-		<div class="mid">
-			<div class="lbl">
-				<button class="chap" class:on={navOpen} on:click={() => (navOpen = !navOpen)} title="Rounds and turns">{step.kind === 'battle' ? `Round ${step.r} · Battle` : step.kind === 'level' ? `Round ${step.r} · Level up` : `Round ${step.r} · Turn ${['I', 'II', 'III', 'IV'][step.t - 1] ?? step.t}`} ▾</button>
-				<b>{step.kind === 'act' && nowWho ? `${nowWho.name} · ${step.card?.name ?? ''}` : step.kind === 'plan' ? 'Planning' : step.kind === 'battle' ? 'Minion battle' : 'Level up'}</b>
-			</div>
-			<!-- svelte-ignore a11y-click-events-have-key-events -->
-			<div class="track" bind:this={bar} on:click={trackClick} role="slider" tabindex="-1" aria-valuemin={1} aria-valuemax={N} aria-valuenow={at + 1} aria-label="Timeline: the tide of the game">
-				<svg viewBox="0 0 1000 60" preserveAspectRatio="none">
-					<line x1="0" x2="1000" y1="30" y2="30" stroke="rgba(255,255,255,0.18)" vector-effect="non-scaling-stroke" />
-					<path d={area(1, upto, amp)} fill="rgba(239,125,34,0.55)" />
-					<path d={area(-1, upto, amp)} fill="rgba(47,127,230,0.55)" />
-					{#if !reveal && at < N - 1}<rect x={X(at)} y="0" width={1000 - X(at)} height="60" fill="rgba(255,255,255,0.03)" />{/if}
-				</svg>
-				{#each rounds as i}<i class="rd" style:left="{pct(i)}%"><em>R{steps[i].r}</em></i>{/each}
-				{#each turnTicks as i}{#if reveal || i <= at}<i class="tk" style:left="{pct(i)}%"></i>{/if}{/each}
-				{#each h.kills as k}{#if reveal || k.step <= at}<i class="ev k" style:left="{pct(k.step)}%" title="A hero fell"></i>{/if}{/each}
-				{#each h.pushes as p}{#if reveal || p.step <= at}<i class="ev p" style:left="{pct(p.step)}%" title="A wave was pushed"></i>{/if}{/each}
-				{#if reveal && h.turning != null}<i class="ev tp" style:left="{pct(h.turning)}%" title="The turning point">★</i>{/if}
-				<i class="cur" style:left="{pct(at)}%"></i>
-			</div>
-		</div>
-		<div class="right">
-			<div class="faces" role="group" aria-label="Follow a hero">
-				{#each pids as id}
-					{@const pl = w.rp.st.players[id]}
-					<button class="face" class:on={focus === id} style:--c={colorHex((w.data.players?.[id]?.color as string) ?? '')} style:--t={pl.team === 'blue' ? '#2f7fe6' : '#ef7d22'} title="Follow {pl.name}" on:click={() => (focus = focus === id ? null : id)}><img src={heroAvatar(pl.hero)} alt={pl.name} /></button>
-				{/each}
-			</div>
-			<div class="row2">
-				<button class="spoil" class:on={reveal} on:click={() => (reveal = !reveal)} title={reveal ? 'Hide what happens later' : 'Show what happens later: the whole graph, every moment, the final numbers'}>{reveal ? '◉ Spoilers on' : '○ Spoiler-free'}</button>
-				<div class="spd" role="group" aria-label="Speed">{#each [1, 2, 4] as v}<button class:on={speed === v} on:click={() => setSpeed(v)}>{v}×</button>{/each}</div>
-			</div>
-		</div>
-		{#if navOpen}
-			<div class="chlist" role="menu">
-				{#each navRounds as rr}
-					<div class="rrow">
-						<span class="n">R{rr.r}</span>
-						{#each rr.turns as tt}<button class="tb" class:here={rr.r === step.r && tt.t === step.t && step.kind !== 'battle' && step.kind !== 'level'} disabled={tt.i < 0 || (!reveal && tt.i > at)} on:click={() => { navOpen = false; seek(tt.i); }}>Turn {['I', 'II', 'III', 'IV'][tt.t - 1]}</button>{/each}
-						<button class="tb" class:here={rr.r === step.r && step.kind === 'battle'} disabled={rr.battle < 0 || (!reveal && rr.battle > at)} on:click={() => { navOpen = false; seek(rr.battle); }}>Battle</button>
+	<div class="tally">
+		{#each [['orange', 'Atlanteans'], ['blue', 'Titans']] as [tm, label] (tm)}
+			<div class="tm" style:--tc={tm === 'blue' ? '#2f7fe6' : '#ef7d22'}>
+				<div class="hd"><span></span><b>{label}</b><span>Lv</span><span>K/D</span><span>Min</span><span>Gold</span></div>
+				{#each teamPids[tm as 'orange' | 'blue'] as pid (pid)}
+					{@const r = rows[pid]}
+					<div class="r" class:on={pid === actor}>
+						<span class="fc" style="{portraitCss(P[pid].hero)}; --pc:{pcolor(pid)}"></span>
+						<span class="nm">{P[pid].name}</span>
+						<span class="x lv" class:chg={flash.has(`${pid}:lv`)}>{r.lv}</span>
+						<span class="x" class:chg={flash.has(`${pid}:k`)}>{r.k}<span class="dd">/{r.d}</span></span>
+						<span class="x" class:chg={flash.has(`${pid}:m`)}>{r.m}</span>
+						<span class="x gd" class:chg={flash.has(`${pid}:g`)}>{r.g}</span>
+						<span class="pk">Lv<i>{r.lv}</i> · {r.k}<span class="dd">/{r.d}</span> · <i>{r.m}</i>m · <span class="gd">{r.g}g</span></span>
 					</div>
 				{/each}
-				{#if !reveal}<p class="more">Later rounds show as they're reached (or turn spoilers on).</p>{/if}
 			</div>
-		{/if}
+		{/each}
 	</div>
+
+	{#if order.length}
+		<div class="order" aria-label="This turn's cards in order of play">
+			<div class="oh">{turnWord} · order of play</div>
+			{#each order as c, k (c.pid + ':' + k)}
+				{@const cd = cardFor(c.pid, c.card)}
+				<button class="oc" class:done={nowPos >= 0 && k < nowPos} class:now={k === nowPos} style:--tc={teamHex(c.pid)} on:click={() => (k === nowPos ? read(c.pid, c.card) : seek(at + (k - Math.max(0, nowPos)) + (nowPos < 0 ? 1 : 0)))} aria-label="{P[c.pid]?.name}, {c.name}">
+					<span class="cimg">{#if cd}<Card heroId={P[c.pid].hero} card={cd} />{/if}</span>
+					<span class="on2"><b>{c.name || 'No card'}</b><span><i class="pd" style:background={pcolor(c.pid)}></i>{P[c.pid]?.name} · {heroName(c.pid)}</span></span>
+				</button>
+			{/each}
+		</div>
+	{/if}
+
+	<div class="line">
+		{#if nowCard && actor}
+			<button class="thumb" on:click={() => read(actor ?? '', step.card?.card ?? null)} aria-label="Read {step.card?.name}"><Card heroId={P[actor].hero} card={nowCard} /></button>
+		{/if}
+		<div class="txt">
+			{#if actor}
+				<div class="who" style:--tc={teamHex(actor)}><span class="dot" style:background={pcolor(actor)}></span>{P[actor].name} <span class="hero">· {heroName(actor)}</span> — <span class="card">{step.card?.name ?? ''}</span></div>
+			{:else}
+				<div class="who"><span class="card">Round {step.r} · {turnWord}</span></div>
+			{/if}
+			<div class="what {what.kind}">{what.text}</div>
+		</div>
+	</div>
+
+	<div class="bar" role="group" aria-label="Replay">
+		<button class="skip" on:click={() => turnJump(-1)} aria-label="Back a turn" title="Back a turn (↑)">⏮</button>
+		<button class="play" on:click={toggle} aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause (space)' : 'Play (space)'}>{playing ? '❚❚' : '▶'}</button>
+		<button class="skip" on:click={() => turnJump(1)} aria-label="Next turn" title="Next turn (↓)">⏭</button>
+		<!-- svelte-ignore a11y-click-events-have-key-events -->
+		<div class="track" bind:this={bar} on:click={trackClick} role="slider" tabindex="-1" aria-valuemin={1} aria-valuemax={N} aria-valuenow={at + 1} aria-label="Timeline">
+			<i class="rail"></i><i class="fill" style:width="{pct(at)}%"></i>
+			{#each roundAt as i}<i class="rd" style:left="{pct(i)}%"></i><em class="rl" style:left="{pct(i)}%">R{steps[i].r}</em>{/each}
+			{#each h.kills as k}<i class="k" style:left="{pct(k.step)}%" title="A hero fell"></i>{/each}
+			{#each h.pushes as pu}<i class="ps" style:left="{pct(pu.step)}%" title="A wave was pushed"></i>{/each}
+			<i class="knob" style:left="{pct(at)}%"></i>
+		</div>
+		<button class="spd" on:click={() => setSpeed(speed === 1 ? 2 : speed === 2 ? 4 : 1)} title="Speed">{speed}×</button>
+	</div>
+
+	{#if big}
+		<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
+		<div class="big" on:click={() => (big = null)}><div class="bigcard"><Card heroId={big.hero} card={big.card} /></div></div>
+	{/if}
 </div>
 
 <style>
-	.rpw { position: fixed; inset: 0; }
-	.rbar {
-		position: fixed; z-index: 55; left: 50%; /* under the game's own overlays (splashes 57+, the victory screen 70) */ bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
-		width: min(1060px, calc(100vw - 24px)); display: flex; align-items: center; gap: 16px; padding: 10px 16px;
-		border-radius: 18px; border: 1px solid var(--brass-line, rgba(216, 179, 106, 0.38));
-		background: linear-gradient(180deg, rgba(14, 40, 66, 0.95), rgba(6, 21, 38, 0.97)); box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55);
-		color: #f5f1e8;
-	}
-	.btns { display: flex; align-items: center; gap: 6px; }
-	.ib, .pp { font: inherit; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.05); color: #f5f1e8; border-radius: 50%; width: 34px; height: 34px; display: grid; place-items: center; cursor: pointer; font-size: 15px; }
-	.pp { width: 46px; height: 46px; font-size: 16px; background: linear-gradient(180deg, #f4dfa8, #d8b36a); color: #1b1204; border-color: #f4dfa8; }
-	.ib:hover { border-color: rgba(216, 179, 106, 0.6); }
-	.mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-	.lbl { display: flex; align-items: baseline; gap: 12px; white-space: nowrap; overflow: hidden; }
-	.lbl b { font-weight: 400; font-size: 16px; color: #f4dfa8; letter-spacing: 0.03em; }
-	.lbl span { font-size: 14px; color: #aab6c6; overflow: hidden; text-overflow: ellipsis; }
-	.track { position: relative; height: 46px; margin-top: 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); cursor: pointer; }
-	.track svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-	.track i { position: absolute; top: 50%; transform: translate(-50%, -50%); font-style: normal; pointer-events: none; }
-	.rd { top: 0 !important; transform: translateX(-50%) !important; width: 1px; height: 100%; background: rgba(255, 255, 255, 0.14); }
-	.rd em { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 10px; letter-spacing: 0.06em; color: #aab6c6; margin-bottom: 1px; }
-	.tk { top: auto !important; bottom: 0; transform: translateX(-50%) !important; width: 1px; height: 22%; background: rgba(255, 255, 255, 0.3); }
-	.ev { width: 8px; height: 8px; border-radius: 50%; }
-	.ev.k { background: #e2463a; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55); top: 82% !important; }
-	.ev.p { background: #5fd3b0; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55); width: 9px; height: 9px; border-radius: 2px; transform: translate(-50%, -50%) rotate(45deg) !important; top: 18% !important; }
-	.ev.tp { width: auto; height: auto; color: #fff; font-size: 13px; text-shadow: 0 0 6px #000; top: 50% !important; }
-	.cur { top: 0 !important; transform: translateX(-50%) !important; width: 2px; height: 100%; background: #f4dfa8; box-shadow: 0 0 10px rgba(244, 223, 168, 0.8); }
-	.chap { font: inherit; font-size: 13px; padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(216, 179, 106, 0.55); background: rgba(216, 179, 106, 0.12); color: #f4dfa8; cursor: pointer; white-space: nowrap; }
-	.chap.on { background: rgba(216, 179, 106, 0.3); }
-	.right { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
-	.faces { display: flex; gap: 4px; }
-	.face { padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
-	.face img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; display: block; box-shadow: 0 0 0 2px var(--c), 0 0 0 3.5px var(--t); opacity: 0.7; }
-	.face.on img, .face:hover img { opacity: 1; box-shadow: 0 0 0 2px var(--c), 0 0 0 3.5px var(--t), 0 0 0 6px #f4dfa8; }
-	.row2 { display: flex; gap: 8px; align-items: center; }
-	.spoil { font: inherit; font-size: 12px; padding: 5px 10px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.14); background: none; color: #aab6c6; cursor: pointer; white-space: nowrap; }
-	.spoil.on { border-color: #e2463a; color: #ffb4ab; background: rgba(226, 70, 58, 0.12); }
-	.chlist { position: absolute; left: 16px; bottom: calc(100% + 8px); width: min(420px, calc(100vw - 48px)); max-height: 52vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 14px; border: 1px solid rgba(216, 179, 106, 0.38); background: linear-gradient(180deg, rgba(14, 40, 66, 0.98), rgba(6, 21, 38, 0.99)); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55); }
-	.rrow { display: grid; grid-template-columns: 34px repeat(5, minmax(0, 1fr)); gap: 5px; align-items: center; }
-	.rrow .n { color: #74839a; font-size: 12px; text-align: center; }
-	.tb { font: inherit; font-size: 12px; padding: 7px 4px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04); color: #f5f1e8; cursor: pointer; white-space: nowrap; }
-	.tb.here { border-color: #d8b36a; background: rgba(216, 179, 106, 0.16); color: #f4dfa8; }
-	.tb:disabled { opacity: 0.35; cursor: default; }
-	.more { margin: 4px 2px 0; font-size: 12px; color: #74839a; }
-	.now { position: fixed; z-index: 54; left: 14px; bottom: calc(152px + env(safe-area-inset-bottom, 0px)); width: 190px; display: flex; flex-direction: column; gap: 6px; }
-	.now .who { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; background: rgba(6, 21, 38, 0.94); border: 1px solid rgba(216, 179, 106, 0.38); border-left: 4px solid var(--t); }
-	.now .who img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--c); }
-	.now .who b { display: block; font-weight: 400; font-size: 15px; color: #f5f1e8; } .now .who em { font-style: normal; font-size: 11px; color: #aab6c6; }
-	.now .cardbox { border-radius: 10px; overflow: hidden; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), 0 0 0 2px #f4dfa8; }
-	.now .cardbox :global(.card) { padding: 0; border: 0; background: none; }
-	.lower { position: fixed; z-index: 56; left: 50%; transform: translateX(-50%); bottom: calc(150px + env(safe-area-inset-bottom, 0px)); display: flex; max-width: min(640px, calc(100vw - 32px)); filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.5)); animation: lin 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
-	@keyframes lin { from { opacity: 0; } }
-	.lower .tag { background: #e2463a; color: #fff; padding: 8px 14px; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; display: flex; align-items: center; border-radius: 10px 0 0 10px; white-space: nowrap; }
-	.lower.push .tag { background: #138a6c; } .lower.turn .tag { background: #8a6a2a; }
-	.lower .txt { background: rgba(5, 13, 24, 0.95); border: 1px solid rgba(216, 179, 106, 0.38); border-left: 0; border-radius: 0 10px 10px 0; padding: 7px 14px; min-width: 0; }
-	.lower .txt b { display: block; font-weight: 400; font-size: 17px; color: #f5f1e8; } .lower .txt span { font-size: 13px; color: #f4dfa8; }
-	.focusbox { position: fixed; z-index: 54; right: 12px; top: 78px; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: flex-start; }
-	.spd { display: flex; gap: 4px; }
-	.spd button { font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.12); background: none; color: #aab6c6; cursor: pointer; }
-	.spd button.on { background: rgba(216, 179, 106, 0.18); border-color: #d8b36a; color: #f4dfa8; }
-	@media (max-width: 760px) {
-		.rbar { gap: 8px; padding: 8px 10px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); flex-wrap: wrap; }
-		.mid { order: -1; flex-basis: 100%; }
-		.right { flex-direction: row; flex-wrap: wrap; justify-content: center; flex-basis: 100%; order: 2; }
-		.face img { width: 26px; height: 26px; }
-		.lower { top: 132px; bottom: auto; left: 8px; right: 8px; } .lower .txt b { font-size: 14px; }
-		.focusbox { left: 8px; right: 8px; top: auto; bottom: calc(196px + env(safe-area-inset-bottom, 0px)); max-height: 46vh; }
-		.btns { flex: 1; justify-content: center; }
-		.ib { width: 30px; height: 30px; } .pp { width: 40px; height: 40px; }
-		.lbl b { font-size: 13px; } .lbl span { font-size: 12px; }
-	}
+	.rpw { position: fixed; inset: 0; color: #eef2f8; --glass: rgba(12, 18, 32, 0.86); --line: rgba(216, 179, 106, 0.32); --brass: #d8b36a; --brass2: #f4dfa8; --dim: #9fb0c8; --red: #ff6b5c; }
+	.rpw :global(.card) { padding: 0; border: 0; background: none; }
+	.back { position: fixed; z-index: 55; top: calc(12px + env(safe-area-inset-top, 0px)); left: calc(12px + env(safe-area-inset-left, 0px)); width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--glass); color: var(--brass2); font: inherit; font-size: 18px; cursor: pointer; display: grid; place-items: center; }
+	.score { position: fixed; z-index: 55; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
+		background: var(--glass); border: 1px solid var(--line); border-radius: 999px; padding: 6px 16px; white-space: nowrap; font-size: 15px; }
+	.score .t { display: inline-flex; align-items: center; gap: 6px; }
+	.score .t i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+	.score .t i.o { background: #ef7d22; } .score .t i.b { background: #2f7fe6; }
+	.score .hrt { font-size: 13px; }
+	.score .mid { color: var(--brass2); }
+	.score .sep { width: 1px; height: 16px; background: var(--line); }
+	.score .sub { color: var(--dim); }
+
+	.tally { position: fixed; z-index: 54; left: calc(12px + env(safe-area-inset-left, 0px)); top: calc(60px + env(safe-area-inset-top, 0px)); width: 266px; display: grid; gap: 8px; }
+	.tm { background: var(--glass); border: 1px solid var(--line); border-left: 3px solid var(--tc); border-radius: 12px; padding: 6px 8px 4px; }
+	.hd, .r { display: grid; grid-template-columns: 26px minmax(0, 1fr) 22px 36px 28px 32px; gap: 4px; align-items: center; }
+	.hd { font-size: 11px; color: var(--dim); padding: 0 2px 3px; }
+	.hd b { font-weight: 400; color: var(--tc); letter-spacing: 0.06em; text-transform: uppercase; }
+	.hd span:nth-child(n + 3), .r .x { text-align: right; }
+	.r { font-size: 13px; padding: 3px 2px; border-top: 1px solid rgba(255, 255, 255, 0.06); font-variant-numeric: tabular-nums; }
+	.r.on { background: rgba(244, 223, 168, 0.1); border-radius: 6px; }
+	.fc { width: 26px; height: 26px; border-radius: 50%; background-color: #223; box-shadow: 0 0 0 2px var(--pc), 0 0 0 3.5px var(--tc); }
+	.nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.dd { color: var(--red); } .gd { color: #f2c64d; } .lv { color: var(--brass2); }
+	.x { display: inline-block; }
+	.chg { animation: chg 1s ease-out; }
+	@keyframes chg { from { transform: scale(1.5); opacity: 0.4; } }
+	.pk { display: none; color: var(--dim); white-space: nowrap; }
+	.pk i { font-style: normal; color: #eef2f8; }
+
+	.order { position: fixed; z-index: 54; right: calc(12px + env(safe-area-inset-right, 0px)); top: 60px; bottom: 140px; width: 206px; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+	.oh { font-size: 11px; color: var(--dim); letter-spacing: 0.06em; text-transform: uppercase; padding-left: 4px; }
+	.oc { font: inherit; color: inherit; text-align: left; cursor: pointer; display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 8px; padding: 4px 8px 4px 4px;
+		background: var(--glass); border: 1px solid var(--line); border-left: 3px solid var(--tc); border-radius: 10px; transition: opacity 0.3s; }
+	.cimg { display: block; width: 100%; }
+	.on2 { min-width: 0; display: grid; font-size: 13px; line-height: 1.2; }
+	.on2 b { font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.on2 > span { color: var(--dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.pd { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+	.oc.done { opacity: 0.45; }
+	.oc.done .on2 b::after { content: ' ✓'; color: #8be0a4; }
+	.oc.now { grid-template-columns: minmax(0, 1fr); justify-items: center; padding: 8px; border: 1px solid var(--brass); background: rgba(26, 34, 51, 0.95); box-shadow: 0 0 0 2px rgba(216, 179, 106, 0.4), 0 6px 24px rgba(0, 0, 0, 0.6); }
+	.oc.now .cimg { width: 136px; }
+	.oc.now .on2 { text-align: center; font-size: 15px; }
+	.oc.now .on2 b { color: var(--brass2); }
+
+	.line { position: fixed; z-index: 54; left: calc(12px + env(safe-area-inset-left, 0px)); bottom: calc(66px + env(safe-area-inset-bottom, 0px)); max-width: min(460px, calc(100vw - 24px)); display: flex; align-items: center; gap: 12px;
+		background: var(--glass); border: 1px solid var(--line); border-radius: 14px; padding: 8px 16px 8px 8px; }
+	.thumb { flex: none; width: 46px; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
+	.txt { min-width: 0; display: grid; gap: 2px; }
+	.who { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.who .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; box-shadow: 0 0 0 2px var(--tc); }
+	.who .hero { color: var(--dim); } .who .card { color: var(--brass2); }
+	.what { font-size: 14px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.what.kill { color: var(--red); } .what.push { color: var(--brass2); } .what.block { color: #8be0a4; }
+
+	.bar { position: fixed; z-index: 55; left: calc(12px + env(safe-area-inset-left, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); height: 44px; display: flex; align-items: center; gap: 10px;
+		background: var(--glass); border: 1px solid var(--line); border-radius: 12px; padding: 0 10px; }
+	.bar button { font: inherit; border: 0; background: none; color: var(--brass2); width: 30px; height: 30px; display: grid; place-items: center; border-radius: 6px; font-size: 15px; cursor: pointer; flex: none; }
+	.bar button:hover { background: rgba(255, 255, 255, 0.06); }
+	.bar .play { background: var(--brass); color: #1b1408; border-radius: 50%; }
+	.bar .play:hover { background: var(--brass2); }
+	.bar .spd { width: auto; padding: 0 6px; font-size: 13px; color: var(--dim); }
+	.track { position: relative; flex: 1; min-width: 0; height: 30px; cursor: pointer; }
+	.track i, .track em { position: absolute; font-style: normal; pointer-events: none; }
+	.rail { left: 0; right: 0; top: 14px; height: 3px; border-radius: 2px; background: #2a3650; }
+	.fill { left: 0; top: 14px; height: 3px; border-radius: 2px; background: var(--brass); }
+	.rd { top: 9px; width: 1px; height: 12px; background: #4a5878; }
+	.rl { top: -3px; font-size: 10px; color: var(--dim); transform: translateX(3px); }
+	.k { top: 12px; width: 7px; height: 7px; border-radius: 50%; background: var(--red); transform: translateX(-50%); }
+	.ps { top: 12px; width: 7px; height: 7px; background: var(--brass2); transform: translateX(-50%) rotate(45deg); }
+	.knob { top: 8px; width: 15px; height: 15px; border-radius: 50%; background: var(--brass2); border: 2px solid #0c1220; transform: translateX(-50%); box-shadow: 0 0 0 3px rgba(216, 179, 106, 0.35); }
+
+	.big { position: fixed; z-index: 60; inset: 0; background: rgba(5, 8, 15, 0.8); display: grid; place-items: center; cursor: zoom-out; }
+	.bigcard { width: min(400px, 82vw, calc(78vh * 1192 / 1664)); }
+
+	/* phones: the tally on top (two teams side by side), the turn's cards as a row above the line */
+	.phone .score { left: auto; right: calc(10px + env(safe-area-inset-right, 0px)); transform: none; top: calc(10px + env(safe-area-inset-top, 0px)); gap: 8px; padding: 5px 10px; font-size: 13px; }
+	.phone .score .zone { display: none; }
+	.phone .back { top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); width: 32px; height: 32px; }
+	.phone .tally { left: 8px; right: 8px; top: calc(52px + env(safe-area-inset-top, 0px)); width: auto; grid-template-columns: 1fr 1fr; gap: 6px; }
+	.phone .tm { padding: 4px 5px 3px; border-radius: 10px; }
+	.phone .hd { display: none; }
+	.phone .r { grid-template-columns: 22px minmax(0, 1fr) auto; gap: 5px; font-size: 11px; padding: 2px 1px; }
+	.phone .fc { width: 22px; height: 22px; }
+	.phone .r .x { display: none; }
+	.phone .pk { display: inline; }
+	.phone .order { top: auto; bottom: calc(146px + env(safe-area-inset-bottom, 0px)); left: 10px; right: 10px; width: auto; flex-direction: row; align-items: flex-end; justify-content: center; gap: 5px; }
+	.phone .oh, .phone .on2 { display: none; }
+	.phone .oc, .phone .oc.now { grid-template-columns: 1fr; padding: 3px; border-left-width: 1px; border-bottom: 3px solid var(--tc); }
+	.phone .oc { width: 44px; } .phone .oc.now { width: 80px; }
+	.phone .oc.now .cimg { width: 100%; }
+	.phone .line { left: 10px; right: 10px; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); max-width: none; }
+	.phone .thumb { display: none; }
+	.phone .who { font-size: 15px; } .phone .what { font-size: 13px; white-space: normal; }
+	.phone .bar { left: 10px; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+	.phone .skip { display: none !important; }
+	@media (prefers-reduced-motion: reduce) { .chg { animation: none; } .oc { transition: none; } }
 </style>

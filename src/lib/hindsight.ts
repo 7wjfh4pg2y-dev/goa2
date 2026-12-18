@@ -23,6 +23,8 @@ export type Hindsight = {
 	turning: number | null
 	heroes: Record<string, Journey>
 	final: Record<string, { k: number; d: number; a: number; gold: number }>
+	/** per player, per step: minions defeated so far */
+	minions: Record<string, number[]>
 }
 
 export const teamWord = (t: Team) => (t === 'orange' ? 'Atlanteans' : 'Titans')
@@ -45,6 +47,13 @@ export function hindsightOf(w: Watch): Hindsight {
 		if (n != null) kills.push({ step: n, by: e.by, v: e.v, a: e.a ?? [] })
 	}
 	kills.sort((x, y) => x.step - y.step)
+	const mSteps: Record<string, number[]> = Object.fromEntries(pids.map((p) => [p, []]))
+	for (const e of (w.data.ev ?? []) as { k: string; r: number; t: number; i?: number; by: string }[]) {
+		if (e.k !== 'minion' || !mSteps[e.by]) continue
+		const n = stepOf.get(`${e.r}-${e.t}-${e.i}`)
+		if (n != null) mSteps[e.by].push(n)
+	}
+	const minions = Object.fromEntries(pids.map((p) => [p, steps.map((_, n) => mSteps[p].filter((x) => x <= n).length)]))
 	const pushes: Push[] = []
 	steps.forEach((s, n) => {
 		if (!n) return
@@ -72,7 +81,7 @@ export function hindsightOf(w: Watch): Hindsight {
 		heroes[pid] = { path, cards, kills: kills.filter((k) => k.by === pid).map((k) => k.step), falls: kills.filter((k) => k.v === pid).map((k) => k.step), gold: steps.map((s) => earned(s.score.coins[pid] ?? 0, s.score.lv[pid] ?? 1)) }
 	}
 	const final = Object.fromEntries(pids.map((p) => [p, { k: heroes[p].kills.length, d: heroes[p].falls.length, a: kills.filter((k) => k.a.includes(p)).length, gold: heroes[p].gold[steps.length - 1] ?? 0 }]))
-	return { kills, pushes, tide, life, gold, turning, heroes, final }
+	return { kills, pushes, tide, life, gold, turning, heroes, final, minions }
 }
 
 export type Caption = { tag: string; kind: 'kill' | 'push' | 'turn'; t1: string; t2: string }
