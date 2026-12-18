@@ -40,9 +40,27 @@
 		const s = steps[at], key = `${s.r}-${s.t}`, now = Date.now();
 		if (s.kind === 'plan') revealKey = '';
 		else if (key !== revealKey) { revealKey = key; revealT = now - 50; }
-		// spartan: no attack / defeat banners — the board's sword, shield and skull and the caption say it
-		session.set({ ...stateAt(w, at, prev, now, revealT), lastDefeat: null, attacks: {} });
+		// spartan: no attack / defeat banners and no minion-battle splash — the board's marks, the line and a small cue say it
+		const st = stateAt(w, at, prev, now, revealT);
+		const bn = st.battleNews;
+		session.set({ ...st, lastDefeat: null, attacks: {}, battleNews: null });
 		flash = prev === at - 1 ? changed(prev, at) : new Set();
+		// a small cue when a new turn or the minion battle starts (playing forward, or a jump to it)
+		const before = prev != null ? steps[prev] : null;
+		if (s.kind === 'battle' && before?.kind !== 'battle') {
+			const o = bn?.orange ?? 0, b = bn?.blue ?? 0, lose = bn?.loser;
+			say('battle', `Round ${s.r} · Minion battle`, bn ? (lose ? `${lose === 'orange' ? 'Titans' : 'Atlanteans'} win ${Math.max(o, b)} : ${Math.min(o, b)} · ${lose === 'orange' ? 'Atlanteans' : 'Titans'} remove ${bn.remove}` : `Deadlock ${o} : ${b}`) : '');
+		} else if (s.kind === 'level' && before?.kind !== 'level') say('level', `Round ${s.r} · Level up`, '');
+		else if ((s.kind === 'plan' || s.kind === 'act') && (!before || before.r !== s.r || before.t !== s.t || before.kind === 'battle' || before.kind === 'level'))
+			say(before && before.r !== s.r ? 'round' : 'turn', `Round ${s.r} · Turn ${['I', 'II', 'III', 'IV'][s.t - 1] ?? s.t}`, before && before.r !== s.r ? 'A new round' : '');
+	}
+
+	// the cue (a small pill under the score strip), gone after a moment
+	let cue: { n: number; kind: string; t: string; sub: string } | null = null, cueN = 0, cueT: ReturnType<typeof setTimeout> | null = null;
+	function say(kind: string, t: string, sub: string) {
+		cue = { n: ++cueN, kind, t, sub };
+		if (cueT) clearTimeout(cueT);
+		cueT = setTimeout(() => (cue = null), (kind === 'battle' ? 3200 : 2000) / Math.min(speed, 2));
 	}
 
 	// ── playback: each step waits long enough for the moment the game plays on it ──
@@ -50,8 +68,7 @@
 	let speed = 1;
 	let timer: ReturnType<typeof setTimeout> | null = null;
 	function holdFor(s: Step, prev: Step | null): number {
-		let ms = s.kind === 'plan' ? 2600 : s.kind === 'battle' ? 5200 : s.kind === 'level' ? 2200 : 1900;
-		if (s.kind === 'plan' && prev && prev.r !== s.r) ms += 800; // a new round's splash runs longer
+		let ms = s.kind === 'plan' ? 2200 : s.kind === 'battle' ? 3200 : s.kind === 'level' ? 2200 : 1900;
 		if (s.fell.length) ms += 1600; // a hero fell: time to read the board
 		if (prev && (s.score.lane !== prev.score.lane || s.score.waves < prev.score.waves)) ms += 4200; // the push splash
 		return ms / speed;
@@ -110,7 +127,7 @@
 		else if (e.key === 'ArrowUp') { turnJump(-1); e.preventDefault(); }
 	}
 	onMount(() => { show(at, null); play(); });
-	onDestroy(() => { pause(); if (winT) clearTimeout(winT); });
+	onDestroy(() => { pause(); if (winT) clearTimeout(winT); if (cueT) clearTimeout(cueT); });
 
 
 	// ── what the screen shows ──
@@ -204,12 +221,23 @@
 	<div class="score" aria-label="Score">
 		<span class="t"><i class="o"></i><span class="hrt">♥</span>{step.score.life.orange}</span>
 		<span class="sep"></span>
-		<span class="mid">R{step.r} · {turnWord}</span>
+		<span class="mid"><b>Round {step.r}</b>
+			<span class="pips" aria-label={turnWord}>
+				{#each [1, 2, 3, 4] as t}<i class:done={step.kind === 'battle' || step.kind === 'level' || t < step.t} class:now={(step.kind === 'plan' || step.kind === 'act') && t === step.t}>{['I', 'II', 'III', 'IV'][t - 1]}</i>{/each}
+				<i class="sw" class:now={step.kind === 'battle'} class:done={step.kind === 'level'} title="Minion battle">⚔</i>
+			</span>
+		</span>
 		<span class="sep zone"></span>
 		<span class="sub zone">{laneWord(step.score.lane)} · {step.score.waves} {step.score.waves === 1 ? 'wave' : 'waves'}</span>
 		<span class="sep"></span>
 		<span class="t">{step.score.life.blue}<span class="hrt">♥</span><i class="b"></i></span>
 	</div>
+
+	{#if cue}
+		{#key cue.n}
+			<div class="cue {cue.kind}" style:top={phone ? `${inset.t - 4}px` : null} role="status"><b>{cue.t}</b>{#if cue.sub}<span>{cue.sub}</span>{/if}</div>
+		{/key}
+	{/if}
 
 	<div class="tally">
 		{#each [['orange', 'Atlanteans'], ['blue', 'Titans']] as [tm, label] (tm)}
@@ -289,7 +317,23 @@
 	.score .t i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 	.score .t i.o { background: #ef7d22; } .score .t i.b { background: #2f7fe6; }
 	.score .hrt { font-size: 13px; }
-	.score .mid { color: var(--brass2); }
+	.score .mid { color: var(--brass2); display: inline-flex; align-items: center; gap: 10px; }
+	.score .mid b { font-weight: 400; }
+	.pips { display: inline-flex; gap: 3px; }
+	.pips i { font-style: normal; min-width: 24px; height: 20px; padding: 0 4px; border-radius: 5px; display: grid; place-items: center; font-size: 11px; color: var(--dim);
+		border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.03); }
+	.pips i.done { color: rgba(244, 223, 168, 0.55); border-color: rgba(216, 179, 106, 0.3); }
+	.pips i.now { color: #1b1408; background: var(--brass2); border-color: var(--brass2); box-shadow: 0 0 10px rgba(244, 223, 168, 0.45); }
+	.pips i.sw { font-size: 11px; }
+	.pips i.sw.now { background: #ff8a7a; border-color: #ff8a7a; color: #2a0a06; box-shadow: 0 0 10px rgba(255, 107, 92, 0.45); }
+	.cue { position: fixed; z-index: 56; top: calc(58px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 1px;
+		padding: 6px 18px; border-radius: 12px; background: var(--glass); border: 1px solid var(--brass); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); white-space: nowrap; pointer-events: none;
+		animation: cuein 0.3s ease-out both; }
+	.cue b { font-weight: 400; font-size: 17px; color: var(--brass2); letter-spacing: 0.03em; }
+	.cue span { font-size: 12px; color: var(--dim); }
+	.cue.battle { border-color: #ff8a7a; } .cue.battle b { color: #ffb4a8; }
+	.cue.round b { font-size: 19px; }
+	@keyframes cuein { from { opacity: 0; transform: translate(-50%, -6px); } }
 	.score .sep { width: 1px; height: 16px; background: var(--line); }
 	.score .sub { color: var(--dim); }
 
@@ -359,6 +403,9 @@
 	/* phones: the tally on top (two teams side by side), the turn's cards as a row above the line */
 	.phone .score { left: auto; right: calc(10px + env(safe-area-inset-right, 0px)); transform: none; top: calc(10px + env(safe-area-inset-top, 0px)); gap: 8px; padding: 5px 10px; font-size: 13px; }
 	.phone .score .zone { display: none; }
+	.phone .pips i { min-width: 0; width: 20px; padding: 0; height: 18px; font-size: 9px; }
+	.phone .score .mid { gap: 6px; }
+	.phone .cue { max-width: calc(100vw - 20px); padding: 5px 12px; } .phone .cue b { font-size: 15px; } .phone .cue span { white-space: normal; text-align: center; }
 	.phone .back { top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); width: 32px; height: 32px; }
 	.phone .tally { left: 8px; right: 8px; top: calc(52px + env(safe-area-inset-top, 0px)); width: auto; grid-template-columns: 1fr 1fr; gap: 6px; }
 	.phone .tm { padding: 4px 5px 3px; border-radius: 10px; }
@@ -377,5 +424,5 @@
 	.phone .who { font-size: 15px; } .phone .what { font-size: 13px; white-space: normal; }
 	.phone .bar { left: 10px; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 	.phone .skip { display: none !important; }
-	@media (prefers-reduced-motion: reduce) { .chg { animation: none; } .oc { transition: none; } }
+	@media (prefers-reduced-motion: reduce) { .chg, .cue { animation: none; } .oc { transition: none; } }
 </style>
