@@ -13,6 +13,9 @@
 	import type { Step } from '$lib/replay';
 	import { hindsightOf } from '$lib/hindsight';
 	import ActLayer from '$lib/rewatch/ActLayer.svelte';
+	import ReplayIcons from '$lib/rewatch/ReplayIcons.svelte';
+	import { zoneTable } from '$lib/zones';
+	import { LANE } from '$lib/battle';
 	import Card from '$lib/cards/Card.svelte';
 	import { heroCards } from '$lib/cards/deck';
 	import { heroById, portraitCss } from '$lib/heroes';
@@ -48,20 +51,37 @@
 		// a small cue when a new turn or the minion battle starts (playing forward, or a jump to it)
 		const before = prev != null ? steps[prev] : null;
 		if (s.kind === 'battle' && before?.kind !== 'battle') {
-			const o = bn?.orange ?? 0, b = bn?.blue ?? 0, lose = bn?.loser;
-			say('battle', `Round ${s.r} · Minion battle`, bn ? (lose ? `${lose === 'orange' ? 'Titans' : 'Atlanteans'} win ${Math.max(o, b)} : ${Math.min(o, b)} · ${lose === 'orange' ? 'Atlanteans' : 'Titans'} remove ${bn.remove}` : `Deadlock ${o} : ${b}`) : '');
+			say('battle', `Round ${s.r} · Minion battle`, '', battleOf(at, bn));
 		} else if (s.kind === 'level' && before?.kind !== 'level') say('level', `Round ${s.r} · Level up`, '');
 		else if ((s.kind === 'plan' || s.kind === 'act') && (!before || before.r !== s.r || before.t !== s.t || before.kind === 'battle' || before.kind === 'level'))
 			say(before && before.r !== s.r ? 'round' : 'turn', `Round ${s.r} · Turn ${['I', 'II', 'III', 'IV'][s.t - 1] ?? s.t}`, before && before.r !== s.r ? 'A new round' : '');
 	}
 
 	// the cue (a small pill under the score strip), gone after a moment
-	let cue: { n: number; kind: string; t: string; sub: string } | null = null, cueN = 0, cueT: ReturnType<typeof setTimeout> | null = null;
-	function say(kind: string, t: string, sub: string) {
-		cue = { n: ++cueN, kind, t, sub };
+	type Side = { team: 'orange' | 'blue'; roles: string[]; n: number };
+	type BattleCue = { left: Side; right: Side; loser: 'orange' | 'blue' | null; remove: number };
+	let cue: { n: number; kind: string; t: string; sub: string; b?: BattleCue } | null = null, cueN = 0, cueT: ReturnType<typeof setTimeout> | null = null;
+	function say(kind: string, t: string, sub: string, b?: BattleCue) {
+		cue = { n: ++cueN, kind, t, sub, b };
 		if (cueT) clearTimeout(cueT);
-		cueT = setTimeout(() => (cue = null), (kind === 'battle' ? 3200 : 2000) / Math.min(speed, 2));
+		cueT = setTimeout(() => (cue = null), (kind === 'battle' ? 3600 : 2000) / Math.min(speed, 2));
 	}
+	// who fought the minion battle: each team's minions in the battle zone as it began (heavy, melee, ranged)
+	const zt = zoneTable(w.map);
+	const ROLE_ORDER: Record<string, number> = { heavy: 0, melee: 1, ranged: 2 };
+	function battleOf(n: number, bn: { orange: number; blue: number; loser: 'orange' | 'blue' | null; remove: number } | null | undefined): BattleCue {
+		const before = steps[Math.max(0, n - 1)], zone = LANE[before.score.lane] ?? '';
+		const roles = { orange: [] as string[], blue: [] as string[] };
+		for (const [id, hex] of Object.entries(before.p)) {
+			const t = pcs[id];
+			if (t?.k !== 'minion' || zt[hex] !== zone) continue;
+			(t.tm === 'blue' ? roles.blue : roles.orange).push(t.ro ?? 'melee');
+		}
+		for (const k of ['orange', 'blue'] as const) roles[k].sort((a, b) => (ROLE_ORDER[a] ?? 9) - (ROLE_ORDER[b] ?? 9));
+		const side = (team: 'orange' | 'blue'): Side => ({ team, roles: roles[team], n: bn ? bn[team] : roles[team].length });
+		return { left: side('orange'), right: side('blue'), loser: bn?.loser ?? null, remove: bn?.remove ?? 0 };
+	}
+	const TEAM_WORD = { orange: 'Atlanteans', blue: 'Titans' } as const;
 
 	// ── playback: each step waits long enough for the moment the game plays on it ──
 	let playing = false;
@@ -125,6 +145,8 @@
 		else if (e.key === 'ArrowLeft') { stepBy(-1); e.preventDefault(); }
 		else if (e.key === 'ArrowDown') { turnJump(1); e.preventDefault(); }
 		else if (e.key === 'ArrowUp') { turnJump(-1); e.preventDefault(); }
+		else if (e.key === '+' || e.key === '=') nudgeSpeed(1);
+		else if (e.key === '-' || e.key === '_') nudgeSpeed(-1);
 	}
 	onMount(() => { show(at, null); play(); });
 	onDestroy(() => { pause(); if (winT) clearTimeout(winT); if (cueT) clearTimeout(cueT); });
@@ -136,10 +158,19 @@
 	const pct = (i: number) => (N > 1 ? (i / (N - 1)) * 100 : 0);
 	const roundAt = steps.map((s, i) => (i === 0 || steps[i - 1].r !== s.r ? i : -1)).filter((i) => i >= 0);
 	let bar: HTMLDivElement;
-	function trackClick(e: MouseEvent) {
-		const r = bar.getBoundingClientRect();
-		seek(Math.round(((e.clientX - r.left) / r.width) * (N - 1)));
+	// the timeline: click anywhere to go there, or drag the knob (the board follows while you drag)
+	const stepAtX = (x: number) => { const r = bar.getBoundingClientRect(); return Math.max(0, Math.min(N - 1, Math.round(((x - r.left) / r.width) * (N - 1)))); };
+	function trackDown(e: PointerEvent) {
+		const was = playing;
+		pause();
+		show(stepAtX(e.clientX), null);
+		bar.setPointerCapture(e.pointerId);
+		const mv = (ev: PointerEvent) => { const n = stepAtX(ev.clientX); if (n !== at) show(n, null); };
+		const up = () => { bar.removeEventListener('pointermove', mv); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up); if (was) play(); };
+		bar.addEventListener('pointermove', mv); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
 	}
+	const SPEEDS = [0.5, 1, 1.5, 2, 3, 4];
+	function nudgeSpeed(d: number) { const i = SPEEDS.indexOf(speed); setSpeed(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, (i < 0 ? 1 : i) + d))]); }
 	const P = w.rp.st.players;
 	const pcolor = (pid: string) => colorHex((w.data.players?.[pid]?.color as string) ?? '');
 	const teamHex = (pid: string) => (P[pid]?.team === 'blue' ? '#2f7fe6' : '#ef7d22');
@@ -176,17 +207,17 @@
 	$: actor = step.card?.pid ?? null;
 	// the line: who did what this step, shortest first-said
 	$: what = whatOf(at);
-	function whatOf(n: number): { text: string; kind: '' | 'kill' | 'push' | 'block' } {
+	function whatOf(n: number): { text: string; kind: '' | 'kill' | 'push' | 'block'; icon?: string } {
 		const s = steps[n];
 		const k = h.kills.find((x) => x.step === n);
-		if (k) return { text: `⚔ Defeats ${P[k.v]?.name ?? ''} (${heroName(k.v)})${h.kills[0] === k ? ' · first blood' : ''}`, kind: 'kill' };
+		if (k) return { text: `Defeats ${P[k.v]?.name ?? ''} (${heroName(k.v)})${h.kills[0] === k ? ' · first blood' : ''}`, kind: 'kill', icon: 'skull' };
 		const pu = h.pushes.find((x) => x.step === n);
 		if (pu) return { text: `◆ The ${pu.winner === 'orange' ? 'Atlanteans' : 'Titans'} push to ${LANE_WORD[pu.to] ?? 'the throne'}`, kind: 'push' };
 		if (s.kind === 'plan') return { text: 'Everyone chooses a card', kind: '' };
 		if (s.kind === 'battle') return { text: 'The minions in the battle zone fight', kind: '' };
 		if (s.kind === 'level') return { text: 'Heroes level up', kind: '' };
 		const c = s.clashes.find((x) => x.by === s.pid && x.kind === 'attack');
-		if (c) return { text: c.out === 'defended' ? `🛡 Attacks ${P[c.v]?.name ?? ''} — blocked` : `⚔ Attacks ${P[c.v]?.name ?? ''}`, kind: c.out === 'defended' ? 'block' : '' };
+		if (c) return { text: c.out === 'defended' ? `Attacks ${P[c.v]?.name ?? ''} — blocked` : `Attacks ${P[c.v]?.name ?? ''}`, kind: c.out === 'defended' ? 'block' : '', icon: c.out === 'defended' ? 'shield' : 'swords' };
 		const f = s.clashes.find((x) => x.by === s.pid && x.kind !== 'attack');
 		if (f) return { text: `Makes ${P[f.v]?.name ?? ''} discard`, kind: '' };
 		const pid = s.pid ?? '';
@@ -197,7 +228,7 @@
 	}
 	let big: { hero: string; card: NonNullable<ReturnType<typeof cardFor>> } | null = null;
 	function read(pid: string, idx: number | null) { const c = cardFor(pid, idx); if (c) { pause(); big = { hero: P[pid].hero, card: c }; } }
-	const pcs = (w.data.pcs ?? {}) as Record<string, { k: string; tm: string; o?: string }>;
+	const pcs = (w.data.pcs ?? {}) as Record<string, { k: string; tm: string; o?: string; ro?: string }>;
 	const colorOf = (id: string) => { const t = pcs[id]; if (!t) return '#fff'; if (t.k === 'hero') return pcolor(t.o ?? id); return t.tm === 'blue' ? '#2f7fe6' : t.tm === 'orange' ? '#ef7d22' : '#d6b26a'; };
 	const kindOf = (id: string) => pcs[id]?.k ?? 'token';
 	// the room the overlays take (px), so the island rests clear of them
@@ -210,6 +241,7 @@
 <svelte:window on:keydown={onKey} bind:innerWidth={vw} bind:innerHeight={vh} />
 
 <div class="rpw" class:phone>
+	<ReplayIcons />
 	<GameView {session} ms={session.state} players={session.players} clientId={VIEWER} room="" {onLeave} noCurtain bare bareInset={inset}>
 		{#snippet boardOver(c)}
 			<ActLayer {step} {pre} at={c.at} size={c.size} rot={c.rot} {colorOf} {kindOf} />
@@ -235,7 +267,24 @@
 
 	{#if cue}
 		{#key cue.n}
-			<div class="cue {cue.kind}" style:top={phone ? `${inset.t - 4}px` : null} role="status"><b>{cue.t}</b>{#if cue.sub}<span>{cue.sub}</span>{/if}</div>
+			<div class="cue {cue.kind}" style:top={phone ? `${inset.t - 4}px` : null} role="status"><b>{#if cue.kind === 'battle'}<svg class="ic" viewBox="-50 -50 100 100"><use href="#rw-swords" x="-50" y="-50" width="100" height="100" /></svg>{/if}{cue.t}</b>
+				{#if cue.b}
+					{@const B = cue.b}
+					<div class="bt">
+						{#each [B.left, B.right] as sd, k (sd.team)}
+							<div class="bs {sd.team}" class:lost={B.loser === sd.team} class:won={B.loser != null && B.loser !== sd.team}>
+								<span class="bn">{TEAM_WORD[sd.team]}</span>
+								<span class="brow" class:rev={k === 1}>
+									<span class="mins">{#each sd.roles as ro, j (j)}<svg viewBox="-115 -115 230 230" class="mn"><use href="#mn-token-{sd.team}-{ro}" /></svg>{/each}</span>
+									<span class="cnt">{sd.n}</span>
+								</span>
+							</div>
+							{#if k === 0}<span class="vs">vs</span>{/if}
+						{/each}
+					</div>
+					<span class="res">{#if B.loser}<em class={B.loser === 'orange' ? 'tb' : 'to'}>{TEAM_WORD[B.loser === 'orange' ? 'blue' : 'orange']} win</em> · <em class={B.loser === 'orange' ? 'to' : 'tb'}>{TEAM_WORD[B.loser]}</em> remove {B.remove} minion{B.remove === 1 ? '' : 's'}{:else}Deadlock · nobody removes a minion{/if}</span>
+				{:else if cue.sub}<span>{cue.sub}</span>{/if}
+			</div>
 		{/key}
 	{/if}
 
@@ -282,23 +331,29 @@
 			{:else}
 				<div class="who"><span class="card">Round {step.r} · {turnWord}</span></div>
 			{/if}
-			<div class="what {what.kind}">{what.text}</div>
+			<div class="what {what.kind}">{#if what.icon}<svg class="ic" viewBox="-50 -50 100 100"><use href="#rw-{what.icon}" x="-50" y="-50" width="100" height="100" /></svg>{/if}{what.text}</div>
 		</div>
 	</div>
 
 	<div class="bar" role="group" aria-label="Replay">
 		<button class="skip" on:click={() => turnJump(-1)} aria-label="Back a turn" title="Back a turn (↑)">⏮</button>
+		<button class="stp" on:click={() => stepBy(-1)} aria-label="Back a card" title="Back a card (←)">‹</button>
 		<button class="play" on:click={toggle} aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause (space)' : 'Play (space)'}>{playing ? '❚❚' : '▶'}</button>
+		<button class="stp" on:click={() => stepBy(1)} aria-label="Next card" title="Next card (→)">›</button>
 		<button class="skip" on:click={() => turnJump(1)} aria-label="Next turn" title="Next turn (↓)">⏭</button>
 		<!-- svelte-ignore a11y-click-events-have-key-events -->
-		<div class="track" bind:this={bar} on:click={trackClick} role="slider" tabindex="-1" aria-valuemin={1} aria-valuemax={N} aria-valuenow={at + 1} aria-label="Timeline">
+		<div class="track" bind:this={bar} on:pointerdown={trackDown} role="slider" tabindex="-1" aria-valuemin={1} aria-valuemax={N} aria-valuenow={at + 1} aria-label="Timeline">
 			<i class="rail"></i><i class="fill" style:width="{pct(at)}%"></i>
 			{#each roundAt as i}<i class="rd" style:left="{pct(i)}%"></i><em class="rl" style:left="{pct(i)}%">R{steps[i].r}</em>{/each}
-			{#each h.kills as k}<i class="k" style:left="{pct(k.step)}%" title="A hero fell"></i>{/each}
+			{#each h.kills as k}<svg class="k" style:left="{pct(k.step)}%" viewBox="-50 -50 100 100"><title>A hero fell</title><use href="#rw-skull" x="-50" y="-50" width="100" height="100" /></svg>{/each}
 			{#each h.pushes as pu}<i class="ps" style:left="{pct(pu.step)}%" title="A wave was pushed"></i>{/each}
 			<i class="knob" style:left="{pct(at)}%"></i>
 		</div>
-		<button class="spd" on:click={() => setSpeed(speed === 1 ? 2 : speed === 2 ? 4 : 1)} title="Speed">{speed}×</button>
+		<div class="speed" role="group" aria-label="Speed">
+			<button on:click={() => nudgeSpeed(-1)} disabled={speed <= SPEEDS[0]} aria-label="Slower" title="Slower (-)">−</button>
+			<span class="sv">{speed}×</span>
+			<button on:click={() => nudgeSpeed(1)} disabled={speed >= SPEEDS[SPEEDS.length - 1]} aria-label="Faster" title="Faster (+)">+</button>
+		</div>
 	</div>
 
 	{#if big}
@@ -331,7 +386,22 @@
 		animation: cuein 0.3s ease-out both; }
 	.cue b { font-weight: 400; font-size: 17px; color: var(--brass2); letter-spacing: 0.03em; }
 	.cue span { font-size: 12px; color: var(--dim); }
-	.cue.battle { border-color: #ff8a7a; } .cue.battle b { color: #ffb4a8; }
+	.cue.battle { border-color: #ff8a7a; padding: 8px 16px 8px; gap: 5px; } .cue.battle b { color: #ffb4a8; }
+	.bt { display: flex; align-items: center; gap: 10px; }
+	.bs { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 10px 5px; border-radius: 10px; border: 1px solid; }
+	.brow { display: flex; align-items: center; gap: 6px; } .brow.rev { flex-direction: row-reverse; }
+	.bs.orange { border-color: #ef7d22; background: linear-gradient(180deg, rgba(239, 125, 34, 0.42), rgba(239, 125, 34, 0.22)); }
+	.bs.blue { border-color: #2f7fe6; background: linear-gradient(180deg, rgba(47, 127, 230, 0.45), rgba(47, 127, 230, 0.24)); }
+	.bs.won { box-shadow: 0 0 0 2px rgba(244, 223, 168, 0.5), 0 0 14px rgba(244, 223, 168, 0.25); }
+	.bs.lost { filter: saturate(0.6) brightness(0.85); }
+	.bn { font-size: 13px; letter-spacing: 0.05em; text-transform: uppercase; }
+	.bs.orange .bn { color: #ffd2ad; } .bs.blue .bn { color: #cfe2ff; } .to { color: #ffab66; } .tb { color: #8fbfff; }
+	.res em { font-style: normal; }
+	.mins { display: flex; gap: 1px; }
+	.mn { display: block; width: 28px; height: 28px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
+	.cnt { font-size: 22px; min-width: 16px; text-align: center; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); }
+	.vs { font-size: 12px; color: var(--dim); text-transform: uppercase; }
+	.res { font-size: 13px; color: #e6ebf2; }
 	.cue.round b { font-size: 19px; }
 	@keyframes cuein { from { opacity: 0; transform: translate(-50%, -6px); } }
 	.score .sep { width: 1px; height: 16px; background: var(--line); }
@@ -386,14 +456,19 @@
 	.bar button:hover { background: rgba(255, 255, 255, 0.06); }
 	.bar .play { background: var(--brass); color: #1b1408; border-radius: 50%; }
 	.bar .play:hover { background: var(--brass2); }
-	.bar .spd { width: auto; padding: 0 6px; font-size: 13px; color: var(--dim); }
+	.bar .stp { font-size: 22px; line-height: 1; }
+	.speed { display: flex; align-items: center; gap: 2px; flex: none; }
+	.speed button { width: 26px; height: 26px; font-size: 17px; border: 1px solid rgba(216, 179, 106, 0.3); border-radius: 50%; }
+	.speed button:disabled { opacity: 0.35; cursor: default; }
+	.sv { min-width: 34px; text-align: center; font-size: 13px; color: var(--brass2); font-variant-numeric: tabular-nums; }
+	.ic { display: inline-block; width: 1.3em; height: 1.3em; vertical-align: -0.3em; margin-right: 6px; overflow: visible; }
 	.track { position: relative; flex: 1; min-width: 0; height: 30px; cursor: pointer; }
 	.track i, .track em { position: absolute; font-style: normal; pointer-events: none; }
 	.rail { left: 0; right: 0; top: 14px; height: 3px; border-radius: 2px; background: #2a3650; }
 	.fill { left: 0; top: 14px; height: 3px; border-radius: 2px; background: var(--brass); }
 	.rd { top: 9px; width: 1px; height: 12px; background: #4a5878; }
 	.rl { top: -3px; font-size: 10px; color: var(--dim); transform: translateX(3px); }
-	.k { top: 12px; width: 7px; height: 7px; border-radius: 50%; background: var(--red); transform: translateX(-50%); }
+	.track svg.k { position: absolute; top: 7px; width: 16px; height: 16px; transform: translateX(-50%); pointer-events: none; overflow: visible; }
 	.ps { top: 12px; width: 7px; height: 7px; background: var(--brass2); transform: translateX(-50%) rotate(45deg); }
 	.knob { top: 8px; width: 15px; height: 15px; border-radius: 50%; background: var(--brass2); border: 2px solid #0c1220; transform: translateX(-50%); box-shadow: 0 0 0 3px rgba(216, 179, 106, 0.35); }
 
@@ -424,5 +499,7 @@
 	.phone .who { font-size: 15px; } .phone .what { font-size: 13px; white-space: normal; }
 	.phone .bar { left: 10px; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 	.phone .skip { display: none !important; }
+	.phone .bar { gap: 4px; padding: 0 6px; } .phone .speed button { width: 24px; height: 24px; } .phone .sv { min-width: 28px; }
+	.phone .bt { gap: 5px; } .phone .bs { padding: 3px 5px; gap: 3px; } .phone .bn { font-size: 10px; } .phone .mn { width: 20px; height: 20px; } .phone .cnt { font-size: 16px; } .phone .cue.battle { padding: 6px 8px; }
 	@media (prefers-reduced-motion: reduce) { .chg, .cue { animation: none; } .oc { transition: none; } }
 </style>
