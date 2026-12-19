@@ -1,6 +1,7 @@
 <svelte:options namespace="svg" />
 <script lang="ts">
-	// (the sword / shield / skull drawings: ReplayIcons.svelte, mounted once by the player)
+	// (the sword / shield / skull drawings: ReplayIcons.svelte, mounted once by the player). Sized so each drawing —
+	// which reaches ~0.69 of its box from the centre, shadow and outline included — stays inside its bubble.
 	// WHO DID WHAT, on the board (replay; BoardCanvas `over`, board units, never hit-tested): the acting hero ringed in
 	// brass, where each piece came from (a faint ring + an arrow in its colour), each attack as a line from the attacker
 	// to the target with a SWORD (red: it landed) or a SHIELD (green: defended), a skull where a hero fell, a ✕ where a
@@ -69,13 +70,13 @@
 			{@const b = badgeAt(c.b)}
 			<circle cx={b.x} cy={b.y} r={size * 0.82} fill="#0b111d" stroke={t} stroke-width={size * 0.1} />
 			<circle cx={b.x} cy={b.y} r={size * 0.66} fill="none" stroke={t} stroke-width={size * 0.03} opacity=".5" />
-			<g transform="translate({b.x} {b.y}) rotate({-rot})"><use href={!pre && c.out === 'defended' ? '#rw-shield' : '#rw-swords'} x={-size * 0.72} y={-size * 0.72} width={size * 1.44} height={size * 1.44} /></g>
+			<g transform="translate({b.x} {b.y}) rotate({-rot})"><use href={!pre && c.out === 'defended' ? '#rw-shield' : '#rw-swords'} x={-size * 0.52} y={-size * 0.52} width={size * 1.04} height={size * 1.04} /></g>
 		{/each}
 		{#if !pre}
 			{#each step.fell as f (f.id)}
 				{@const c = at(f.hex)}
 				<circle cx={c.x} cy={c.y} r={size * 1.0} fill="rgba(60,8,8,.72)" stroke={RED} stroke-width={size * 0.11} />
-				<g transform="translate({c.x} {c.y}) rotate({-rot})"><use href="#rw-skull" x={-size * 0.92} y={-size * 0.92} width={size * 1.84} height={size * 1.84} /></g>
+				<g transform="translate({c.x} {c.y}) rotate({-rot})"><use href="#rw-skull" x={-size * 0.625} y={-size * 0.625} width={size * 1.25} height={size * 1.25} /></g>
 			{/each}
 			{#each step.came as id (id)}
 				{#if kindOf(id) === 'hero'}
