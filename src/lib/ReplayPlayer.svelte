@@ -14,6 +14,7 @@
 	import { hindsightOf } from '$lib/hindsight';
 	import ActLayer from '$lib/rewatch/ActLayer.svelte';
 	import ReplayIcons from '$lib/rewatch/ReplayIcons.svelte';
+	import { ICON_CREDIT } from '$lib/rewatch/iconPaths';
 	import { zoneTable } from '$lib/zones';
 	import { LANE } from '$lib/battle';
 	import Card from '$lib/cards/Card.svelte';
@@ -335,7 +336,7 @@
 		</div>
 	</div>
 
-	<div class="bar" role="group" aria-label="Replay">
+	<div class="bar" role="group" aria-label="Replay" title={ICON_CREDIT}>
 		<button class="skip" on:click={() => turnJump(-1)} aria-label="Back a turn" title="Back a turn (↑)">⏮</button>
 		<button class="stp" on:click={() => stepBy(-1)} aria-label="Back a card" title="Back a card (←)">‹</button>
 		<button class="play" on:click={toggle} aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause (space)' : 'Play (space)'}>{playing ? '❚❚' : '▶'}</button>
