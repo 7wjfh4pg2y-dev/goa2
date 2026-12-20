@@ -49,6 +49,8 @@
 	{#if kind === 'gold'}
 		<!-- the Guards of Atlantis II crest etched into the coin: the ice in a deeper gold, the gear in ink, the II's
 		     columns standing out in the face's own gold -->
+		<!-- centred on the II (the columns' middle), scaled so the longest ice shard stays on the face -->
+		<g transform="scale(.82) translate(18.3 -4.4)">
 		<path d={CREST.ice} fill={L.mid} stroke={L.ink} stroke-width="4" stroke-linejoin="round" />
 		<g stroke={L.face[0]} stroke-width="2.4" stroke-linecap="round" opacity=".7">
 			{#each CREST.ridges as d}<path {d} />{/each}
@@ -63,6 +65,7 @@
 			{#each CREST.cols as d}<path {d} />{/each}
 		</g>
 		<g fill={L.face[1]}>{#each CREST.shafts as d}<path {d} />{/each}</g>
+		</g>
 	{:else}
 	<!-- the 512-unit icon, 116 units across on the face -->
 	<path d={L.d} transform="scale(0.2266) translate(-256 -256)" fill={L.ink} stroke={L.halo} stroke-opacity=".75" stroke-width="16" stroke-linejoin="round" paint-order="stroke" />
