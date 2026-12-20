@@ -7,8 +7,8 @@
 	import { heroById, heroSplash, splashFace, portraitCss } from '$lib/heroes'
 	import { LEAGUE_SELECT, rowOfSelect, WIN_LABEL } from '$lib/league'
 	import { matchCards, cardDay, mvpScore, SEASON_START, type MatchCard, type CardPlayer } from './matches'
-	import { ICON_PATHS } from '$lib/rewatch/iconPaths'
 	import MinionMark from './MinionMark.svelte'
+	import StatToken from './StatToken.svelte'
 	import type { Team } from '$lib/match'
 
 	export let onClose: () => void = () => {}
@@ -118,8 +118,8 @@
 														<span class="av" style={portraitCss(p.hero)}><span class="lv" title="Level">{p.level}</span></span>
 														<span class="nm"><span class="who">{#if p.key === c.mvp}<span class="mvp" title="MVP">★</span>{/if}{p.name}</span><small>{heroById(p.hero)?.name ?? p.hero}</small></span>
 														<span class="st">
-															<i title="Kills"><svg viewBox="0 0 512 512" aria-hidden="true"><path d={ICON_PATHS.swords} /></svg>{p.kills ?? '–'}</i>
-															<i class="dd" title="Defeats"><svg viewBox="0 0 512 512" aria-hidden="true"><path d={ICON_PATHS.skull} /></svg>{p.deaths ?? '–'}</i>
+															<i title="Kills"><StatToken kind="kill" size={16} />{p.kills ?? '–'}</i>
+															<i class="dd" title="Defeats"><StatToken kind="death" size={16} />{p.deaths ?? '–'}</i>
 															<i title="Minions"><MinionMark size={16} />{p.minions ?? '–'}</i>
 															<i class="gd" title="Gold"><span class="coin"></span>{p.coins ?? '–'}</i>
 														</span>
@@ -219,8 +219,7 @@
 	.nm small { color: var(--ink3); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.st { display: flex; gap: 6px; font-variant-numeric: tabular-nums; }
 	.st i { font-style: normal; display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: var(--ink); min-width: 1.9em; }
-	.st svg { width: 11px; height: 11px; fill: #e8d3a2; flex: none; }
-	.st .dd svg { fill: #e08a80; }
+	.st :global(.stk) { width: 16px; height: 16px; }
 	.st :global(.mm) { width: 16px; height: 16px; }
 	.coin { width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe9a3, #c9962e 70%); box-shadow: 0 0 0 1px #7a5a18; flex: none; }
 	.st .gd { color: #ffe39a; }
@@ -252,7 +251,7 @@
 		.bhd .crest { width: 24px; height: 24px; font-size: 11px; } .bt b { font-size: 14px; } .bt small { font-size: 10px; }
 		.tm { padding: 3px 4px 4px; } .cap { font-size: 9px; }
 		.pr { gap: 4px; } .av, .ba.s3 .av { width: 18px; height: 18px; border-width: 1px; } .lv { min-width: 11px; height: 11px; font-size: 7px; line-height: 11px; right: -5px; bottom: -4px; }
-		.st { gap: 3px; } .st i { font-size: 10px; min-width: 0; gap: 1px; } .st svg { width: 8px; height: 8px; } .st :global(.mm) { width: 12px; height: 12px; } .coin { width: 7px; height: 7px; }
+		.st { gap: 3px; } .st i { font-size: 10px; min-width: 0; gap: 1px; } .st :global(.stk) { width: 12px; height: 12px; } .st :global(.mm) { width: 12px; height: 12px; } .coin { width: 7px; height: 7px; }
 		.ba.s3 .gd { display: none; } .mins { display: none; } .when { font-size: 10px; }
 		.ba.s3 .teams { gap: 3px; } .ba.s3 .tm { padding: 2px 4px 3px; gap: 0; } .ba.s3 .pr { padding: 0 2px 2px; } .ba.s3 .cap { line-height: 1.1; } .ba.s3 .bhd .crest { width: 20px; height: 20px; } .ba.s3 .bt b { font-size: 13px; }
 		.rep { padding: 5px 10px; font-size: 12px; min-height: 30px; }
