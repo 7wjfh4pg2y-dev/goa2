@@ -597,6 +597,9 @@ export interface MatchState {
 	// owns that seat's hero. Set at game start; survives a player dropping from
 	// presence, so a vacated seat can be identified and taken over.
 	seatMap?: Record<string, { id: string; name: string }>
+	/** the host changed the room's settings in the lobby (2026-12): `n` counts the changes (everyone un-readies on a
+	 *  new one), `seats` = where each seated player now sits (−1 = out of a seat that no longer exists) */
+	reseat?: { n: number; seats: Record<string, number> } | null
 	// pending seat-takeover requests from spectators, awaiting host approval
 	seatRequests?: Array<{ id: string; name: string; seat: number; at: number }>
 	seats: number // number of player seats the game is set up for (excl. spectators)
@@ -661,6 +664,51 @@ function hexXY(id: string): { x: number; y: number } {
  */
 /** The most seats a map can host: two teams of as many heroes as the team with fewer hero spawn points has (a map
  *  without any counts as one each). Create game locks the bigger player counts by this. */
+/** The room settings the host can change in the lobby (the Create form's choices). */
+export interface RoomSettings {
+	ruleset: 'quick' | 'long' | 'custom'
+	seats: number
+	/** custom only */
+	waves?: number
+	life?: number
+	mapId: string
+	map: GameMap | null
+	draftSystem: DraftSystem
+	draftStars: number[]
+	draftLab?: boolean
+	labRules?: boolean
+}
+
+/**
+ * The host changes the room's settings before the game (lobby only). Returns the patch — the same numbers
+ * `initialMatchState` would give a new room with these settings — and where every seated player now sits:
+ * a seat keeps its TEAM and its place in the team when the table grows or shrinks (seat 2 of a 3 v 3 is the
+ * third Atlantean; in a 2 v 2 there is no third Atlantean, so that player stands up). Tested in match.settings.test.ts.
+ */
+export function settingsPatch(s: MatchState, next: RoomSettings, players: Pick<Player, 'id' | 'seat'>[]): { patch: Partial<MatchState>; moved: Record<string, number>; out: string[] } {
+	const seats = Math.max(2, Math.min(mapMaxSeats(next.map), Math.round(next.seats / 2) * 2))
+	const len = next.ruleset === 'custom' ? 'long' : next.ruleset
+	const fresh = initialMatchState({
+		length: len, players: seats, mapId: next.mapId, map: next.map, draftSystem: next.draftSystem, draftStars: next.draftStars, draftLab: next.draftLab, labRules: next.labRules,
+		waves: next.ruleset === 'custom' ? next.waves : undefined, life: next.ruleset === 'custom' ? next.life : undefined
+	})
+	const oldHalf = Math.floor(s.seats / 2), half = seats / 2
+	const moved: Record<string, number> = {}, out: string[] = []
+	for (const p of players) {
+		if (p.seat < 0 || p.seat >= s.seats) continue
+		const blue = p.seat >= oldHalf, k = blue ? p.seat - oldHalf : p.seat
+		const to = k < half ? (blue ? half + k : k) : -1
+		if (to !== p.seat) moved[p.id] = to
+		if (to < 0) out.push(p.id)
+	}
+	const patch: Partial<MatchState> = {
+		seats, mapId: fresh.mapId, map: fresh.map, draftSystem: fresh.draftSystem, draftStars: fresh.draftStars, draftLab: fresh.draftLab, labRules: fresh.labRules,
+		waves: fresh.waves, wavesMax: fresh.wavesMax, waveTok: fresh.waveTok, life: fresh.life, lifeMax: fresh.lifeMax, lifeTok: fresh.lifeTok,
+		reseat: { n: (s.reseat?.n ?? 0) + 1, seats: moved }
+	}
+	return { patch, moved, out }
+}
+
 export function mapMaxSeats(map: GameMap | null | undefined): number {
 	const n = Math.min(throneHexes(map ?? null, 'orange').length, throneHexes(map ?? null, 'blue').length)
 	return 2 * Math.max(1, n)

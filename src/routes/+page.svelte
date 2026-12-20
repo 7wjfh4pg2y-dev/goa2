@@ -47,7 +47,8 @@
 		type DraftSystem,
 		nameKey,
 		cachedRoom,
-		mapMaxSeats
+		mapMaxSeats,
+		settingsPatch
 	} from '$lib/match';
 	import { HEROES, HEROES_ALPHA, draftable, FOUR_STAR_LIVE } from '$lib/heroes';
 	import { initCards } from '$lib/cards/cardstate';
@@ -64,7 +65,7 @@
 
 	type Mode = 'landing' | 'choose' | 'admin' | 'adminhub' | 'menu' | 'learn' | 'create' | 'join' | 'lobby' | 'draft' | 'game';
 	let mode: Mode = 'landing';
-	$: inPlay.set(mode === 'lobby' || mode === 'draft' || mode === 'game');
+	$: inPlay.set(mode === 'lobby' || mode === 'draft' || mode === 'game' || editing);
 	// hero select's paintings start downloading while people sit in the lobby (warmArt.ts), in the grid's order
 	$: if (session && (mode === 'lobby' || mode === 'draft') && $state?.draftStars) warmSplashes(HEROES_ALPHA.filter((hr) => draftable(hr, $state.draftStars, !!$state.draftLab)).map((hr) => hr.id));
 	let notice = '';
@@ -801,6 +802,65 @@
 	}
 	const connLabel = (s: ConnStatus) =>
 		s === 'connected' ? 'Connected' : s === 'reconnecting' ? 'Reconnecting…' : s === 'closed' ? 'Disconnected' : 'Connecting…';
+	// ── the host changes the room's settings in the lobby (2026-12, the user's ask): the Create form opens on the
+	// room's numbers; Apply writes them (match.ts settingsPatch) and every seated player keeps their team, or stands
+	// up when their place is gone; everyone un-readies, since the game they readied for changed ──
+	let editing = false;
+	function openSettings() {
+		if (!iAmHost || $state.started || $state.draft) return;
+		ruleset = lobbyLength === 'Quick game' ? 'quick' : lobbyLength === 'Long game' ? 'long' : 'custom';
+		playerCount = $state.seats;
+		customWaves = $state.wavesMax;
+		customLife = $state.lifeMax;
+		draftSystem = $state.draftSystem ?? 'all-pick';
+		draftStars = [...($state.draftStars ?? [1, 2, 3])];
+		labRules = !!$state.labRules;
+		// a map that isn't in this browser's list (someone else's editor map) stays pickable
+		const here = maps.find((m) => m.id === $state.mapId) ?? maps.find((m) => $state.map && JSON.stringify(m.data) === JSON.stringify($state.map));
+		if (here) mapId = here.id;
+		else if ($state.map) { const id = $state.mapId || 'room-map'; maps = [{ id, label: $state.map.name?.trim() || 'This map', data: $state.map } as MapChoice, ...maps]; mapId = id; }
+		editing = true;
+		mode = 'create';
+	}
+	function cancelSettings() { editing = false; mode = 'lobby'; }
+	function applySettings() {
+		if (!session || !iAmHost || $state.started || $state.draft) { cancelSettings(); return; }
+		const chosen = maps.find((m) => m.id === mapId) ?? maps[0];
+		const cur = $state;
+		const { patch, out } = settingsPatch(cur, {
+			ruleset, seats: playerCount, waves: customWaves, life: customLife, mapId: chosen?.id ?? '', map: chosen?.data ?? null,
+			draftSystem, draftStars, draftLab: gmCreate && draftStars.includes(4), labRules: gmCreate && labRules
+		}, $players);
+		const what = [chosen?.label ?? 'the map', `${patch.seats! / 2} v ${patch.seats! / 2}`, ruleset === 'custom' ? 'custom' : ruleset, `${patch.wavesMax} waves`, `${patch.lifeMax} Life`, DRAFT_LABELS[draftSystem]].join(' · ');
+		session.act(`changed the game settings: ${what}${out.length ? ` (${out.map((id) => $players.find((p) => p.id === id)?.name ?? 'a player').join(', ')} stood up)` : ''}`, patch);
+		editing = false;
+		mode = 'lobby';
+	}
+	// everyone: a settings change moves or stands up my seat, and un-readies me
+	let reseatSeen: number | null = null;
+	$: if (session && $state) watchReseat($state.reseat ?? null);
+	function watchReseat(r: MatchState['reseat']) {
+		const n = r?.n ?? 0;
+		if (reseatSeen === null) { reseatSeen = n; return; } // what was there when I arrived is old news
+		if (n === reseatSeen || !session) return;
+		reseatSeen = n;
+		const to = r?.seats?.[session.clientId];
+		if (to !== undefined && to < 0) {
+			color = 'spectator'; ready = false;
+			session.setSelf({ seat: -1, color: 'spectator', ready: false });
+			writeActive({ seat: -1, color: 'spectator' });
+			flashNotice('The host made the table smaller — pick a seat again.');
+		} else if (to !== undefined) {
+			ready = false;
+			session.setSelf({ seat: to, ready: false });
+			writeActive({ seat: to });
+			if (!iAmHost) flashNotice('The host changed the game settings.');
+		} else {
+			if (ready) { ready = false; session.setSelf({ ready: false }); }
+			if (!iAmHost) flashNotice('The host changed the game settings.');
+		}
+	}
+	function flashNotice(t: string) { seatNotice = t; setTimeout(() => { if (seatNotice === t) seatNotice = ''; }, 3500); }
 	function toggleReady() {
 		if (mySeat < 0) return;
 		ready = !ready;
@@ -1059,14 +1119,18 @@
 			<div class="cwrap">
 				<section class="panel cbox">
 					<header class="chead">
-						<button class="home" on:click={onLogo} aria-label="Main menu"><img class="logo" src={logoImage} alt="Guards of Atlantis II" /></button>
-						<h1 class="t-h1">Create game</h1>
+						<button class="home" on:click={() => (editing ? cancelSettings() : onLogo())} aria-label={editing ? 'Back to the lobby' : 'Main menu'}><img class="logo" src={logoImage} alt="Guards of Atlantis II" /></button>
+						<h1 class="t-h1">{editing ? 'Game settings' : 'Create game'}</h1>
 					</header>
 					<div class="cbody">
 						<div class="cform">
 							<div class="cgrid ctop">
 								<div class="ccol">
-									<label class="fld g-name"><span class="t-label">Your name</span><input class="field" bind:value={name} placeholder="Your name" /></label>
+									{#if editing}
+										<label class="fld g-name"><span class="t-label">Room</span><input class="field" value={room} readonly aria-readonly="true" /></label>
+									{:else}
+										<label class="fld g-name"><span class="t-label">Your name</span><input class="field" bind:value={name} placeholder="Your name" /></label>
+									{/if}
 									<div class="fld g-length">
 										<span class="t-label">Game length</span>
 										<div class="seg seg--fill">
@@ -1137,9 +1201,13 @@
 						</div>
 					</div>
 					<footer class="cfoot">
-						<button class="btn btn-ghost" on:click={() => (mode = 'menu')}><Icon name="back" /> Back</button>
+						<button class="btn btn-ghost" on:click={() => (editing ? cancelSettings() : (mode = 'menu'))}><Icon name="back" /> {editing ? 'Cancel' : 'Back'}</button>
 						<div class="csum">{@render counts()}<span class="pill">{playerCount} seats</span><span class="pill" class:pill--bad={poolShort} title={poolShort ? `Only ${eligibleCount} heroes — ${DRAFT_LABELS[draftSystem]} with ${playerCount} players needs ${poolNeed}` : 'Heroes in the pool'}>{eligibleCount}{poolShort ? ` / ${poolNeed}` : ''} heroes</span></div>
-						<button class="btn btn-duo createbtn" on:click={createGame} disabled={poolShort || !name.trim()}>Create game</button>
+						{#if editing}
+							<button class="btn btn-duo createbtn" on:click={applySettings} disabled={poolShort}>Apply</button>
+						{:else}
+							<button class="btn btn-duo createbtn" on:click={createGame} disabled={poolShort || !name.trim()}>Create game</button>
+						{/if}
 					</footer>
 				</section>
 			</div>
@@ -1180,8 +1248,9 @@
 						<div class="boardframe lboard" bind:clientWidth={lw} bind:clientHeight={lh}>
 							<canvas class="pic" bind:this={lobbyPic} aria-hidden="true"></canvas>
 							<!-- touch screens: may a finger drag pieces? (off = Move, then tap a hex; a drag pans) — the host's switch, everyone sees it -->
+							{#if iAmHost && !$state.started && !$state.draft}<button class="setbtn" on:click={openSettings} title="Change the map, players, game length, draft or heroes"><Icon name="wrench" /><span class="slbl">Game settings</span></button>{/if}
 							<button class="tdrag" class:on={!!$state.touchDrag} disabled={!iAmHost} on:click={toggleTouchDrag} title={iAmHost ? 'Let phone and tablet players drag pieces on the board. Off: they pick a piece, tap Move, then tap a hex — a drag always pans.' : 'The host decides whether touch screens can drag pieces'}><Icon name="lock" /> Touch drag {$state.touchDrag ? 'on' : 'off'}</button>
-							<div class="cap"><span><b>{lobbyMapName}</b> · {lobbyLength.replace(' game', '')} <span class="deskonly">game</span> · {lobbyWaves} waves · {lobbyLife} Life <span class="deskonly">per team</span></span></div>
+							<div class="cap"><span><b>{lobbyMapName}</b> · {lobbyLength.replace(' game', '')} <span class="deskonly">game</span> · {lobbyWaves} waves · {lobbyLife} Life <span class="deskonly">per team</span> · {DRAFT_LABELS[$state.draftSystem ?? 'all-pick']}</span></div>
 						</div>
 						{@render teamPanel('blue', blueSeats, blueCount)}
 					</div>
@@ -1397,6 +1466,8 @@
 	.seat-top :global(.tag) { flex: none; }
 	.tseats .crown :global(.ico), .tseats .badge :global(.ico) { width: 1em; height: 1em; stroke-width: 3; }
 	.lboard { min-width: 0; }
+	.lboard .setbtn { position: absolute; top: 8px; left: 8px; z-index: 2; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 12px; border-radius: 999px; font: inherit; font-size: 12px; color: #1b1408; background: linear-gradient(180deg, #f4dfa8, #d8b36a); border: 1px solid #f4dfa8; cursor: pointer; }
+	.lboard .setbtn:hover { filter: brightness(1.06); }
 	.lboard .tdrag { position: absolute; top: 8px; right: 8px; z-index: 2; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 999px; font: inherit; font-size: 12px; color: var(--ink-2, #c9d3dd); background: rgba(6, 18, 32, 0.82); border: 1px solid rgba(216, 179, 106, 0.45); cursor: pointer; }
 	.lboard .tdrag.on { color: #2a1c06; background: linear-gradient(180deg, #f6e2ad, #d8b36a); border-color: #f9ebc6; }
 	.lboard .tdrag:disabled { cursor: default; opacity: 0.85; }
@@ -1555,6 +1626,7 @@
 		.conn.reconnecting .connlbl, .conn.closed .connlbl, .conn.connecting .connlbl { display: inline; }
 		.lyou .swaphint { font-size: 15px; }
 		.lboard :global(.cap) { left: 8px; right: 8px; bottom: 8px; }
+		.lboard .setbtn { width: 26px; padding: 0; justify-content: center; } .lboard .setbtn .slbl { display: none; }
 		.lboard :global(.cap > span) { padding: 5px 12px; white-space: normal; text-align: center; border-radius: 14px; }
 		.lbody :global(.band) { min-height: 44px; padding: 0 8px; gap: 5px; font-size: 16px; letter-spacing: 0.02em; }
 		.lbody :global(.band img) { width: 22px; height: 22px; }
