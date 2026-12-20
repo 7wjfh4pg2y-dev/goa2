@@ -20,10 +20,20 @@
 	}
 	const PIPS = [30, 90, 150, 210, 270, 330]
 	$: L = LOOK[kind]
+	// the crest's ice: thin shards fanning out to the right from behind the pillars, longest in the middle
+	const SHARDS = [-60, -30, 0, 30, 60].map((deg, i) => {
+		const r = [56, 66, 70, 64, 52][i]
+		const at = (a: number, d: number) => `${(8 + d * Math.cos((a * Math.PI) / 180)).toFixed(1)} ${(d * Math.sin((a * Math.PI) / 180)).toFixed(1)}`
+		return { d: `M${at(deg - 16, 12)} L${at(deg - 6, r - 14)} L${at(deg, r)} L${at(deg + 7, r - 18)} L${at(deg + 16, 12)} Z`, hi: `M${at(deg - 2, 18)} L${at(deg, r - 8)}` }
+	})
+	/** a pillar of the II: capital, shaft and base */
+	const pillar = (x: number) =>
+		`M${x - 11} -54 h22 v8 h-3 v92 h3 v8 h-22 v-8 h3 v-92 h-3 Z`
 </script>
 
 <svg class="stk" viewBox="-102 -102 204 204" width={size} height={size} aria-hidden="true">
 	<defs>
+		<clipPath id="{id}h"><rect x="-70" y="-70" width="68" height="140" /></clipPath>
 		<radialGradient id="{id}f" cx="0.42" cy="0.36" r="0.8"><stop offset="0" stop-color={L.face[0]} /><stop offset=".5" stop-color={L.face[1]} /><stop offset="1" stop-color={L.face[2]} /></radialGradient>
 	</defs>
 	<circle r="100" fill={L.rim} />
@@ -34,16 +44,23 @@
 	<circle r="81" fill="url(#{id}f)" />
 	<circle r="79.5" fill="none" stroke={L.light} stroke-opacity=".55" stroke-width="3" />
 	{#if kind === 'gold'}
-		<!-- a stack of three coins, the top one face-on with a star -->
-		<g fill={L.ink} stroke={L.halo} stroke-opacity=".75" stroke-width="3.6" stroke-linejoin="round" paint-order="stroke">
-			{#each [34, 18, 2] as y}<path d="M-40 {y} a40 14 0 0 0 80 0 v-10 a40 14 0 0 0 -80 0 Z" />{/each}
-			<ellipse cx="0" cy="-30" rx="40" ry="14" />
+		<!-- the Guards of Atlantis II crest etched into the coin: the Atlantean half-gear on the left, the Titan ice on the
+		     right, the two pillars of the II over them (the logo without its banner) -->
+		<g stroke={L.halo} stroke-opacity=".75" stroke-width="3.6" stroke-linejoin="round" paint-order="stroke" fill={L.ink}>
+			<g clip-path="url(#{id}h)">
+				{#each [90, 122, 154, 180, 206, 238, 270] as a}<rect transform="rotate({a})" x="-9" y="-64" width="18" height="22" rx="2.5" />{/each}
+				<circle r="48" />
+			</g>
+			{#each SHARDS as sh}<path d={sh.d} />{/each}
+			{#each [-15, 15] as x}<path d={pillar(x)} />{/each}
 		</g>
 		<g fill={L.face[1]}>
-			{#each [34, 18, 2] as y}<path d="M-34 {y - 1} a34 10 0 0 0 68 0 v-3 a34 10 0 0 1 -68 0 Z" opacity=".55" />{/each}
-			<ellipse cx="0" cy="-30" rx="33" ry="9.5" />
+			<g clip-path="url(#{id}h)"><circle r="30" opacity=".55" /></g>
+			{#each [-15, 15] as x}<rect x={x - 6} y="-40" width="12" height="80" rx="2" />{/each}
 		</g>
-		<path d="M0 -37 l2.6 5 5.6 .6 -4.2 3.6 1.3 5.4 -5.3 -2.9 -5.3 2.9 1.3 -5.4 -4.2 -3.6 5.6 -.6 Z" fill={L.ink} />
+		<g stroke={L.face[1]} stroke-width="2.4" stroke-linecap="round" opacity=".6">
+			{#each SHARDS as sh}<path d={sh.hi} />{/each}
+		</g>
 	{:else}
 	<!-- the 512-unit icon, 116 units across on the face -->
 	<path d={L.d} transform="scale(0.2266) translate(-256 -256)" fill={L.ink} stroke={L.halo} stroke-opacity=".75" stroke-width="16" stroke-linejoin="round" paint-order="stroke" />
