@@ -36,6 +36,8 @@ export interface MatchCard {
 	blue: CardPlayer[]
 	/** the MVP's key (kills × 3 + minions × 0.5 + gold × 0.1 − deaths; ties go to the winners) */
 	mvp: string | null
+	/** the hero whose painting backs the scoreboard: the MVP's, else the winners' first */
+	mvpHero: string
 }
 
 const hex = (c: string, team: Team) => (c?.startsWith('#') ? c : c ? colorHex(c) : TEAM_HEX[team])
@@ -57,16 +59,17 @@ export function matchCards(rows: GameRowIn[], since = SEASON_START): MatchCard[]
 		}))
 		const orange = side('orange'), blue = side('blue')
 		const stats = [...orange, ...blue].some((p) => p.kills != null)
-		let mvp: string | null = null
+		let mvp: string | null = null, mvpHero = (g.winner === 'orange' ? orange : blue)[0]?.hero ?? ''
 		if (stats) {
 			const win = g.winner === 'orange' ? orange : blue
 			const best = [...win, ...(g.winner === 'orange' ? blue : orange)].reduce((a, b) => (mvpScore(b) > mvpScore(a) ? b : a))
 			mvp = best.key
+			mvpHero = best.hero
 		}
 		out.push({
 			id: g.id, at: g.at, rounds: g.rounds, minutes: g.minutes, side: g.side, winner: g.winner, type: g.type,
 			replayable: Number((row.data as { evv?: number } | undefined)?.evv ?? 0) >= 3,
-			orange, blue, mvp
+			orange, blue, mvp, mvpHero
 		})
 	}
 	return out.sort((a, b) => b.at - a.at)

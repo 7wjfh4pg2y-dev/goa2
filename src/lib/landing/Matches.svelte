@@ -6,7 +6,10 @@
 	import { supabase } from '$lib/supabase'
 	import { heroById, heroSplash, splashFace, portraitCss } from '$lib/heroes'
 	import { LEAGUE_SELECT, rowOfSelect, WIN_LABEL } from '$lib/league'
-	import { matchCards, cardDay, SEASON_START, type MatchCard, type CardPlayer } from './matches'
+	import { matchCards, cardDay, mvpScore, SEASON_START, type MatchCard, type CardPlayer } from './matches'
+	import { ICON_PATHS } from '$lib/rewatch/iconPaths'
+	import minionO from '$lib/images/minions/orange_melee.png'
+	import minionB from '$lib/images/minions/blue_melee.png'
 	import type { Team } from '$lib/match'
 
 	export let onClose: () => void = () => {}
@@ -46,7 +49,9 @@
 	const pos = (h: string) => { const [x, y] = splashFace(h); return `${x * 100}% ${y * 100}%` }
 	const time = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 	const sides = (c: MatchCard): { team: Team; ps: CardPlayer[] }[] => [{ team: 'orange', ps: c.orange }, { team: 'blue', ps: c.blue }]
-	const kdm = (p: CardPlayer) => p.kills == null ? '–' : `${p.kills}/${p.deaths ?? 0}/${p.minions ?? 0}`
+	const minionImg: Record<Team, string> = { orange: minionO, blue: minionB }
+	/** the best MVP score in the game — each row's impact bar is its share of it */
+	const best = (c: MatchCard) => Math.max(0, ...[...c.orange, ...c.blue].map(mvpScore))
 </script>
 
 <svelte:window on:keydown={onKey} />
@@ -85,8 +90,10 @@
 						<div class="in">
 							<div class="fa">
 								{#each sides(c) as { team, ps }}
-									<div class="half {team === 'orange' ? 'top' : 'bot'}" class:lose={c.winner !== team}>
-										{#each ps as p}<span class="sl" style:--c={p.color}><img src={heroSplash(p.hero)} alt="" loading="lazy" decoding="async" style:object-position={pos(p.hero)} /></span>{/each}
+									<div class="half {team === 'orange' ? 'top' : 'bot'}" class:lose={c.winner !== team} style:--n={ps.length}>
+										<!-- three copies side by side: the middle one shows (every hero the same width), the others fill the slanted
+										     edges and let the strip loop while the card is highlighted -->
+										<div class="track">{#each [0, 1, 2] as k}{#each ps as p}<span class="sl" style:--c={p.color}><img src={heroSplash(p.hero)} alt="" loading="lazy" decoding="async" style:object-position={pos(p.hero)} /></span>{/each}{/each}</div>
 										{#if c.winner === team}<span class="vic">VICTORY</span>{/if}
 										<span class="lab {team}"><b>{TEAM[team]}</b><small>{ps.map((p) => p.name).join(' · ')}</small></span>
 									</div>
@@ -99,24 +106,33 @@
 									{/if}
 								{/each}
 							</div>
-							<div class="ba" class:s3={c.side >= 3}>
-								<h4><span>{TEAM[c.winner]} win</span><small>{WIN_LABEL[c.type]}{c.rounds ? ` · R${c.rounds}` : ''}</small></h4>
-								<div class="teams">
-									{#each sides(c) as { team, ps }}
-										<div class="tm">
-											<span class="cap"><span class={team === 'orange' ? 'o' : 'b'}>{TEAM[team]}{c.winner === team ? ' ✓' : ''}</span><span>K/D/M · Lv</span></span>
-											{#each ps as p}
-												<div class="pr">
-													<span class="face" style="{portraitCss(p.hero)}--c:{p.color};--t:{team === 'orange' ? 'var(--or)' : 'var(--bl)'}"></span>
-													<span class="nm">{p.name}{#if p.key === c.mvp}<span class="mvp">MVP</span>{/if}<small>{heroById(p.hero)?.name ?? p.hero}</small></span>
-													<span class="kd">{kdm(p)} · {p.level}</span>
-												</div>
-											{/each}
-										</div>
-									{/each}
-								</div>
-								<div class="ft">
-									<span class="when">{cardDay(c.at)}{c.minutes ? ` · ${c.minutes} min` : ''}</span>
+							<div class="ba" class:s3={c.side >= 3} style:--art="url({heroSplash(c.mvpHero)})" style:--ap={pos(c.mvpHero)}>
+									<div class="bhd">
+										<span class="crest">{ICON[c.type]}</span>
+										<span class="bt"><b>{TEAM[c.winner]} win</b><small>{WIN_LABEL[c.type]}{c.rounds ? ` · round ${c.rounds}` : ''}</small></span>
+									</div>
+									<div class="teams">
+										{#each sides(c) as { team, ps }}
+											<div class="tm {team}" class:won={c.winner === team}>
+												<span class="cap"><span>{TEAM[team]}</span>{#if c.winner === team}<span class="wtag">Victory</span>{/if}</span>
+												{#each ps as p}
+													<div class="pr" class:star={p.key === c.mvp} style:--c={p.color} style:--v={best(c) ? Math.max(0.04, mvpScore(p) / best(c)) : 0}>
+														<span class="av" style={portraitCss(p.hero)}><span class="lv" title="Level">{p.level}</span></span>
+														<span class="nm"><span class="who">{#if p.key === c.mvp}<span class="mvp" title="MVP">★</span>{/if}{p.name}</span><small>{heroById(p.hero)?.name ?? p.hero}</small></span>
+														<span class="st">
+															<i title="Kills"><svg viewBox="0 0 512 512" aria-hidden="true"><path d={ICON_PATHS.swords} /></svg>{p.kills ?? '–'}</i>
+															<i class="dd" title="Defeats"><svg viewBox="0 0 512 512" aria-hidden="true"><path d={ICON_PATHS.skull} /></svg>{p.deaths ?? '–'}</i>
+															<i title="Minions"><img src={minionImg[team]} alt="" />{p.minions ?? '–'}</i>
+															<i class="gd" title="Gold"><span class="coin"></span>{p.coins ?? '–'}</i>
+														</span>
+														<span class="imp"></span>
+													</div>
+												{/each}
+											</div>
+										{/each}
+									</div>
+									<div class="ft">
+									<span class="when">{cardDay(c.at)}{#if c.minutes}<span class="mins"> · {c.minutes} min</span>{/if}</span>
 									<button class="rep" disabled={!c.replayable} title={c.replayable ? 'Watch this game again' : 'Recorded before the board was saved'} on:click|stopPropagation={() => onReplay(c.id)}>▶ Replay</button>
 								</div>
 							</div>
@@ -154,13 +170,17 @@
 	.tc.flip .in { transform: rotateY(180deg); }
 	.fa, .ba { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; backface-visibility: hidden; border: 3px solid var(--w); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55); background: #081426; }
 	.fa { display: grid; grid-template-rows: 1fr auto 1fr; }
-	.half { position: relative; display: flex; overflow: hidden; }
-	.sl { flex: 1; position: relative; overflow: hidden; margin: 0 -6px; border-right: 2px solid var(--c); }
-	.sl:first-child { margin-left: -26px; } .sl:last-of-type { margin-right: -26px; }
-	.sl img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; max-width: none; }
-	.top .sl { transform: skewX(-8deg) scale(1.45); }
-	.bot .sl { transform: skewX(8deg) scale(1.45); }
+	.half { position: relative; overflow: hidden; }
+	.track { position: absolute; top: 0; bottom: 0; left: -100%; width: 300%; display: flex; }
+	.sl { flex: 0 0 calc(100% / (3 * var(--n))); position: relative; overflow: hidden; border-right: 2px solid var(--c); margin-right: -1px; }
+	.top .sl { transform: skewX(-8deg); } .bot .sl { transform: skewX(8deg); }
+	.sl img { position: absolute; top: 0; bottom: 0; left: -30%; width: 160%; height: 100%; object-fit: cover; max-width: none; }
 	.top .sl img { transform: skewX(8deg); } .bot .sl img { transform: skewX(-8deg); }
+	/* highlighted: the Atlanteans' strip runs right, the Titans' left, looping (transform only) */
+	.tc:hover .top .track, .tc:focus-visible .top .track { animation: runR calc(var(--n) * 3.2s) linear infinite; }
+	.tc:hover .bot .track, .tc:focus-visible .bot .track { animation: runL calc(var(--n) * 3.2s) linear infinite; }
+	@keyframes runR { from { transform: translateX(0); } to { transform: translateX(33.3333%); } }
+	@keyframes runL { from { transform: translateX(0); } to { transform: translateX(-33.3333%); } }
 	.half.lose .sl img { filter: grayscale(0.8) brightness(0.5); }
 	.half::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
 	.top::after { background: linear-gradient(0deg, rgba(5, 12, 22, 0.85), transparent 55%); }
@@ -178,19 +198,38 @@
 	.band .mid b { display: block; font-weight: 400; font-size: 14px; color: var(--w); }
 	.band .date { font-size: 11px; color: var(--ink3); text-align: right; line-height: 1.2; white-space: nowrap; }
 
-	.ba { transform: rotateY(180deg); background: linear-gradient(180deg, #10284a, #071222); padding: 12px; display: grid; grid-template-rows: auto 1fr auto; gap: 8px; font-size: 13px; }
-	.ba h4 { margin: 0; font-weight: 400; font-size: 15px; color: var(--w); display: flex; justify-content: space-between; gap: 6px; }
-	.ba h4 small { color: var(--ink3); font-size: 12px; }
-	.teams { display: grid; gap: 8px; align-content: start; overflow: hidden; }
-	.tm { display: grid; gap: 4px; }
-	.cap { font-size: 11px; color: var(--ink3); display: flex; justify-content: space-between; }
-	.pr { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: center; }
-	.face { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--c); box-shadow: 0 0 0 2px var(--t); background-color: #0a1626; }
-	.nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-	.nm small { color: var(--ink3); font-size: 11px; display: block; line-height: 1; }
-	.kd { font-variant-numeric: tabular-nums; white-space: nowrap; }
-	.ba.s3 { gap: 6px; } .ba.s3 .tm { gap: 2px; } .ba.s3 .nm small { display: none; } .ba.s3 .face { width: 20px; height: 20px; } .ba.s3 .pr { gap: 5px; }
-	.mvp { font-size: 9px; color: #1b1407; background: var(--brass); border-radius: 3px; padding: 0 4px; margin-left: 4px; vertical-align: 1px; }
+	.ba { transform: rotateY(180deg); background: #071222; padding: 10px; display: grid; grid-template-rows: auto 1fr auto; gap: 8px; font-size: 13px; isolation: isolate; }
+	.ba::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(7, 18, 34, 0.55), #071222 34%), var(--art) var(--ap) / cover; opacity: 0.9; }
+	.bhd { display: flex; align-items: center; gap: 9px; }
+	.bhd .crest { width: 30px; height: 30px; font-size: 14px; flex: none; }
+	.bt { display: grid; line-height: 1.1; }
+	.bt b { font-weight: 400; font-size: 17px; color: var(--w); letter-spacing: 0.02em; }
+	.bt small { font-size: 11px; color: var(--ink2); }
+	.teams { display: grid; gap: 6px; align-content: start; overflow: hidden; }
+	.tm { display: grid; gap: 3px; padding: 4px 6px 5px; border-radius: 9px; background: rgba(4, 12, 24, 0.72); border-left: 3px solid var(--tc); }
+	.tm.orange { --tc: var(--or); } .tm.blue { --tc: var(--bl); }
+	.tm:not(.won) { opacity: 0.88; }
+	.cap { font-size: 11px; color: var(--tc); display: flex; justify-content: space-between; align-items: center; letter-spacing: 0.04em; }
+	.tm.orange .cap { color: var(--orl); } .tm.blue .cap { color: var(--bll); }
+	.wtag { font-size: 9px; color: #1b1407; background: var(--brass); border-radius: 3px; padding: 0 5px; letter-spacing: 0.06em; }
+	.pr { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 7px; align-items: center; padding: 2px 3px 4px; border-radius: 6px; }
+	.pr.star { background: linear-gradient(90deg, rgba(216, 179, 106, 0.22), rgba(216, 179, 106, 0.04)); box-shadow: inset 0 0 0 1px rgba(216, 179, 106, 0.45); }
+	.av { position: relative; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--c); box-shadow: 0 0 0 1px var(--tc); background-color: #0a1626; flex: none; }
+	.lv { position: absolute; right: -6px; bottom: -5px; min-width: 14px; height: 14px; padding: 0 2px; font-size: 9px; line-height: 14px; text-align: center; color: #1b1407; background: linear-gradient(180deg, #f4dfa8, #b8893f); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+	.nm { display: grid; line-height: 1.1; }
+	.who { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.nm small { color: var(--ink3); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.st { display: flex; gap: 6px; font-variant-numeric: tabular-nums; }
+	.st i { font-style: normal; display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: var(--ink); min-width: 1.9em; }
+	.st svg { width: 11px; height: 11px; fill: #e8d3a2; flex: none; }
+	.st .dd svg { fill: #e08a80; }
+	.st img { width: 13px; height: 13px; object-fit: contain; }
+	.coin { width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe9a3, #c9962e 70%); box-shadow: 0 0 0 1px #7a5a18; flex: none; }
+	.st .gd { color: #ffe39a; }
+	.imp { position: absolute; left: 3px; right: 3px; bottom: 0; height: 2px; border-radius: 2px; background: var(--c); transform-origin: left; transform: scaleX(var(--v)); opacity: 0.85; }
+	.mvp { color: #ffd65c; margin-right: 3px; }
+	.pr.star .who { color: var(--hi); }
+	.ba.s3 .nm small { display: none; } .ba.s3 .av { width: 22px; height: 22px; } .ba.s3 .tm { gap: 1px; } .ba.s3 .pr { padding: 1px 3px 3px; }
 	.ft { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 	.when { font-size: 12px; color: var(--ink3); }
 	.rep { border: 1px solid var(--line); background: rgba(216, 179, 106, 0.14); color: var(--hi); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; white-space: nowrap; min-height: 36px; cursor: pointer; }
@@ -211,9 +250,14 @@
 		.lab b { font-size: 12px; } .lab small { display: none; }
 		.band { grid-template-columns: auto 1fr; padding: 5px 6px; } .band .date { display: none; }
 		.crest { width: 26px; height: 26px; font-size: 12px; }
-		.ba { padding: 8px; font-size: 11px; } .nm small { display: none; } .face { width: 18px; height: 18px; }
-		.ba h4 { font-size: 13px; }
-		.ba.s3 { font-size: 10px; } .ba.s3 .face { width: 15px; height: 15px; border-width: 1px; } .ba.s3 .cap { font-size: 9px; } .rep { padding: 5px 10px; font-size: 12px; min-height: 30px; }
+		.ba { padding: 6px; gap: 5px; font-size: 11px; } .nm small { display: none; }
+		.bhd .crest { width: 24px; height: 24px; font-size: 11px; } .bt b { font-size: 14px; } .bt small { font-size: 10px; }
+		.tm { padding: 3px 4px 4px; } .cap { font-size: 9px; }
+		.pr { gap: 4px; } .av, .ba.s3 .av { width: 18px; height: 18px; border-width: 1px; } .lv { min-width: 11px; height: 11px; font-size: 7px; line-height: 11px; right: -5px; bottom: -4px; }
+		.st { gap: 3px; } .st i { font-size: 10px; min-width: 0; gap: 1px; } .st svg { width: 8px; height: 8px; } .st img { width: 9px; height: 9px; } .coin { width: 7px; height: 7px; }
+		.ba.s3 .gd { display: none; } .mins { display: none; } .when { font-size: 10px; }
+		.ba.s3 .teams { gap: 3px; } .ba.s3 .tm { padding: 2px 4px 3px; gap: 0; } .ba.s3 .pr { padding: 0 2px 2px; } .ba.s3 .cap { line-height: 1.1; } .ba.s3 .bhd .crest { width: 20px; height: 20px; } .ba.s3 .bt b { font-size: 13px; }
+		.rep { padding: 5px 10px; font-size: 12px; min-height: 30px; }
 	}
 	@media (prefers-reduced-motion: reduce) { .in { transition: none; } }
 </style>
