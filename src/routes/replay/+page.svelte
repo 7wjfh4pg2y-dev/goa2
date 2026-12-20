@@ -1,24 +1,22 @@
 <script lang="ts">
-	// GAME REPLAY (GMs; ?game=<goa2_games id>[&step=n]) — since 2026-12 the game's own screen plays the record back
+	// GAME REPLAY (everyone since 2026-12-20; ?game=<goa2_games id>[&step=n]) — since 2026-12 the game's own screen plays the record back
 	// (ReplayPlayer: GameView as a watcher + a playback bar). Games recorded before the board was kept (12 Oct 2026)
 	// have nothing to show on the board: they get a short note pointing at their report.
 	import { onMount } from 'svelte';
 	import { base } from '$app/paths';
 	import { goBack } from '$lib/nav';
-	import { role } from '$lib/role';
 	import { supabase } from '$lib/supabase';
 	import ReplayPlayer from '$lib/ReplayPlayer.svelte';
 	import { watchOf, type Watch } from '$lib/replayWatch';
 	import { availableMaps, setPublished } from '$lib/maps';
 	import { loadPublished } from '$lib/mapstore';
 
-	let phase: 'loading' | 'locked' | 'missing' | 'old' | 'nomap' | 'error' | 'ready' = 'loading';
+	let phase: 'loading' | 'missing' | 'old' | 'nomap' | 'error' | 'ready' = 'loading';
 	let err = '';
 	let w: Watch | null = null;
 	let start = 0;
 
 	onMount(async () => {
-		if ($role !== 'admin') { phase = 'locked'; return; }
 		const q = new URLSearchParams(location.search);
 		const id = q.get('game');
 		if (!id) { phase = 'missing'; return; }
@@ -39,7 +37,7 @@
 			phase = 'ready';
 		} catch (e) { phase = 'error'; err = String(e); }
 	});
-	const leave = () => goBack('adminhub');
+	const leave = () => goBack();
 </script>
 
 <svelte:head><title>Replay · GoA2</title></svelte:head>
@@ -50,8 +48,7 @@
 	<div class="rpmsg">
 		<section class="panel">
 			{#if phase === 'loading'}<h2>Loading the game…</h2>
-			{:else if phase === 'locked'}<h2>GMs only</h2><p>Sign in as a GM to watch replays.</p>
-			{:else if phase === 'missing'}<h2>Game not found</h2><p>Open a replay from the Hall of Records → Matches.{err ? ` (${err})` : ''}</p>
+			{:else if phase === 'missing'}<h2>Game not found</h2><p>This game isn't on record.{err ? ` (${err})` : ''}</p>
 			{:else if phase === 'old'}<h2>No board for this game</h2><p>It was recorded before 12 October, when the board started being saved after every card. Its match report and play-by-play are in the Hall's Reports tab.</p>
 			{:else if phase === 'nomap'}<h2>Map not found</h2><p>This game was played on a map that isn't bundled or published ({err}).</p>
 			{:else}<h2>Couldn't load the game</h2><p>{err}</p>{/if}
