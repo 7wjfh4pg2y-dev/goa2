@@ -14,6 +14,8 @@ export interface FeedSeat {
 	hero: string | null // null = no hero yet (lobby / hero select) or an open seat
 	color: string // the player's colour (hex), or the team's for an open seat
 	team: Team
+	/** replays: others who played this seat earlier in the game (a player who left and was replaced) */
+	also?: string[]
 }
 
 export interface FeedItem {
@@ -78,17 +80,43 @@ export function roomItem(r: RoomInfo, me = ''): FeedItem {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Row = { id: string; room?: string | null; ended_at?: string | null; winner?: string | null; reason?: string | null; rounds?: number | null; seats?: number | null; players?: Record<string, any> | null; evv?: number | null }
+type Row = { id: string; room?: string | null; ended_at?: string | null; winner?: string | null; reason?: string | null; rounds?: number | null; seats?: number | null; players?: Record<string, any> | null; evv?: number | null; final?: { cards?: Record<string, unknown> } | null }
 
-/** A finished game (goa2_games) → a replay item (null when it has no players to show). */
+const nameKey = (n: string) => n.trim().replace(/\s+/g, ' ').toLowerCase()
+
+/** A finished game (goa2_games) → a replay item (null when it has no players to show).
+ *  The journal keeps every id that ever owned a seat, so a seat taken over (another device, or a
+ *  stand-in for a player who left) has two entries: one strip per SEAT, named after whoever ended
+ *  the game in it (the id still holding cards at the end), the earlier names as `also`. */
 export function replayItem(row: Row): FeedItem | null {
-	const ps = Object.values(row.players ?? {}).filter((p) => p && typeof p.hero === 'string')
+	const ents = Object.entries(row.players ?? {}).filter(([, p]) => p && typeof p.hero === 'string' && p.hero)
+	const endIds = new Set(Object.keys(row.final?.cards ?? {}))
+	const groups = new Map<string, [string, any][]>()
+	for (const e of ents) {
+		const p = e[1]
+		const g = typeof p.seat === 'number' ? 'seat:' + p.seat : 'hero:' + p.team + ':' + p.hero
+		groups.set(g, [...(groups.get(g) ?? []), e])
+	}
+	const ps = [...groups.values()].map((g) => {
+		const last = g.find(([id]) => endIds.has(id)) ?? g[g.length - 1]
+		const p = last[1]
+		const mine = nameKey(String(p.name ?? ''))
+		const also: string[] = []
+		for (const [id, o] of g) {
+			const n = String(o.name ?? '').trim()
+			if (id === last[0] || !n || nameKey(n) === mine || also.some((a) => nameKey(a) === nameKey(n))) continue
+			also.push(n)
+		}
+		return { ...p, also }
+	})
 	if (ps.length < 2) return null
 	ps.sort((a, b) => (a.seat ?? 0) - (b.seat ?? 0))
 	const n = ps.length
 	const seats: FeedSeat[] = ps.map((p, i) => {
 		const team: Team = p.team === 'orange' || p.team === 'blue' ? p.team : teamOfSeat(i, n)
-		return { name: String(p.name ?? ''), hero: p.hero, color: typeof p.color === 'string' && p.color.startsWith('#') ? p.color : TEAM_HEX[team], team }
+		const seat: FeedSeat = { name: String(p.name ?? '').trim(), hero: p.hero, color: typeof p.color === 'string' && p.color.startsWith('#') ? p.color : TEAM_HEX[team], team }
+		if (p.also.length) seat.also = p.also
+		return seat
 	})
 	seats.sort((a, b) => Number(a.team === 'blue') - Number(b.team === 'blue'))
 	const w = row.winner === 'orange' || row.winner === 'blue' ? row.winner : null

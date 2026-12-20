@@ -47,6 +47,22 @@ describe('landing feed', () => {
 		expect(r.seats.map((s) => s.team)).toEqual(['orange', 'blue'])
 		expect(r.winner).toBe('orange')
 	})
+
+	it('a seat taken over shows one strip, named after whoever ended the game in it', () => {
+		const players = {
+			z1: { name: 'Zara', seat: 0, hero: 'arien', team: 'orange' }, p1: { name: 'Priya', seat: 1, hero: 'brogan', team: 'orange' },
+			m1: { name: 'Mo', seat: 2, hero: 'wasp', team: 'blue' }, s1: { name: 'Sam', seat: 3, hero: 'xargatha', team: 'blue' },
+			q2: { name: 'Quinn', seat: 1, hero: 'brogan', team: 'orange' }, // stood in for Priya
+			m2: { name: 'mo ', seat: 2, hero: 'wasp', team: 'blue' } // Mo on a second device
+		}
+		const final = { cards: { z1: {}, q2: {}, m2: {}, s1: {} } }
+		const r = replayItem({ id: 'g', players, final })!
+		expect(r.seats.length).toBe(4)
+		expect(r.seats.map((s) => s.name)).toEqual(['Zara', 'Quinn', 'mo', 'Sam'])
+		expect(r.seats[1].also).toEqual(['Priya'])
+		expect(r.seats[2].also).toBeUndefined() // same person, another device
+		expect(panelCount([r])).toBe(4)
+	})
 })
 
 describe('statsOfGame', () => {

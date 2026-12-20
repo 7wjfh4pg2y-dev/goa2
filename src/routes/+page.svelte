@@ -202,7 +202,7 @@
 				const row = L.rowOfSelect(r);
 				let stats;
 				try { const g = L.gameOfRow(row); if (g) stats = statsOfGame(g); } catch { /* no numbers for this one */ }
-				return { id: row.id, room: row.room, ended_at: row.ended_at, winner: row.winner, reason: row.reason, rounds: row.rounds, players: row.data?.players, evv: row.data?.evv, stats };
+				return { id: row.id, room: row.room, ended_at: row.ended_at, winner: row.winner, reason: row.reason, rounds: row.rounds, players: row.data?.players, evv: row.data?.evv, final: row.data?.final as { cards?: Record<string, unknown> } | undefined, stats };
 			});
 		} catch { /* no replays: the landing shows the games on now */ }
 	}

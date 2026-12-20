@@ -198,7 +198,7 @@
 							<span class="kb" style:--fx={faceX(s.hero)} style:--fy={faceAt(faceY(s.hero), W, H)}><img src={heroSplash(s.hero)} alt="" style:left={ab?.left} style:top={ab?.top} style:height={ab?.h} on:load={(e) => s.hero && gotAr(s.hero, e)} /></span>
 							{#if shown.kind === 'replay' && s.name}
 								<span class="pcap">
-									<b style:color={s.color} use:fit={W}>{s.name}</b><small use:fit={W}>{heroById(s.hero)?.name ?? ''}</small>
+									<b style:color={s.color} use:fit={W}>{s.name}</b>{#if s.also?.length}<small class="also" use:fit={W}>with {s.also.join(' & ')}</small>{/if}<small use:fit={W}>{heroById(s.hero)?.name ?? ''}</small>
 								</span>
 							{/if}
 						{:else}
@@ -403,6 +403,7 @@
 	.pcap { position: absolute; top: 17vh; left: var(--pl, 0px); right: var(--pr, 0px); transform: skewX(var(--sk)); display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; pointer-events: none; text-shadow: 0 2px 6px #000, 0 0 2px #000; }
 	.pcap b { font-weight: 400; font-size: clamp(15px, 1.6vw, 22px); letter-spacing: 0.06em; }
 	.pcap small { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink2); }
+	.pcap small.also { font-size: 12px; letter-spacing: 0.02em; text-transform: none; font-style: italic; opacity: 0.85; }
 	.totals { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; }
 	.tt { display: inline-flex; align-items: baseline; gap: 6px; font-size: 20px; }
 	.tt small { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink3); margin-right: 2px; }
@@ -410,7 +411,7 @@
 	/* the last panel slants off the right edge: its label ends at the screen edge (the slant moves it right by (50vh − top) × tan) */
 	.s.last .pcap { right: calc(var(--pr, 0px) + 33vh * tan(var(--sk))); }
 	.mobile .s.last .pcap { right: calc(var(--pr, 0px) + 37vh * tan(var(--sk))); }
-	.mobile .pcap { top: 13vh; } .mobile .pcap small { display: none; } .mobile .pcap b { font-size: 12px; }
+	.mobile .pcap { top: 13vh; } .mobile .pcap small { display: none; } .mobile .pcap small.also { display: block; font-size: 10px; } .mobile .pcap b { font-size: 12px; }
 	.mobile .tt { font-size: 17px; }
 	button.vin { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
 	button.vin:hover .vplus, button.vin:focus-visible .vplus { border-color: var(--brass-hi); color: var(--brass-hi); }
