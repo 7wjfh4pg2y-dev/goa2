@@ -238,7 +238,7 @@
 						{/if}
 						{#if shown.kind === 'mine'}<button class="go fill" on:click={() => onJoin(shown.code)}>Rejoin</button>
 						{:else if shown.kind === 'live'}<button class="go" on:click={() => onJoin(shown.code)}>Watch</button>
-						{:else if shown.kind === 'replay' && gm && shown.gameId}<button class="go" on:click={() => onReplay(shown.gameId ?? '')}>▶ Replay</button>{/if}
+						{:else if shown.kind === 'replay' && gm && shown.gameId && shown.replayable}<button class="go" on:click={() => onReplay(shown.gameId ?? '')}>▶ Replay</button>{/if}
 					</div>
 					{#if shown.kind === 'replay' && shown.reason}<div class="sub" use:fit={W}>{shown.reason}</div>{/if}
 					<div class="sub" use:fit={W}>{sub(shown)}</div>

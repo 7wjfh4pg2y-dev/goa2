@@ -5,6 +5,7 @@
 	// game's own victory screen in a replay. Shown only once the replay reaches its end (no spoilers before).
 	import { portraitCss, heroById } from '$lib/heroes';
 	import MiniTree from './MiniTree.svelte';
+	import { onMount } from 'svelte';
 
 	import type { SumPlayer, SumMoment, Team } from './summary';
 
@@ -15,6 +16,19 @@
 	export let mvp: string | null = null;
 	export let moments: SumMoment[] = [];
 	export let phone = false;
+	export let land = false;
+	// never a scrollbar (the user's golden rule): the card shrinks as a whole until it fits the window
+	let card: HTMLDivElement, k = 1;
+	function fitIt() {
+		if (!card) return;
+		const prev = k; k = 1;
+		card.style.zoom = '1';
+		const room = window.innerHeight - 24, need = card.scrollHeight + 2;
+		k = need > room ? Math.max(0.55, room / need) : 1;
+		card.style.zoom = String(k);
+		void prev;
+	}
+	onMount(() => { fitIt(); document.fonts?.ready.then(fitIt); });
 	export let onJump: (step: number) => void = () => {};
 	export let onAgain: () => void = () => {};
 	export let onClose: () => void = () => {};
@@ -27,11 +41,11 @@
 	function key(e: KeyboardEvent) { if (e.key === 'Escape') onClose(); }
 </script>
 
-<svelte:window on:keydown={key} />
+<svelte:window on:keydown={key} on:resize={fitIt} />
 
 <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
 <div class="scrim" on:click|self={onClose}>
-	<div class="sum" class:phone role="dialog" aria-label="Game summary" style:--wc={winner ? HEX[winner] : '#d8b36a'}>
+	<div class="sum" class:phone class:land bind:this={card} role="dialog" aria-label="Game summary" style:--wc={winner ? HEX[winner] : '#d8b36a'}>
 		<button class="x" on:click={onClose} aria-label="Close">×</button>
 		<div class="head">
 			<span class="k">Round {rounds} · Game over</span>
@@ -69,9 +83,9 @@
 		{#if moments.length}
 			<div class="moms">
 				<span class="mh">Key moments</span>
-				{#each phone ? moments.filter((m) => m.kind !== 'push').slice(0, 3) : moments as m (m.step + m.label)}
+				{#each phone || land ? moments.filter((m) => m.kind !== 'push').slice(0, 3) : moments as m (m.step + m.label)}
 					<button class="mom {m.kind}" on:click={() => onJump(m.step)} title="Watch from here">
-						<span class="ml">{phone ? m.label.replace(/ · .*/, '') : m.label}</span><span class="mt">{m.text}</span><span class="go">▶</span>
+						<span class="ml">{phone || land ? m.label.replace(/ · .*/, '') : m.label}</span><span class="mt">{m.text}</span><span class="go">▶</span>
 					</button>
 				{/each}
 			</div>
@@ -87,7 +101,7 @@
 <style>
 	.scrim { position: fixed; inset: 0; z-index: 60; background: rgba(5, 9, 18, 0.62); display: grid; place-items: center; padding: 16px; animation: fin 0.35s ease-out both; }
 	@keyframes fin { from { opacity: 0; } }
-	.sum { position: relative; width: min(760px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; display: grid; gap: 14px; padding: 18px 20px 16px;
+	.sum { position: relative; width: min(760px, 100%); overflow: hidden; display: grid; gap: 14px; padding: 18px 20px 16px;
 		background: linear-gradient(180deg, rgba(16, 26, 44, 0.98), rgba(9, 15, 28, 0.98)); border: 1px solid rgba(216, 179, 106, 0.45); border-top: 3px solid var(--wc);
 		border-radius: 16px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); color: #eef2f8; animation: rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 	@keyframes rise { from { transform: translateY(14px); opacity: 0; } }
@@ -144,5 +158,9 @@
 	.phone .row.hdr.h2 { display: none; }
 	.phone .mvp { padding: 6px 10px; gap: 8px; } .phone .fc.big { width: 34px; height: 34px; } .phone .mvpt b { font-size: 16px; } .phone .mvpt em { font-size: 12px; }
 	.phone .team { padding: 6px 8px; } .phone .row { padding: 3px 2px; } .phone .head { gap: 0; } .phone .foot button { padding: 8px 16px; font-size: 14px; }
+	.land { width: min(820px, 100%); padding: 10px 14px; gap: 8px; }
+	.land h2 { font-size: 24px; } .land .mvp { padding: 5px 10px; } .land .fc.big { width: 32px; height: 32px; }
+	.land .row { padding: 2px; } .land .team { padding: 5px 8px; }
+	.land .mom { padding: 4px 8px; grid-template-columns: 90px minmax(0, 1fr) 14px; }
 	@media (prefers-reduced-motion: reduce) { .scrim, .sum { animation: none; } }
 </style>

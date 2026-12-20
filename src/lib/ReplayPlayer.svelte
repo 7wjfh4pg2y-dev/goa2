@@ -276,14 +276,17 @@
 	const kindOf = (id: string) => pcs[id]?.k ?? 'token';
 	// the room the overlays take (px), so the island rests clear of them
 	let vw = 1440, vh = 900;
-	$: phone = vw <= 760;
-	$: inset = phone ? { t: 52 + 30 * Math.max(teamPids.orange.length, teamPids.blue.length) + 14, b: 236, l: 0, r: 0 } : { t: 64, b: 130, l: 296, r: 232 };
+	// a phone on its side: the tally down the left, the turn's cards down the right, the line and the bar along the foot
+	$: land = vw > vh && vh <= 520;
+	let orderW = 0;
+	$: phone = vw <= 760 && !land;
+	$: inset = land ? { t: 44, b: 120, l: 196, r: 8 } : phone ? { t: 52 + 30 * Math.max(teamPids.orange.length, teamPids.blue.length) + 14, b: 236, l: 0, r: 0 } : { t: 64, b: 130, l: 296, r: 232 };
 	const laneWord = (l: number) => (LANE_WORD[l] ?? '').replace(/^the /, '').replace(/^./, (c) => c.toUpperCase());
 </script>
 
 <svelte:window on:keydown={onKey} bind:innerWidth={vw} bind:innerHeight={vh} />
 
-<div class="rpw" class:phone>
+<div class="rpw" class:phone class:land>
 	<ReplayIcons />
 	<GameView {session} ms={session.state} players={session.players} clientId={VIEWER} room="" {onLeave} noCurtain bare bareInset={inset}>
 		{#snippet boardOver(c)}
@@ -377,7 +380,7 @@
 	{/if}
 
 	{#if order.length}
-		<div class="order" aria-label="This turn's cards in order of play">
+		<div class="order" bind:clientWidth={orderW} aria-label="This turn's cards in order of play">
 			<div class="oh">{turnWord} · order of play</div>
 			{#each order as c, k (c.pid + ':' + k)}
 				{@const cd = cardFor(c.pid, c.card)}
@@ -389,7 +392,7 @@
 		</div>
 	{/if}
 
-	<div class="line">
+	<div class="line" style:--ow={land && order.length ? `${orderW + 8}px` : land ? '0px' : null}>
 		{#if nowCard && actor}
 			<button class="thumb" on:click={() => read(actor ?? '', step.card?.card ?? null)} aria-label="Read {step.card?.name}"><Card heroId={P[actor].hero} card={nowCard} /></button>
 		{/if}
@@ -426,7 +429,7 @@
 	</div>
 
 	{#if sumOpen}
-		<Summary winner={(w.winner as 'orange' | 'blue' | null) ?? null} reason={w.reason} rounds={endS.r} players={sumPlayers} {mvp} moments={sumMoments} {phone}
+		<Summary {land} winner={(w.winner as 'orange' | 'blue' | null) ?? null} reason={w.reason} rounds={endS.r} players={sumPlayers} {mvp} moments={sumMoments} {phone}
 			onClose={() => (sumOpen = false)} onJump={(n) => { sumOpen = false; seek(n); }} onAgain={() => { sumOpen = false; show(0, null); play(); }} />
 	{/if}
 
@@ -603,5 +606,28 @@
 	.phone .skip { display: none !important; }
 	.phone .bar { gap: 4px; padding: 0 6px; } .phone .speed button { width: 24px; height: 24px; } .phone .sv { min-width: 28px; }
 	.phone .bt { gap: 5px; } .phone .bs { padding: 3px 5px; gap: 3px; } .phone .bn { font-size: 10px; } .phone .mn { width: 20px; height: 20px; } .phone .cnt { font-size: 16px; } .phone .cue.battle { padding: 6px 8px; }
+	/* a phone on its side */
+	.land .back { top: 6px; left: 8px; width: 30px; height: 30px; font-size: 16px; }
+	.land .score { top: 6px; gap: 8px; padding: 3px 12px; font-size: 13px; }
+	.land .score .zone { display: none; }
+	.land .pips i { min-width: 0; width: 20px; padding: 0; height: 17px; font-size: 9px; }
+	.land .tally { top: 42px; left: 8px; width: 184px; gap: 4px; }
+	.land .tm { padding: 3px 5px 2px; border-radius: 9px; }
+	.land .hd { display: none; }
+	.land .r { grid-template-columns: 20px minmax(0, 1fr) auto; gap: 4px; font-size: 11px; padding: 1px; }
+	.land .fc { width: 20px; height: 20px; }
+	.land .r .x, .land .r .tree { display: none; }
+	.land .pk { display: inline; }
+	.land .order { top: auto; bottom: 52px; right: 8px; width: auto; flex-direction: row; align-items: flex-end; gap: 4px; }
+	.land .oh, .land .on2 { display: none; }
+	.land .oc, .land .oc.now { grid-template-columns: 1fr; padding: 2px; border-left-width: 1px; border-bottom: 3px solid var(--tc); }
+	.land .oc { width: 30px; } .land .oc.now { width: 50px; }
+	.land .oc .cimg, .land .oc.now .cimg { width: 100%; }
+	.land .line { left: 196px; right: calc(8px + var(--ow, 230px)); bottom: 52px; max-width: none; padding: 4px 10px 4px 4px; gap: 8px; }
+	.land .thumb { width: 26px; }
+	.land .who { font-size: 13px; } .land .what { font-size: 12px; }
+	.land .bar { left: 8px; right: 8px; bottom: 6px; height: 40px; gap: 4px; }
+	.land .pc { left: 196px; top: 42px; width: 280px; max-height: calc(100dvh - 150px); }
+	.land .cue { top: 42px; }
 	@media (prefers-reduced-motion: reduce) { .chg, .cue { animation: none; } .oc { transition: none; } }
 </style>

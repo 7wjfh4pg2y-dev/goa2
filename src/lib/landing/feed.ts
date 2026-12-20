@@ -30,6 +30,8 @@ export interface FeedItem {
 	rules?: RoomRules
 	// replays
 	gameId?: string
+	/** the game was recorded with the board after every card (recorder evv ≥ 3): it can be replayed */
+	replayable?: boolean
 	winner?: Team | null
 	reason?: string | null
 	rounds?: number | null
@@ -76,7 +78,7 @@ export function roomItem(r: RoomInfo, me = ''): FeedItem {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Row = { id: string; room?: string | null; ended_at?: string | null; winner?: string | null; reason?: string | null; rounds?: number | null; seats?: number | null; players?: Record<string, any> | null }
+type Row = { id: string; room?: string | null; ended_at?: string | null; winner?: string | null; reason?: string | null; rounds?: number | null; seats?: number | null; players?: Record<string, any> | null; evv?: number | null }
 
 /** A finished game (goa2_games) → a replay item (null when it has no players to show). */
 export function replayItem(row: Row): FeedItem | null {
@@ -90,7 +92,7 @@ export function replayItem(row: Row): FeedItem | null {
 	})
 	seats.sort((a, b) => Number(a.team === 'blue') - Number(b.team === 'blue'))
 	const w = row.winner === 'orange' || row.winner === 'blue' ? row.winner : null
-	return { kind: 'replay', key: 'game:' + row.id, code: row.room ?? '', seats, gameId: row.id, winner: w, reason: row.reason ?? null, rounds: row.rounds ?? null, endedAt: row.ended_at ?? null, stats: (row as { stats?: ReplayStats }).stats }
+	return { kind: 'replay', key: 'game:' + row.id, code: row.room ?? '', seats, gameId: row.id, replayable: Number(row.evv ?? 0) >= 3, winner: w, reason: row.reason ?? null, rounds: row.rounds ?? null, endedAt: row.ended_at ?? null, stats: (row as { stats?: ReplayStats }).stats }
 }
 
 const RANK = { mine: 0, live: 1, open: 2, replay: 3 } as const

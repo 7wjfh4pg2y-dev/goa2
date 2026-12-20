@@ -61,4 +61,11 @@ describe('statsOfGame', () => {
 		expect(s.minutes).toBeUndefined()
 		expect(s.totals).toEqual([{ label: 'Coins', v: [12, 0] }])
 	})
+
+	it('a replay can be watched only when its board was recorded (evv 3+)', () => {
+		const ps = { a: { name: 'Zara', hero: 'arien', seat: 0, team: 'orange' }, b: { name: 'Sam', hero: 'wasp', seat: 1, team: 'blue' } }
+		expect(replayItem({ id: 'g1', players: ps, evv: 3 } as never)?.replayable).toBe(true)
+		expect(replayItem({ id: 'g2', players: ps, evv: 2 } as never)?.replayable).toBe(false)
+		expect(replayItem({ id: 'g3', players: ps } as never)?.replayable).toBe(false)
+	})
 })
