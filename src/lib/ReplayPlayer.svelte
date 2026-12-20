@@ -15,6 +15,10 @@
 	import ActLayer from '$lib/rewatch/ActLayer.svelte';
 	import ReplayIcons from '$lib/rewatch/ReplayIcons.svelte';
 	import { ICON_CREDIT } from '$lib/rewatch/iconPaths';
+	import { buildAt, picksOf, treeOf, type Moment } from '$lib/rewatch/build';
+	import StatBubbles from '$lib/hud2/StatBubbles.svelte';
+	import type { BuildStep } from '$lib/recorder';
+	import type { PlayerCardState } from '$lib/cards/cardstate';
 	import { zoneTable } from '$lib/zones';
 	import { LANE } from '$lib/battle';
 	import Card from '$lib/cards/Card.svelte';
@@ -198,6 +202,19 @@
 		return out;
 	}
 	$: rows = Object.fromEntries(pids.map((p) => [p, tally(p, at)]));
+	// each hero's upgrade path as it stood at this step (the recorder's builds): a three-bar tree in their tally row,
+	// and a tap opens their card — stat items, every Tier II / III pick in order (spoiler-free: only the picks made so far)
+	const builds = (w.data.builds ?? {}) as Record<string, BuildStep[]>;
+	const COLS = ['RED', 'BLUE', 'GREEN'] as const;
+	$: mom = { r: step.r, t: step.t, kind: step.kind } as Moment;
+	$: trees = Object.fromEntries(pids.map((p) => [p, treeOf(P[p].hero, buildAt(builds[p], mom))]));
+	let open: string | null = null;
+	$: openPicks = open ? picksOf(P[open].hero, builds[open], mom) : [];
+	function csOf(pid: string): PlayerCardState {
+		const b = buildAt(builds[pid], mom);
+		return { hero: P[pid].hero, level: b?.lv ?? 1, coins: 0, hand: b?.keep ?? [], turns: [null, null, null, null], pending: null, discard: [], removed: [], upgrade: b?.up ?? [], items: {}, ultimate: !!b?.ult } as PlayerCardState;
+	}
+	const toggleOpen = (pid: string) => (open = open === pid ? null : pid);
 	// the turn's cards in the order they act; the one acting now is enlarged
 	$: order = step.kind === 'battle' || step.kind === 'level' ? [] : step.order;
 	$: nowPos = step.kind === 'act' ? step.pos : -1;
@@ -235,7 +252,7 @@
 	// the room the overlays take (px), so the island rests clear of them
 	let vw = 1440, vh = 900;
 	$: phone = vw <= 760;
-	$: inset = phone ? { t: 52 + 30 * Math.max(teamPids.orange.length, teamPids.blue.length) + 14, b: 236, l: 0, r: 0 } : { t: 64, b: 130, l: 290, r: 232 };
+	$: inset = phone ? { t: 52 + 30 * Math.max(teamPids.orange.length, teamPids.blue.length) + 14, b: 236, l: 0, r: 0 } : { t: 64, b: 130, l: 296, r: 232 };
 	const laneWord = (l: number) => (LANE_WORD[l] ?? '').replace(/^the /, '').replace(/^./, (c) => c.toUpperCase());
 </script>
 
@@ -292,12 +309,13 @@
 	<div class="tally">
 		{#each [['orange', 'Atlanteans'], ['blue', 'Titans']] as [tm, label] (tm)}
 			<div class="tm" style:--tc={tm === 'blue' ? '#2f7fe6' : '#ef7d22'}>
-				<div class="hd"><span></span><b>{label}</b><span>Lv</span><span>K/D</span><span>Min</span><span>Gold</span></div>
+				<div class="hd"><span></span><b>{label}</b><span></span><span>Lv</span><span>K/D</span><span>Min</span><span>Gold</span></div>
 				{#each teamPids[tm as 'orange' | 'blue'] as pid (pid)}
 					{@const r = rows[pid]}
-					<div class="r" class:on={pid === actor}>
+					<div class="r" class:on={pid === actor} class:sel={open === pid} role="button" tabindex="0" title="{P[pid].name}'s upgrades" on:click={() => toggleOpen(pid)} on:keydown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleOpen(pid)}>
 						<span class="fc" style="{portraitCss(P[pid].hero)}; --pc:{pcolor(pid)}"></span>
 						<span class="nm">{P[pid].name}</span>
+						<span class="tree" class:ult={trees[pid]?.ult} aria-label="Upgrades">{#each COLS as c (c)}<i class="tb {c}">{#each [3, 2, 1] as n (n)}<b class:on={(trees[pid]?.[c] ?? 1) >= n}></b>{/each}</i>{/each}</span>
 						<span class="x lv" class:chg={flash.has(`${pid}:lv`)}>{r.lv}</span>
 						<span class="x" class:chg={flash.has(`${pid}:k`)}>{r.k}<span class="dd">/{r.d}</span></span>
 						<span class="x" class:chg={flash.has(`${pid}:m`)}>{r.m}</span>
@@ -308,6 +326,30 @@
 			</div>
 		{/each}
 	</div>
+
+	{#if open && P[open]}
+		{@const pid = open}
+		{@const tr = trees[pid]}
+		<div class="pc" style:--tc={teamHex(pid)} style:top={phone ? `${inset.t - 2}px` : null}>
+			<div class="pch">
+				<span class="fc" style="{portraitCss(P[pid].hero)}; --pc:{pcolor(pid)}"></span>
+				<span class="pcn"><b>{P[pid].name}</b><em>{heroName(pid)} · Level {tr?.lv ?? 1}</em></span>
+				<button class="pcx" on:click={() => (open = null)} aria-label="Close">×</button>
+			</div>
+			<div class="pcb"><StatBubbles cs={csOf(pid)} size={phone ? 24 : 28} /></div>
+			<div class="ups">
+				{#each openPicks as pk, i (i)}
+					<button class="up" on:click={() => read(pid, pk.card)} title="Read {pk.name}">
+						<i class="tier {pk.colour}">{pk.tier === 2 ? 'II' : 'III'}</i>
+						<span class="un">{pk.name}</span>
+						{#if pk.stat}<span class="us">+1 {pk.stat}</span>{/if}
+					</button>
+				{/each}
+				{#if tr?.ult}<div class="up ultr"><i class="tier ULT">★</i><span class="un">Ultimate</span></div>{/if}
+				{#if !openPicks.length && !tr?.ult}<p class="none">No upgrades yet</p>{/if}
+			</div>
+		</div>
+	{/if}
 
 	{#if order.length}
 		<div class="order" aria-label="This turn's cards in order of play">
@@ -408,9 +450,36 @@
 	.score .sep { width: 1px; height: 16px; background: var(--line); }
 	.score .sub { color: var(--dim); }
 
-	.tally { position: fixed; z-index: 54; left: calc(12px + env(safe-area-inset-left, 0px)); top: calc(60px + env(safe-area-inset-top, 0px)); width: 266px; display: grid; gap: 8px; }
+	.tally { position: fixed; z-index: 54; left: calc(12px + env(safe-area-inset-left, 0px)); top: calc(60px + env(safe-area-inset-top, 0px)); width: 272px; display: grid; gap: 8px; }
 	.tm { background: var(--glass); border: 1px solid var(--line); border-left: 3px solid var(--tc); border-radius: 12px; padding: 6px 8px 4px; }
-	.hd, .r { display: grid; grid-template-columns: 26px minmax(0, 1fr) 22px 36px 28px 32px; gap: 4px; align-items: center; }
+	.hd, .r { display: grid; grid-template-columns: 26px minmax(0, 1fr) 20px 22px 36px 28px 32px; gap: 4px; align-items: center; }
+	.r { cursor: pointer; }
+	.r:hover { background: rgba(255, 255, 255, 0.05); border-radius: 6px; }
+	.r.sel { background: rgba(244, 223, 168, 0.16); border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(216, 179, 106, 0.5); }
+	.tree { display: inline-flex; gap: 2px; height: 18px; position: relative; justify-self: center; }
+	.tb { display: flex; flex-direction: column; gap: 1px; width: 5px; }
+	.tb b { flex: 1; border-radius: 1px; background: rgba(255, 255, 255, 0.12); }
+	.tb.RED b.on { background: #ff6a5c; } .tb.BLUE b.on { background: #5c9dff; } .tb.GREEN b.on { background: #56d175; }
+	.tree.ult::after { content: '★'; position: absolute; top: -7px; right: -6px; font-size: 9px; color: #c58cff; text-shadow: 0 0 4px #000; }
+	.pc { position: fixed; z-index: 55; left: calc(290px + env(safe-area-inset-left, 0px)); top: calc(60px + env(safe-area-inset-top, 0px)); width: 300px; padding: 8px 10px 10px;
+		background: var(--glass); border: 1px solid var(--line); border-left: 3px solid var(--tc); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); display: grid; gap: 8px; }
+	.pch { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+	.pch .fc { width: 30px; height: 30px; }
+	.pcn { min-width: 0; display: grid; line-height: 1.15; }
+	.pcn b { font-weight: 400; font-size: 16px; } .pcn em { font-style: normal; font-size: 12px; color: var(--dim); }
+	.pcx { font: inherit; border: 0; background: none; color: var(--dim); font-size: 20px; width: 28px; height: 28px; cursor: pointer; border-radius: 50%; }
+	.pcx:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+	.pcb { display: flex; justify-content: center; }
+	.ups { display: grid; gap: 3px; }
+	.up { font: inherit; color: inherit; text-align: left; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 3px 6px 3px 3px;
+		border: 0; border-radius: 6px; background: rgba(255, 255, 255, 0.04); cursor: pointer; font-size: 13px; }
+	.up:hover { background: rgba(255, 255, 255, 0.09); }
+	.ultr { cursor: default; grid-template-columns: 26px minmax(0, 1fr); }
+	.tier { font-style: normal; height: 18px; border-radius: 4px; display: grid; place-items: center; font-size: 10px; color: #fff; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6); }
+	.tier.RED { background: #c8402f; } .tier.BLUE { background: #2f6bc8; } .tier.GREEN { background: #2f9a50; } .tier.ULT { background: #7a3fb0; }
+	.un { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.us { font-size: 11px; color: var(--brass2); white-space: nowrap; }
+	.none { margin: 0; font-size: 12px; color: var(--dim); text-align: center; }
 	.hd { font-size: 11px; color: var(--dim); padding: 0 2px 3px; }
 	.hd b { font-weight: 400; color: var(--tc); letter-spacing: 0.06em; text-transform: uppercase; }
 	.hd span:nth-child(n + 3), .r .x { text-align: right; }
@@ -487,6 +556,8 @@
 	.phone .tm { padding: 4px 5px 3px; border-radius: 10px; }
 	.phone .hd { display: none; }
 	.phone .r { grid-template-columns: 22px minmax(0, 1fr) auto; gap: 5px; font-size: 11px; padding: 2px 1px; }
+	.phone .r .tree { display: none; }
+	.phone .pc { left: 8px; right: 8px; width: auto; top: auto; max-height: 50vh; overflow-y: auto; }
 	.phone .fc { width: 22px; height: 22px; }
 	.phone .r .x { display: none; }
 	.phone .pk { display: inline; }
