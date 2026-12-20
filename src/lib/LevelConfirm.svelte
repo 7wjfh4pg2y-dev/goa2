@@ -74,7 +74,7 @@
 	.k.u { background: #8a4fd6; }
 	.cost { margin: 4px 0 0; display: flex; align-items: center; gap: 6px; font-size: .9rem; color: #f0dcae; }
 	.cost b { font-weight: normal; color: #fff; }
-	.coin { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3c4, #e8b64a 45%, #9a6a18); box-shadow: 0 0 0 1px #6b4a10; }
+	.coin { width: 17px; height: 17px; background: var(--coin-img) center / contain no-repeat; }
 	.note { margin: 0; font-size: .74rem; color: #93a3b8; }
 	.btns { display: flex; gap: 8px; margin-top: 6px; }
 	.btns button { font: inherit; height: 40px; padding: 0 22px; border-radius: 10px; cursor: pointer; font-size: .95rem; }

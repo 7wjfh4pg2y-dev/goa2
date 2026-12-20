@@ -79,8 +79,8 @@
 
 	/* the coin: gold, raised rim, a stamped 1 */
 	.coin { position: relative; width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center;
-		background: radial-gradient(circle at 36% 30%, #fff1c4, #e2b04f 52%, #8a5d17);
-		box-shadow: inset 0 0 0 4px #c8923a, inset 0 0 0 6px #fbe0a0, 0 0 26px rgba(255, 200, 100, .5), 0 8px 16px rgba(0, 0, 0, .6); }
+		background: var(--coin-plain) center / contain no-repeat;
+		box-shadow: 0 0 26px rgba(255, 200, 100, .5), 0 8px 16px rgba(0, 0, 0, .6); }
 	.coin b { font-size: 1.9rem; font-weight: normal; color: #5a3a0c; text-shadow: 0 1px 0 #fff3c8; }
 
 	/* the shaft of light */

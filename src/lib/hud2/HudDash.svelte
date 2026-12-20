@@ -329,8 +329,8 @@
 	.dmh { font-size: 11px; line-height: 1; color: var(--th); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.purse { align-self: flex-start; margin-top: 4px; display: inline-flex; align-items: center; gap: 4px; }
 	.purse button { width: 18px; height: 18px; border-radius: 50%; padding: 0; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.3); color: var(--brass-hi); font-size: 13px; line-height: 1; cursor: pointer; }
-	.gcoin { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; line-height: 1; color: #3a2606; text-shadow: 0 1px 0 rgba(255, 240, 200, 0.6);
-		background: radial-gradient(circle at 35% 30%, #fff2c0, #e8bd58 55%, #a8792a); box-shadow: inset 0 0 0 2px rgba(122, 86, 24, 0.55), 0 0 0 1px #5a3f10, 0 2px 4px rgba(0, 0, 0, 0.5); }
+	.gcoin { width: 32px; height: 32px; display: grid; place-items: center; font-size: 14px; line-height: 1; color: #3a2606; text-shadow: 0 1px 0 rgba(255, 240, 200, 0.6);
+		background: var(--coin-plain) center / contain no-repeat; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5)); }
 	.dwells { display: flex; align-items: flex-start; gap: 6px; }
 	.dw { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0; border: 0; background: none; }
 	.dw small { font-size: 9px; line-height: 1; color: #8a9fb3; letter-spacing: 0.08em; text-transform: uppercase; }
@@ -376,7 +376,7 @@
 	.ucard.on .ucw { opacity: 1; box-shadow: 0 0 0 2px #a46be8, 0 0 12px 3px rgba(164, 107, 232, 0.6); }
 	.ucard small { font-size: 9px; line-height: 1; letter-spacing: 0.1em; text-transform: uppercase; color: #d9c2ff; white-space: nowrap; }
 	.ucard small.unl { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 999px; color: #1b1204; background: linear-gradient(180deg, #e6d2ff, #a46be8); }
-	.ucoin { width: 13px; height: 13px; border-radius: 50%; display: inline-grid; place-items: center; font-style: normal; font-size: 8px; color: #3a2606; background: radial-gradient(circle at 35% 30%, #fff2c0, #e8bd58 55%, #a8792a); }
+	.ucoin { width: 13px; height: 13px; border-radius: 50%; display: inline-grid; place-items: center; font-style: normal; font-size: 7px; color: #3a2606; background: var(--coin-plain) center / contain no-repeat; }
 	/* level 8: the whole ring turns purple and breathes (opacity only, over a still glow) */
 	.ascended .mring .lv { stroke: #b383f5; }
 	.ascended .mring { filter: drop-shadow(0 0 4px rgba(179, 131, 245, 0.85)); }

@@ -240,9 +240,9 @@
 	.lvb i.got { background: linear-gradient(180deg, #fff3cf, var(--brass)); }
 	.lvb i.got.ul { background: linear-gradient(180deg, #e3c8ff, #9a5ce6); }
 	.lvb b { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 18px; height: 18px; border-radius: 9px; font-weight: normal; font-size: 12px; line-height: 17px; text-align: center; color: var(--ink-3); background: #06182a; border: 1px solid var(--hair); box-sizing: border-box; }
-	.lvb .can b { color: #3a2a10; background: linear-gradient(#f2d072, #c99a3e); }
-	.money { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 30px; box-sizing: border-box; padding: 0 6px; border-radius: 999px; background: linear-gradient(#f2d072, #c99a3e); color: #3a2a10; font-size: 16px; border: 1px solid rgba(0, 0, 0, .3); }
-	.money.sm { min-width: 20px; height: 20px; font-size: 12px; padding: 0 4px; }
+	.lvb .can b { color: #3a2a10; background: var(--coin-plain) center / contain no-repeat; border-color: transparent; }
+	.money { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; box-sizing: border-box; padding: 0; background: var(--coin-plain) center / contain no-repeat; color: #3a2a10; font-size: 14px; }
+	.money.sm { width: 22px; height: 22px; font-size: 10px; }
 	.x { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .05); }
 	.tabs { flex: none; height: 46px; display: flex; gap: 5px; padding: 0 10px; align-items: center; }
 	.tb { position: relative; flex: 1; height: 36px; padding: 0 4px; border-radius: 999px; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;

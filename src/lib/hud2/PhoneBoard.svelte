@@ -123,7 +123,7 @@
 	.pips i.on { background: var(--brass); }
 	.pips i.ult { background: rgba(138, 79, 209, 0.45); } .pips i.ult.on { background: #a46be8; }
 	.coin { display: inline-flex; align-items: center; gap: 4px; font-size: 16px; }
-	.gc { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff2c0, #e8bd58 55%, #a8792a); box-shadow: inset 0 0 0 1.5px rgba(122, 86, 24, 0.55); }
+	.gc { width: 19px; height: 19px; background: var(--coin-img) center / contain no-repeat; }
 	.marks { margin-left: auto; display: flex; gap: 6px; }
 	.mk { width: 30px; height: 30px; border-radius: 50%; opacity: 0.3; filter: grayscale(1); box-shadow: 0 0 0 1px var(--line); }
 	.mk img { width: 100%; height: 100%; border-radius: 50%; }

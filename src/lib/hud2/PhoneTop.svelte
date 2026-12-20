@@ -132,8 +132,8 @@
 	.ord .f.now { position: relative; z-index: 1; width: 24px; height: 24px; margin: 0 2px; box-shadow: 0 0 0 2px #f4dfa8, 0 0 8px 2px rgba(244, 223, 168, 0.6); }
 	.gold { border: 0; background: none; padding: 0; }
 	.gold .gc { width: 28px; height: 28px; display: grid; place-items: center; }
-	.gc b { font-weight: 400; font-size: 14px; line-height: 1; color: #3a2606; text-shadow: 0 1px 0 rgba(255, 244, 200, 0.6); font-variant-numeric: tabular-nums; }
-	.gc { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff2c0, #e8bd58 55%, #a8792a); box-shadow: inset 0 0 0 1.5px rgba(122, 86, 24, 0.55); }
+	.gc b { font-weight: 400; font-size: 13px; line-height: 1; color: #3a2606; text-shadow: 0 1px 0 rgba(255, 244, 200, 0.6); font-variant-numeric: tabular-nums; }
+	.gc { width: 16px; height: 16px; background: var(--coin-plain) center / contain no-repeat; }
 	.wheel { margin-left: 0; }
 	/* the beam: a thin line under the bar, each side in its team's colour up to the clash */
 	.beam { position: relative; height: 10px; }

@@ -11,6 +11,9 @@
 /* the whole app speaks in the Guards font; it has a single weight, so never fake a bold */
 /* fixed root size: layouts look the same whatever the browser's default text size */
 /* the page's own ground is the deep navy: an iPhone shows it behind the status bar and wherever the app doesn't paint */
+/* the game's gold coin (the same token as the landing's Matches cards, landing/StatToken gold): coin = with the GoA2 crest,
+   for a coin shown beside a number; plain = rim, pips and gold face only, for a coin with its number printed on it */
+:root { --coin-img: url('./lib/images/hud/coin.svg'); --coin-plain: url('./lib/images/hud/coin_plain.svg'); }
 html { font-size: 16px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: #0c1220; color-scheme: dark; }
 body { background: #0c1220; }
 body { font-family: 'Modesto Poster', serif; font-synthesis: none; }

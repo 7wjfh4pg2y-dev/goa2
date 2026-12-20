@@ -98,7 +98,7 @@
 	.r { display: inline-flex; align-items: center; gap: 5px; color: #ffe7a1; }
 	.r em { font-style: normal; font-size: .8em; color: #cbd5e1; }
 	.r.loss { color: #ffb4a8; }
-	.coin { width: 17px; height: 17px; border-radius: 50%; display: inline-block; background: radial-gradient(circle at 35% 30%, #ffe7a1, #d4a64a 60%, #9a6f22); border: 1px solid #fbe7b0; }
+	.coin { width: 18px; height: 18px; display: inline-block; background: var(--coin-img) center / contain no-repeat; }
 	.r img { width: 20px; height: 20px; object-fit: contain; }
 	@keyframes strike {
 		0% { transform: translateY(-50%) skewY(-4deg) translateX(-105%); filter: blur(6px); }

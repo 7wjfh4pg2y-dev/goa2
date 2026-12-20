@@ -630,10 +630,9 @@
 	.hn b { font-weight: normal; font-size: 24px; line-height: 1; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.hn em { font-style: normal; font-size: 13px; color: var(--ink-3); }
 	.hedit { margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-style: normal; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #2a1c06; background: linear-gradient(180deg, #f6e2ad, var(--brass)); }
-	.money { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 34px; box-sizing: border-box; padding: 0 7px; border-radius: 999px;
-		background: linear-gradient(#f2d072, #c99a3e); color: #3a2a10; font-size: 19px; line-height: 1; font-variant-numeric: tabular-nums;
-		border: 1px solid rgba(0, 0, 0, .3); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45); }
-	.money.sm { min-width: 22px; height: 22px; padding: 0 5px; font-size: 14px; }
+	.money { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; box-sizing: border-box; padding: 0;
+		background: var(--coin-plain) center / contain no-repeat; color: #3a2a10; font-size: 16px; line-height: 1; font-variant-numeric: tabular-nums; }
+	.money.sm { width: 24px; height: 24px; font-size: 11px; }
 	.ix { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .04); color: var(--ink-2); cursor: pointer; }
 	.ix:hover { border-color: rgba(255, 255, 255, .45); color: var(--ink); }
 	.lvrow { flex: none; display: flex; align-items: center; gap: 10px; }
@@ -647,7 +646,7 @@
 	.lvb i.nx.can { background: rgba(216, 179, 106, .2); box-shadow: inset 0 0 0 1.5px var(--brass); }
 	.lvb b { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 20px; height: 20px; box-sizing: border-box; padding: 0 4px; border-radius: 10px; font-weight: normal; font-size: 13px; line-height: 18px; text-align: center;
 		color: var(--ink-3); background: #06182a; border: 1px solid var(--hair); }
-	.lvb .can b { color: #3a2a10; background: linear-gradient(#f2d072, #c99a3e); border-color: rgba(0, 0, 0, .3); }
+	.lvb .can b { color: #3a2a10; background: var(--coin-plain) center / contain no-repeat; border-color: transparent; }
 	.lv-glow { position: absolute; inset: -9px -5px; border-radius: 12px; background: radial-gradient(closest-side, rgba(244, 223, 168, .9), transparent); animation: breathe 1.6s ease-in-out infinite; }
 	.ul .lv-glow { background: radial-gradient(closest-side, rgba(190, 140, 255, .95), transparent); }
 	.icard { flex: 1; min-height: 0; display: flex; justify-content: center; align-items: center; }
