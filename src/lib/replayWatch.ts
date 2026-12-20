@@ -13,6 +13,7 @@ import type { GameMap } from './maps'
 import { LANE } from './battle'
 import { startingHand, type PlayerCardState } from './cards/cardstate'
 import { replayOf, type Replay, type Step } from './replay'
+import { bySeat } from './seatOwners'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Data = Record<string, any>
@@ -31,6 +32,7 @@ export type Watch = {
 
 /** A row (`goa2_games`: id, room, winner, reason, data) ready to watch; null when the game was recorded before the board was. */
 export function watchOf(row: { winner?: string | null; reason?: string | null; data: Data }, map: GameMap | null): Watch | null {
+	row = { ...row, data: bySeat(row.data) } // a seat taken over mid-game = one player, the one who finished it
 	const rp = replayOf(row.data)
 	if (!rp || !rp.steps.length) return null
 	const played: Watch['played'] = {}

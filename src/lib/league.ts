@@ -17,6 +17,7 @@
 import type { Team } from './match'
 import type { BuildStep, GameEvent, Journal } from './recorder'
 import { statsFromJournal, levelsPaid } from './gamestats'
+import { bySeat } from './seatOwners'
 import { HEROES, type Trait } from './heroes'
 import { heroCards } from './cards/deck'
 
@@ -350,6 +351,7 @@ function moments(ev: GameEvent[], H: { e: Extract<GameEvent, { k: 'hero' }>; i: 
 
 /** One game, ready to count — or null when the row can't say who won or who played. */
 export function gameOfRow(row: GameRowIn): LeagueGame | null {
+	row = { ...row, data: bySeat(row.data ?? {}) } // a seat taken over mid-game = one player, the one who finished it
 	const d = row.data ?? {}
 	const winner = (row.winner ?? d.final?.wonBy?.team) as Team | null
 	if (winner !== 'orange' && winner !== 'blue') return null

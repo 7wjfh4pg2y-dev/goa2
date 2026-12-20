@@ -7,6 +7,7 @@ import type { GameNote, LogEntry, Team } from './match'
 import type { BoardShot, GameEvent, PieceTag, BuildStep } from './recorder'
 import type { GameRowIn } from './league'
 import { heroById } from './heroes'
+import { bySeat } from './seatOwners'
 import { heroCards } from './cards/deck'
 import { teamName, teamAdj, placeName, aMinion } from './teams'
 import { tokenName } from './tokens'
@@ -219,7 +220,7 @@ Highlights: 5–9 narrative bullet points in story order, like a match commentat
 
 /** The whole game as text, for pasting into a chat with Claude (it writes the report from it). */
 export function playByPlay(row: GameRowIn, opts: { match?: number | null; prompt?: boolean } = {}): string {
-	const d = (row.data ?? {}) as Data
+	const d = bySeat((row.data ?? {}) as Data)
 	const players = (d.players ?? {}) as Record<string, P>
 	const st = story(d) ?? { players, pcs: {}, zones: {}, acts: [], loose: [], from: 0 }
 	const nm = namer(st)

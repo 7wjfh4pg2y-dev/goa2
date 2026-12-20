@@ -13,6 +13,7 @@ import type { GameNote, Team } from './match'
 import type { BuildStep, GameEvent } from './recorder'
 import type { GameRowIn } from './league'
 import { heroById } from './heroes'
+import { bySeat } from './seatOwners'
 import { teamName, teamAdj, placeName } from './teams'
 import { story, namer, enemyTime, zoneTime, tokenCounts } from './playbyplay'
 
@@ -104,7 +105,7 @@ type Snap = { round: number; turn: number; waves?: number; lane?: number }
 
 /** An online game's report, drafted from its row in `goa2_games`. */
 export function draftReport(row: GameRowIn, match: number | null): Report {
-	const d = row.data ?? {}
+	const d = bySeat(row.data ?? {})
 	const players = (d.players ?? {}) as Record<string, RowPlayer>
 	const half = Math.floor((d.seats || 2) / 2)
 	const teamOf = (p: RowPlayer): Team => p.team ?? (p.seat < half ? 'orange' : 'blue')
@@ -128,7 +129,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 /** The highlights the app can see: first blood and kills, blocked attacks, every wave pushed, the minion
  *  leader, heavies, ultimates, and how it ended. The human story (tactics, banter) is the editor's job. */
 export function draftHighlights(row: GameRowIn): string[] {
-	const d = row.data ?? {}
+	const d = bySeat(row.data ?? {})
 	const players = (d.players ?? {}) as Record<string, RowPlayer>
 	const half = Math.floor((d.seats || 2) / 2)
 	const hero = (id: string) => heroById(players[id]?.hero ?? '')?.name ?? players[id]?.hero ?? 'someone'
