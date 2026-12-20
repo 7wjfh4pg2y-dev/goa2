@@ -17,6 +17,8 @@
 	import { ICON_CREDIT } from '$lib/rewatch/iconPaths';
 	import { buildAt, picksOf, treeOf, type Moment } from '$lib/rewatch/build';
 	import StatBubbles from '$lib/hud2/StatBubbles.svelte';
+	import Summary from '$lib/rewatch/Summary.svelte';
+	import type { SumPlayer, SumMoment } from '$lib/rewatch/summary';
 	import type { BuildStep } from '$lib/recorder';
 	import type { PlayerCardState } from '$lib/cards/cardstate';
 	import { zoneTable } from '$lib/zones';
@@ -51,8 +53,11 @@
 		// spartan: no attack / defeat banners and no minion-battle splash — the board's marks, the line and a small cue say it
 		const st = stateAt(w, at, prev, now, revealT);
 		const bn = st.battleNews;
-		session.set({ ...st, lastDefeat: null, attacks: {}, battleNews: null });
+		session.set({ ...st, lastDefeat: null, attacks: {}, battleNews: null, wonBy: null }); // the end is the replay's own summary
 		flash = prev === at - 1 ? changed(prev, at) : new Set();
+		// stepping onto the last card by hand opens the summary too (playing gets there through holdWin)
+		if (at === steps.length - 1 && prev === at - 1 && !playing) { if (winT) clearTimeout(winT); winT = setTimeout(() => { winT = null; sumOpen = true; }, 2200); }
+		if (at < steps.length - 1) sumOpen = false;
 		// a small cue when a new turn or the minion battle starts (playing forward, or a jump to it)
 		const before = prev != null ? steps[prev] : null;
 		if (s.kind === 'battle' && before?.kind !== 'battle') {
@@ -107,7 +112,7 @@
 		if (fight && playing) {
 			at = at + 1;
 			pre = true;
-			session.set({ ...stateAt(w, at, null, Date.now(), revealT, { by: fight.by, v: fight.v }), attacks: {} });
+			session.set({ ...stateAt(w, at, null, Date.now(), revealT, { by: fight.by, v: fight.v }), attacks: {}, wonBy: null });
 			fightT = setTimeout(() => { fightT = null; show(prev + 1, prev); schedule(); }, 1500 / speed);
 			return;
 		}
@@ -118,10 +123,8 @@
 	// the last step first plays its own moment (the deciding defeat or push), then the game's victory screen
 	let winT: ReturnType<typeof setTimeout> | null = null;
 	function holdWin() {
-		const full = stateAt(w, at, at - 1, Date.now(), revealT);
-		session.set({ ...full, wonBy: null, lastDefeat: null, attacks: {} });
 		if (winT) clearTimeout(winT);
-		winT = setTimeout(() => { winT = null; session.set({ ...full, lastDefeat: null, pushNews: null, battleNews: null }); }, 3800 / speed);
+		winT = setTimeout(() => { winT = null; pause(); sumOpen = true; }, 3800 / speed);
 	}
 	function schedule() {
 		if (timer) clearTimeout(timer);
@@ -215,6 +218,27 @@
 		return { hero: P[pid].hero, level: b?.lv ?? 1, coins: 0, hand: b?.keep ?? [], turns: [null, null, null, null], pending: null, discard: [], removed: [], upgrade: b?.up ?? [], items: {}, ultimate: !!b?.ult } as PlayerCardState;
 	}
 	const toggleOpen = (pid: string) => (open = open === pid ? null : pid);
+
+	// ── the end: the summary (who won, everyone's numbers, the MVP, moments to jump back to) ──
+	let sumOpen = false;
+	const LAST = steps.length - 1, endS = steps[LAST];
+	const endM = { r: endS.r, t: endS.t, kind: 'level' } as Moment;
+	const sumPlayers: SumPlayer[] = pids.map((pid) => ({
+		pid, name: P[pid].name, hero: P[pid].hero, team: P[pid].team === 'blue' ? 'blue' : 'orange', color: pcolor(pid),
+		lv: endS.score.lv[pid] ?? 1, k: h.final[pid]?.k ?? 0, d: h.final[pid]?.d ?? 0, a: h.final[pid]?.a ?? 0,
+		m: h.minions[pid]?.[LAST] ?? 0, gold: h.final[pid]?.gold ?? 0, tree: treeOf(P[pid].hero, buildAt(builds[pid], endM))
+	}));
+	// MVP: the most to the team's cause — takedowns first, then minions and gold, falls count against
+	const mvpScore = (p: SumPlayer) => p.k * 3 + p.a * 1.5 + p.m * 0.5 + p.gold * 0.1 - p.d;
+	const mvp = sumPlayers.length ? sumPlayers.reduce((a, b) => (mvpScore(b) > mvpScore(a) ? b : a)).pid : null;
+	const at3 = (n: number) => { const s = steps[n]; return `R${s.r}${s.kind === 'battle' ? ' · Battle' : s.kind === 'level' ? '' : ` · Turn ${['I', 'II', 'III', 'IV'][s.t - 1]}`}`; };
+	const who = (pid: string) => `${P[pid]?.name ?? ''} (${heroName(pid)})`;
+	const sumMoments: SumMoment[] = [
+		...(h.kills[0] ? [{ step: h.kills[0].step, label: `First blood · ${at3(h.kills[0].step)}`, text: `${who(h.kills[0].by)} defeats ${who(h.kills[0].v)}`, kind: 'kill' as const }] : []),
+		...h.pushes.slice(0, 3).map((pu) => ({ step: pu.step, label: `Push · ${at3(pu.step)}`, text: `The ${TEAM_WORD[pu.winner]} push to ${LANE_WORD[pu.to] ?? 'the throne'}`, kind: 'push' as const })),
+		...(h.turning != null && w.winner ? [{ step: h.turning, label: `Turning point · ${at3(h.turning)}`, text: `The ${TEAM_WORD[w.winner as 'orange' | 'blue']} take the lead for good`, kind: 'turn' as const }] : []),
+		...(endS.card ? [{ step: LAST, label: `The end · ${at3(LAST)}`, text: `${who(endS.card.pid)} — ${endS.card.name}`, kind: 'end' as const }] : [])
+	].sort((a, b) => a.step - b.step);
 	// the turn's cards in the order they act; the one acting now is enlarged
 	$: order = step.kind === 'battle' || step.kind === 'level' ? [] : step.order;
 	$: nowPos = step.kind === 'act' ? step.pos : -1;
@@ -392,12 +416,18 @@
 			{#each h.pushes as pu}<i class="ps" style:left="{pct(pu.step)}%" title="A wave was pushed"></i>{/each}
 			<i class="knob" style:left="{pct(at)}%"></i>
 		</div>
+		{#if at === steps.length - 1}<button class="sumb" on:click={() => { pause(); sumOpen = true; }} title="The game's summary">Summary</button>{/if}
 		<div class="speed" role="group" aria-label="Speed">
 			<button on:click={() => nudgeSpeed(-1)} disabled={speed <= SPEEDS[0]} aria-label="Slower" title="Slower (-)">−</button>
 			<span class="sv">{speed}×</span>
 			<button on:click={() => nudgeSpeed(1)} disabled={speed >= SPEEDS[SPEEDS.length - 1]} aria-label="Faster" title="Faster (+)">+</button>
 		</div>
 	</div>
+
+	{#if sumOpen}
+		<Summary winner={(w.winner as 'orange' | 'blue' | null) ?? null} reason={w.reason} rounds={endS.r} players={sumPlayers} {mvp} moments={sumMoments} {phone}
+			onClose={() => (sumOpen = false)} onJump={(n) => { sumOpen = false; seek(n); }} onAgain={() => { sumOpen = false; show(0, null); play(); }} />
+	{/if}
 
 	{#if big}
 		<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
@@ -527,6 +557,7 @@
 	.bar .play { background: var(--brass); color: #1b1408; border-radius: 50%; }
 	.bar .play:hover { background: var(--brass2); }
 	.bar .stp { font-size: 22px; line-height: 1; }
+	.bar .sumb { width: auto; padding: 0 10px; font-size: 13px; border: 1px solid rgba(216, 179, 106, 0.55); border-radius: 999px; background: rgba(216, 179, 106, 0.14); }
 	.speed { display: flex; align-items: center; gap: 2px; flex: none; }
 	.speed button { width: 26px; height: 26px; font-size: 17px; border: 1px solid rgba(216, 179, 106, 0.3); border-radius: 50%; }
 	.speed button:disabled { opacity: 0.35; cursor: default; }
