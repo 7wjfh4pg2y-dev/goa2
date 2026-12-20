@@ -8,8 +8,7 @@
 	import { LEAGUE_SELECT, rowOfSelect, WIN_LABEL } from '$lib/league'
 	import { matchCards, cardDay, mvpScore, SEASON_START, type MatchCard, type CardPlayer } from './matches'
 	import { ICON_PATHS } from '$lib/rewatch/iconPaths'
-	import minionO from '$lib/images/minions/orange_melee.png'
-	import minionB from '$lib/images/minions/blue_melee.png'
+	import MinionMark from './MinionMark.svelte'
 	import type { Team } from '$lib/match'
 
 	export let onClose: () => void = () => {}
@@ -49,7 +48,6 @@
 	const pos = (h: string) => { const [x, y] = splashFace(h); return `${x * 100}% ${y * 100}%` }
 	const time = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 	const sides = (c: MatchCard): { team: Team; ps: CardPlayer[] }[] => [{ team: 'orange', ps: c.orange }, { team: 'blue', ps: c.blue }]
-	const minionImg: Record<Team, string> = { orange: minionO, blue: minionB }
 	/** the best MVP score in the game — each row's impact bar is its share of it */
 	const best = (c: MatchCard) => Math.max(0, ...[...c.orange, ...c.blue].map(mvpScore))
 </script>
@@ -122,7 +120,7 @@
 														<span class="st">
 															<i title="Kills"><svg viewBox="0 0 512 512" aria-hidden="true"><path d={ICON_PATHS.swords} /></svg>{p.kills ?? '–'}</i>
 															<i class="dd" title="Defeats"><svg viewBox="0 0 512 512" aria-hidden="true"><path d={ICON_PATHS.skull} /></svg>{p.deaths ?? '–'}</i>
-															<i title="Minions"><img src={minionImg[team]} alt="" />{p.minions ?? '–'}</i>
+															<i title="Minions"><MinionMark size={15} />{p.minions ?? '–'}</i>
 															<i class="gd" title="Gold"><span class="coin"></span>{p.coins ?? '–'}</i>
 														</span>
 														<span class="imp"></span>
@@ -223,7 +221,7 @@
 	.st i { font-style: normal; display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: var(--ink); min-width: 1.9em; }
 	.st svg { width: 11px; height: 11px; fill: #e8d3a2; flex: none; }
 	.st .dd svg { fill: #e08a80; }
-	.st img { width: 13px; height: 13px; object-fit: contain; }
+	.st :global(.mm) { width: 15px; height: 15px; }
 	.coin { width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe9a3, #c9962e 70%); box-shadow: 0 0 0 1px #7a5a18; flex: none; }
 	.st .gd { color: #ffe39a; }
 	.imp { position: absolute; left: 3px; right: 3px; bottom: 0; height: 2px; border-radius: 2px; background: var(--c); transform-origin: left; transform: scaleX(var(--v)); opacity: 0.85; }
@@ -254,7 +252,7 @@
 		.bhd .crest { width: 24px; height: 24px; font-size: 11px; } .bt b { font-size: 14px; } .bt small { font-size: 10px; }
 		.tm { padding: 3px 4px 4px; } .cap { font-size: 9px; }
 		.pr { gap: 4px; } .av, .ba.s3 .av { width: 18px; height: 18px; border-width: 1px; } .lv { min-width: 11px; height: 11px; font-size: 7px; line-height: 11px; right: -5px; bottom: -4px; }
-		.st { gap: 3px; } .st i { font-size: 10px; min-width: 0; gap: 1px; } .st svg { width: 8px; height: 8px; } .st img { width: 9px; height: 9px; } .coin { width: 7px; height: 7px; }
+		.st { gap: 3px; } .st i { font-size: 10px; min-width: 0; gap: 1px; } .st svg { width: 8px; height: 8px; } .st :global(.mm) { width: 10px; height: 10px; } .coin { width: 7px; height: 7px; }
 		.ba.s3 .gd { display: none; } .mins { display: none; } .when { font-size: 10px; }
 		.ba.s3 .teams { gap: 3px; } .ba.s3 .tm { padding: 2px 4px 3px; gap: 0; } .ba.s3 .pr { padding: 0 2px 2px; } .ba.s3 .cap { line-height: 1.1; } .ba.s3 .bhd .crest { width: 20px; height: 20px; } .ba.s3 .bt b { font-size: 13px; }
 		.rep { padding: 5px 10px; font-size: 12px; min-height: 30px; }
