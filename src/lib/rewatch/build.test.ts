@@ -30,4 +30,14 @@ describe('replay upgrade path', () => {
 		expect(p[0].stat).not.toBe('')
 		expect(picksOf(hero, steps, { r: 2, t: 2, kind: 'act' })).toHaveLength(1)
 	})
+	it('knows the main path (1 of 2) from the alt path (2 of 2)', () => {
+		const cards = heroCards(hero)
+		const main = [R.t2[0], R.t2[1]].find((i) => (cards[i].variant?.first ?? 1) === 1)!
+		const alt = [R.t2[0], R.t2[1]].find((i) => i !== main)!
+		const s2 = [{ r: 1, t: 4, lv: 2, keep: [alt], up: [main], ult: false }]
+		expect(picksOf(hero, s2)[0].path).toBe('alt')
+		expect(treeOf(hero, s2[0]).path.RED).toEqual(['alt', null])
+		const s3 = [{ r: 1, t: 4, lv: 2, keep: [main], up: [alt], ult: false }]
+		expect(treeOf(hero, s3[0]).path.RED).toEqual(['main', null])
+	})
 })

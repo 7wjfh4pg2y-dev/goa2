@@ -17,6 +17,7 @@
 	import { ICON_CREDIT } from '$lib/rewatch/iconPaths';
 	import { buildAt, picksOf, treeOf, type Moment } from '$lib/rewatch/build';
 	import StatBubbles from '$lib/hud2/StatBubbles.svelte';
+	import MiniTree from '$lib/rewatch/MiniTree.svelte';
 	import Summary from '$lib/rewatch/Summary.svelte';
 	import type { SumPlayer, SumMoment } from '$lib/rewatch/summary';
 	import type { BuildStep } from '$lib/recorder';
@@ -339,7 +340,7 @@
 					<div class="r" class:on={pid === actor} class:sel={open === pid} role="button" tabindex="0" title="{P[pid].name}'s upgrades" on:click={() => toggleOpen(pid)} on:keydown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleOpen(pid)}>
 						<span class="fc" style="{portraitCss(P[pid].hero)}; --pc:{pcolor(pid)}"></span>
 						<span class="nm">{P[pid].name}</span>
-						<span class="tree" class:ult={trees[pid]?.ult} aria-label="Upgrades">{#each COLS as c (c)}<i class="tb {c}">{#each [3, 2, 1] as n (n)}<b class:on={(trees[pid]?.[c] ?? 1) >= n}></b>{/each}</i>{/each}</span>
+						<span class="tree"><MiniTree tree={trees[pid] ?? null} h={20} /></span>
 						<span class="x lv" class:chg={flash.has(`${pid}:lv`)}>{r.lv}</span>
 						<span class="x" class:chg={flash.has(`${pid}:k`)}>{r.k}<span class="dd">/{r.d}</span></span>
 						<span class="x" class:chg={flash.has(`${pid}:m`)}>{r.m}</span>
@@ -365,7 +366,7 @@
 				{#each openPicks as pk, i (i)}
 					<button class="up" on:click={() => read(pid, pk.card)} title="Read {pk.name}">
 						<i class="tier {pk.colour}">{pk.tier === 2 ? 'II' : 'III'}</i>
-						<span class="un">{pk.name}</span>
+						<span class="un">{pk.name} <em class="path {pk.path}">{pk.path === 'alt' ? 'Alt' : 'Main'}</em></span>
 						{#if pk.stat}<span class="us">+1 {pk.stat}</span>{/if}
 					</button>
 				{/each}
@@ -486,11 +487,7 @@
 	.r { cursor: pointer; }
 	.r:hover { background: rgba(255, 255, 255, 0.05); border-radius: 6px; }
 	.r.sel { background: rgba(244, 223, 168, 0.16); border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(216, 179, 106, 0.5); }
-	.tree { display: inline-flex; gap: 2px; height: 18px; position: relative; justify-self: center; }
-	.tb { display: flex; flex-direction: column; gap: 1px; width: 5px; }
-	.tb b { flex: 1; border-radius: 1px; background: rgba(255, 255, 255, 0.12); }
-	.tb.RED b.on { background: #ff6a5c; } .tb.BLUE b.on { background: #5c9dff; } .tb.GREEN b.on { background: #56d175; }
-	.tree.ult::after { content: '★'; position: absolute; top: -7px; right: -6px; font-size: 9px; color: #c58cff; text-shadow: 0 0 4px #000; }
+	.tree { display: inline-flex; justify-self: center; }
 	.pc { position: fixed; z-index: 55; left: calc(290px + env(safe-area-inset-left, 0px)); top: calc(60px + env(safe-area-inset-top, 0px)); width: 300px; padding: 8px 10px 10px;
 		background: var(--glass); border: 1px solid var(--line); border-left: 3px solid var(--tc); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); display: grid; gap: 8px; }
 	.pch { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
@@ -509,6 +506,8 @@
 	.tier.RED { background: #c8402f; } .tier.BLUE { background: #2f6bc8; } .tier.GREEN { background: #2f9a50; } .tier.ULT { background: #7a3fb0; }
 	.un { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.us { font-size: 11px; color: var(--brass2); white-space: nowrap; }
+	.path { font-style: normal; font-size: 10px; padding: 0 5px; border-radius: 999px; margin-left: 4px; vertical-align: 1px; border: 1px solid rgba(255, 255, 255, 0.25); color: var(--dim); }
+	.path.alt { border-color: rgba(197, 140, 255, 0.6); color: #d9b8ff; }
 	.none { margin: 0; font-size: 12px; color: var(--dim); text-align: center; }
 	.hd { font-size: 11px; color: var(--dim); padding: 0 2px 3px; }
 	.hd b { font-weight: 400; color: var(--tc); letter-spacing: 0.06em; text-transform: uppercase; }

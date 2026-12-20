@@ -4,6 +4,7 @@
 	// moments to jump back to (first blood, the turning point, each push, the deciding play). It takes the place of the
 	// game's own victory screen in a replay. Shown only once the replay reaches its end (no spoilers before).
 	import { portraitCss, heroById } from '$lib/heroes';
+	import MiniTree from './MiniTree.svelte';
 
 	import type { SumPlayer, SumMoment, Team } from './summary';
 
@@ -20,7 +21,6 @@
 
 	const WORD: Record<Team, string> = { orange: 'Atlanteans', blue: 'Titans' };
 	const HEX: Record<Team, string> = { orange: '#ef7d22', blue: '#2f7fe6' };
-	const COLS = ['RED', 'BLUE', 'GREEN'] as const;
 	$: teams = (winner ? [winner, winner === 'orange' ? 'blue' : 'orange'] : ['orange', 'blue']) as Team[];
 	$: best = (k: 'k' | 'm' | 'gold') => Math.max(0, ...players.map((p) => p[k]));
 	$: mvpP = players.find((p) => p.pid === mvp) ?? null;
@@ -56,7 +56,7 @@
 						<div class="row" class:mv={p.pid === mvp}>
 							<span class="fc" style="{portraitCss(p.hero)}; --pc:{p.color}"></span>
 							<span class="nm"><b>{p.name}</b><em>{heroById(p.hero)?.name ?? ''}</em>
-								{#if p.tree}<span class="tree" class:ult={p.tree.ult}>{#each COLS as c (c)}<i class="tb {c}">{#each [3, 2, 1] as n (n)}<i class:on={p.tree[c] >= n}></i>{/each}</i>{/each}</span>{/if}</span>
+								{#if p.tree}<span class="tree"><MiniTree tree={p.tree} h={22} /></span>{/if}</span>
 							<span class="v lv">{p.lv}</span>
 							<span class="v"><b class:top={p.k > 0 && p.k === best('k')}>{p.k}</b><i class="dd"> / {p.d}</i><i class="sl"> / </i><b class:top={p.m > 0 && p.m === best('m')}>{p.m}</b></span>
 							<span class="v gd" class:top={p.gold > 0 && p.gold === best('gold')}>{p.gold}</span>
@@ -123,11 +123,7 @@
 	.lv { color: #f4dfa8; } .gd { color: #f2c64d; }
 	.dd { font-style: normal; color: #ff8a7a; } .sl { font-style: normal; color: #9fb0c8; }
 	.v b { font-weight: 400; } .v b.top { color: #f4dfa8; text-shadow: 0 0 8px rgba(244, 223, 168, 0.5); }
-	.tree { display: inline-flex; gap: 2px; height: 18px; position: relative; }
-	.tb { display: flex; flex-direction: column; gap: 1px; width: 5px; }
-	.tb i { flex: 1; border-radius: 1px; background: rgba(255, 255, 255, 0.12); }
-	.tb.RED i.on { background: #ff6a5c; } .tb.BLUE i.on { background: #5c9dff; } .tb.GREEN i.on { background: #56d175; }
-	.tree.ult::after { content: '★'; position: absolute; top: -7px; right: -6px; font-size: 9px; color: #c58cff; }
+	.tree { display: inline-flex; }
 	.moms { display: grid; gap: 4px; }
 	.mh { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: #9fb0c8; }
 	.mom { font: inherit; color: inherit; text-align: left; display: grid; grid-template-columns: 170px minmax(0, 1fr) 20px; gap: 10px; align-items: center; padding: 6px 10px;
