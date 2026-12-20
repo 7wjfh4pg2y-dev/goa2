@@ -26,11 +26,27 @@
 	}
 	$: hexOf = (id: string) => step.p[id] ?? step.prev[id] ?? '';
 	$: fights = step.clashes.map((c) => ({ ...c, a: hexOf(c.by), b: step.prev[c.v] ?? step.p[c.v] ?? '' })).filter((c) => c.a && c.b && c.a !== c.b);
-	// a fight's badge sits at the upper right of its target, screen-up whatever the board's turn
-	function badgeAt(hex: string) {
-		const c = at(hex), r = (-rot * Math.PI) / 180, ox = size * 0.95, oy = -size * 0.95;
-		return { x: c.x + ox * Math.cos(r) - oy * Math.sin(r), y: c.y + ox * Math.sin(r) + oy * Math.cos(r) };
+	// a fight's badge sits beside its target — upper right first, screen-up whatever the board's turn — and moves to the
+	// next free side (then further out) so no two badges, nor a badge and a fallen hero's skull, cover each other:
+	// every action of the step stays readable (the user, 2026-12)
+	const BADGE = 0.82, SKULL = 1.0, GAP = 0.08;
+	const SIDES = [-45, -135, 0, 180, 45, 135, -90, 90].map((d) => (d * Math.PI) / 180);
+	function place(fs: { b: string }[], falls: { hex: string }[]) {
+		const taken = falls.map((f) => ({ ...at(f.hex), r: SKULL * size }));
+		const r = (-rot * Math.PI) / 180, cr = Math.cos(r), sr = Math.sin(r);
+		return fs.map((c) => {
+			const o = at(c.b);
+			const spot = (d: number, a: number) => { const sx = Math.cos(a) * d * size, sy = Math.sin(a) * d * size; return { x: o.x + sx * cr - sy * sr, y: o.y + sx * sr + sy * cr }; };
+			for (const d of [1.34, 1.95, 2.6]) for (const a of SIDES) {
+				const p = spot(d, a);
+				if (taken.every((t) => Math.hypot(p.x - t.x, p.y - t.y) >= t.r + (BADGE + GAP) * size)) { taken.push({ ...p, r: BADGE * size }); return p; }
+			}
+			const p = spot(1.34, SIDES[0]);
+			taken.push({ ...p, r: BADGE * size });
+			return p;
+		});
 	}
+	$: spots = place(fights, pre ? [] : step.fell);
 	$: fellIds = new Set(step.fell.map((f) => f.id));
 	$: actor = step.pid && step.p[step.pid] ? at(step.p[step.pid]) : null;
 	const RED = '#ff6b5c', GREEN = '#8be0a4', BRASS = '#f4dfa8';
@@ -67,7 +83,7 @@
 			{@const t = tone(c.out)}
 			<line x1={a.x1} y1={a.y1} x2={a.x2} y2={a.y2} stroke="#0b111d" stroke-width={size * 0.34} stroke-linecap="round" opacity=".6" />
 			<line x1={a.x1} y1={a.y1} x2={a.x2} y2={a.y2} stroke={t} stroke-width={size * 0.2} stroke-linecap="round" marker-end="url(#rw-arw)" />
-			{@const b = badgeAt(c.b)}
+			{@const b = spots[i]}
 			<circle cx={b.x} cy={b.y} r={size * 0.82} fill="#0b111d" stroke={t} stroke-width={size * 0.1} />
 			<circle cx={b.x} cy={b.y} r={size * 0.66} fill="none" stroke={t} stroke-width={size * 0.03} opacity=".5" />
 			<g transform="translate({b.x} {b.y}) rotate({-rot})"><use href={!pre && c.out === 'defended' ? '#rw-shield' : '#rw-swords'} x={-size * 0.52} y={-size * 0.52} width={size * 1.04} height={size * 1.04} /></g>

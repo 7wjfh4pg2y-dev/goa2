@@ -153,7 +153,7 @@
 		else if (e.key === '+' || e.key === '=') nudgeSpeed(1);
 		else if (e.key === '-' || e.key === '_') nudgeSpeed(-1);
 	}
-	onMount(() => { show(at, null); play(); });
+	onMount(() => show(at, null)); // paused until the viewer presses play (the user, 2026-12)
 	onDestroy(() => { pause(); if (winT) clearTimeout(winT); if (cueT) clearTimeout(cueT); });
 
 

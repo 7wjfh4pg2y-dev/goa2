@@ -337,6 +337,8 @@
 	.s { position: absolute; top: 0; bottom: 0; overflow: hidden; transform: skewX(calc(-1 * var(--sk))); }
 	/* each panel's edges: the TEAM colour outside, the player's own colour as a thin second line inside it */
 	.s::after { content: ''; position: absolute; inset: 0; border-left: 4px solid var(--tc); border-right: 4px solid var(--tc); box-shadow: inset 2px 0 0 var(--c), inset -2px 0 0 var(--c); pointer-events: none; }
+	/* phones: the panels are narrow, so the edges are hairlines (the art shows) */
+	.mobile .s::after { border-left-width: 1.5px; border-right-width: 1.5px; box-shadow: inset 1px 0 0 var(--c), inset -1px 0 0 var(--c); }
 	.kb { position: absolute; top: 0; bottom: 0; left: var(--pl, 0px); right: var(--pr, 0px); transform: skewX(var(--sk)) scale(1.12); transform-origin: calc(50%) calc(var(--fy) * 100%); animation: kb 14s linear forwards; }
 	@keyframes kb { to { transform: skewX(var(--sk)) scale(1.02); } }
 	.kb img { position: absolute; top: 0; left: 0; height: 100%; width: auto; max-width: none; filter: brightness(0.82) saturate(0.95); }
