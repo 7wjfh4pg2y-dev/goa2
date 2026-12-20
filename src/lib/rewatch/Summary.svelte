@@ -1,6 +1,6 @@
 <script lang="ts">
 	// THE END OF A REPLAY (2026-12, the user's ask): who won and how, then each team's players with the numbers of the
-	// whole game — level, kills / falls / assists, minions, gold earned — and their upgrade tree; the MVP; and a few
+	// whole game — level, kills / falls / minions (K/D/M), gold earned — and their upgrade tree; the MVP; and a few
 	// moments to jump back to (first blood, the turning point, each push, the deciding play). It takes the place of the
 	// game's own victory screen in a replay. Shown only once the replay reaches its end (no spoilers before).
 	import { portraitCss, heroById } from '$lib/heroes';
@@ -43,7 +43,7 @@
 			<div class="mvp" style:--tc={HEX[mvpP.team]}>
 				<span class="mvpb">MVP</span>
 				<span class="fc big" style="{portraitCss(mvpP.hero)}; --pc:{mvpP.color}"></span>
-				<span class="mvpt"><b>{mvpP.name}</b><em>{heroById(mvpP.hero)?.name ?? ''} · {mvpP.k} {mvpP.k === 1 ? 'defeat' : 'defeats'} · {mvpP.a} {mvpP.a === 1 ? 'assist' : 'assists'} · {mvpP.m} minions · {mvpP.gold} gold</em></span>
+				<span class="mvpt"><b>{mvpP.name}</b><em>{heroById(mvpP.hero)?.name ?? ''} · {mvpP.k} {mvpP.k === 1 ? 'defeat' : 'defeats'} · {mvpP.m} minions · {mvpP.gold} gold</em></span>
 			</div>
 		{/if}
 
@@ -51,15 +51,14 @@
 			{#each teams as tm, ti (tm)}
 				<div class="team" style:--tc={HEX[tm]} class:won={tm === winner}>
 					<div class="th"><b>{WORD[tm]}</b>{#if tm === winner}<span class="wtag">Winner</span>{/if}</div>
-					<div class="row hdr" class:h2={ti > 0}><span></span><span></span><span>Lv</span><span title="Defeats / falls / assists">K / D / A</span><span title="Minions defeated">Min</span><span title="Gold earned over the game">Gold</span></div>
+					<div class="row hdr" class:h2={ti > 0}><span></span><span></span><span>Lv</span><span title="Hero defeats / falls / minions defeated">K / D / M</span><span title="Gold earned over the game">Gold</span></div>
 					{#each players.filter((p) => p.team === tm) as p (p.pid)}
 						<div class="row" class:mv={p.pid === mvp}>
 							<span class="fc" style="{portraitCss(p.hero)}; --pc:{p.color}"></span>
 							<span class="nm"><b>{p.name}</b><em>{heroById(p.hero)?.name ?? ''}</em>
 								{#if p.tree}<span class="tree" class:ult={p.tree.ult}>{#each COLS as c (c)}<i class="tb {c}">{#each [3, 2, 1] as n (n)}<i class:on={p.tree[c] >= n}></i>{/each}</i>{/each}</span>{/if}</span>
 							<span class="v lv">{p.lv}</span>
-							<span class="v" class:top={p.k > 0 && p.k === best('k')}>{p.k}<i class="dd"> / {p.d}</i><i class="aa"> / {p.a}</i></span>
-							<span class="v" class:top={p.m > 0 && p.m === best('m')}>{p.m}</span>
+							<span class="v"><b class:top={p.k > 0 && p.k === best('k')}>{p.k}</b><i class="dd"> / {p.d}</i><i class="sl"> / </i><b class:top={p.m > 0 && p.m === best('m')}>{p.m}</b></span>
 							<span class="v gd" class:top={p.gold > 0 && p.gold === best('gold')}>{p.gold}</span>
 						</div>
 					{/each}
@@ -111,7 +110,7 @@
 	.th { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 	.th b { font-weight: 400; font-size: 15px; color: var(--tc); letter-spacing: 0.06em; text-transform: uppercase; }
 	.wtag { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: rgba(244, 223, 168, 0.2); color: #f4dfa8; }
-	.row { display: grid; grid-template-columns: 30px minmax(0, 1fr) 22px 66px 30px 36px; gap: 6px; align-items: center; padding: 4px 2px; border-top: 1px solid rgba(255, 255, 255, 0.06); font-variant-numeric: tabular-nums; }
+	.row { display: grid; grid-template-columns: 30px minmax(0, 1fr) 22px 74px 36px; gap: 6px; align-items: center; padding: 4px 2px; border-top: 1px solid rgba(255, 255, 255, 0.06); font-variant-numeric: tabular-nums; }
 	.row.hdr { border-top: 0; font-size: 11px; color: #9fb0c8; padding-top: 0; }
 	.row.hdr span:nth-child(n + 3), .v { text-align: right; }
 	.row.mv { background: rgba(244, 223, 168, 0.1); border-radius: 8px; }
@@ -122,7 +121,8 @@
 	.v { font-size: 14px; }
 	.v.top { color: #f4dfa8; text-shadow: 0 0 8px rgba(244, 223, 168, 0.5); }
 	.lv { color: #f4dfa8; } .gd { color: #f2c64d; }
-	.dd { font-style: normal; color: #ff8a7a; } .aa { font-style: normal; color: #9fb0c8; }
+	.dd { font-style: normal; color: #ff8a7a; } .sl { font-style: normal; color: #9fb0c8; }
+	.v b { font-weight: 400; } .v b.top { color: #f4dfa8; text-shadow: 0 0 8px rgba(244, 223, 168, 0.5); }
 	.tree { display: inline-flex; gap: 2px; height: 18px; position: relative; }
 	.tb { display: flex; flex-direction: column; gap: 1px; width: 5px; }
 	.tb i { flex: 1; border-radius: 1px; background: rgba(255, 255, 255, 0.12); }

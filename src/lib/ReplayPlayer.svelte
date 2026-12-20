@@ -229,7 +229,7 @@
 		m: h.minions[pid]?.[LAST] ?? 0, gold: h.final[pid]?.gold ?? 0, tree: treeOf(P[pid].hero, buildAt(builds[pid], endM))
 	}));
 	// MVP: the most to the team's cause — takedowns first, then minions and gold, falls count against
-	const mvpScore = (p: SumPlayer) => p.k * 3 + p.a * 1.5 + p.m * 0.5 + p.gold * 0.1 - p.d;
+	const mvpScore = (p: SumPlayer) => p.k * 3 + p.m * 0.5 + p.gold * 0.1 - p.d;
 	const mvp = sumPlayers.length ? sumPlayers.reduce((a, b) => (mvpScore(b) > mvpScore(a) ? b : a)).pid : null;
 	const at3 = (n: number) => { const s = steps[n]; return `R${s.r}${s.kind === 'battle' ? ' · Battle' : s.kind === 'level' ? '' : ` · Turn ${['I', 'II', 'III', 'IV'][s.t - 1]}`}`; };
 	const who = (pid: string) => `${P[pid]?.name ?? ''} (${heroName(pid)})`;
