@@ -24,6 +24,7 @@
 	export let rejoining = ''
 	export let onJoin: (code?: string) => void = () => {}
 	export let onLearn: () => void = () => {}
+	export let onMatches: () => void = () => {}
 	export let onPlay: () => void = () => {}
 	export let onGM: () => void = () => {}
 	export let onReplay: (id: string) => void = () => {}
@@ -301,6 +302,7 @@
 
 	<nav class="nav" class:in={cardIn}>
 		<button class="main" on:click={onPlay}>Play</button>
+		<button on:click={onMatches}>Matches</button>
 		<button on:click={onLearn}>Learn</button>
 		<a href={base + '/heroes'}>Heroes</a>
 	</nav>

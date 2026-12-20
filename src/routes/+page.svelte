@@ -58,6 +58,7 @@
 	import '$lib/ui/pregame.css';
 	import SeaBackdrop from '$lib/ui/SeaBackdrop.svelte';
 	import Landing from '$lib/landing/Landing.svelte';
+	import Matches from '$lib/landing/Matches.svelte';
 	import { buildFeed, statsOfGame } from '$lib/landing/feed';
 	import { supabase } from '$lib/supabase';
 	import { goto } from '$app/navigation';
@@ -190,6 +191,7 @@
 	// the doors open once per tab; back on the landing later = straight onto the games
 	const DOORS_KEY = 'goa2-doors-open';
 	let doorsOpen = false;
+	let matchesOpen = false; // the landing's Matches window
 	try { doorsOpen = typeof sessionStorage !== 'undefined' && sessionStorage.getItem(DOORS_KEY) === '1'; } catch { /* private mode */ }
 	function doorsOpened() { doorsOpen = true; try { sessionStorage.setItem(DOORS_KEY, '1'); } catch { /* ignore */ } }
 	async function loadReplays() {
@@ -945,7 +947,8 @@
 	{#if mode === 'landing'}
 		<Landing items={feed} logo={logoImage} paint={paintLanding} gate={!doorsOpen} mobile={mobile || portrait} gm={$role === 'admin' || gmActive()} rejoining={joining ? room : ''}
 			onPlay={goPlayer} onJoin={(c) => landTo('join', c ?? '')} onLearn={() => landTo('learn')}
-			onGM={() => (mode = gmActive() ? 'adminhub' : 'admin')} onReplay={(id) => goto(`${base}/replay?game=${encodeURIComponent(id)}`)} onOpened={doorsOpened} />
+			onGM={() => (mode = gmActive() ? 'adminhub' : 'admin')} onReplay={(id) => goto(`${base}/replay?game=${encodeURIComponent(id)}`)} onOpened={doorsOpened} onMatches={() => (matchesOpen = true)} />
+		{#if matchesOpen}<Matches onClose={() => (matchesOpen = false)} onReplay={(id) => goto(`${base}/replay?game=${encodeURIComponent(id)}`)} />{/if}
 	{:else if family}
 		<!-- role · admin · menu · join: the crest and one column of steps beside the island -->
 		<main class="screen s-col" class:compact={mode === 'join' || mode === 'admin'} class:gmhub={mode === 'adminhub'} class:placed={!!crestW} style:--crest-w={crestW ? crestW + 'px' : null} style:--crest-x={crestW ? Math.round(crestL / 2 - crestW / 2) + 'px' : null} transition:reveal>

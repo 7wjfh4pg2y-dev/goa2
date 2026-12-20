@@ -1,0 +1,219 @@
+<script lang="ts">
+	// The landing's Matches window (2026-12-20, the user's pick 'Versus cards'): this season's games as cards — the
+	// Atlanteans' paintings on top, the Titans' below, the winners in colour and the losers greyed out, the result on a
+	// band between them. A tap flips a card to its scoreboard (K / D / M, level, the MVP) and ▶ Replay.
+	import { onMount } from 'svelte'
+	import { supabase } from '$lib/supabase'
+	import { heroById, heroSplash, splashFace, portraitCss } from '$lib/heroes'
+	import { LEAGUE_SELECT, rowOfSelect, WIN_LABEL } from '$lib/league'
+	import { matchCards, cardDay, SEASON_START, type MatchCard, type CardPlayer } from './matches'
+	import type { Team } from '$lib/match'
+
+	export let onClose: () => void = () => {}
+	export let onReplay: (id: string) => void = () => {}
+	/** rows handed in (the local preview page); otherwise the window reads goa2_games itself */
+	export let rows: Parameters<typeof matchCards>[0] | null = null
+
+	let cards: MatchCard[] = []
+	let phase: 'loading' | 'ready' | 'error' = 'loading'
+	let size = 0
+	let win: Team | '' = ''
+	const flipped = new Set<string>()
+	let flipTick = 0
+
+	const ICON: Record<string, string> = { throne: '♛', final: '⚑', life: '☠', other: '⚐' }
+	const TEAM: Record<Team, string> = { orange: 'Atlanteans', blue: 'Titans' }
+	const seasonLabel = new Date(SEASON_START).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+
+	onMount(async () => {
+		if (rows) { cards = matchCards(rows); phase = 'ready'; return }
+		try {
+			const { data, error } = await supabase.from('goa2_games').select(LEAGUE_SELECT)
+				.gte('ended_at', new Date(SEASON_START).toISOString()).order('ended_at', { ascending: false }).limit(400)
+			if (error) throw error
+			cards = matchCards((data ?? []).map(rowOfSelect))
+			phase = 'ready'
+		} catch { phase = 'error' }
+	})
+
+	$: shown = cards.filter((c) => (!size || c.side === size) && (!win || c.winner === win))
+	$: sizes = [...new Set(cards.map((c) => c.side))].sort()
+	$: oWins = cards.filter((c) => c.winner === 'orange').length
+
+	function flip(id: string) { flipped.has(id) ? flipped.delete(id) : flipped.add(id); flipTick++ }
+	function key(e: KeyboardEvent, id: string) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(id) } }
+	function onKey(e: KeyboardEvent) { if (e.key === 'Escape') onClose() }
+	const pos = (h: string) => { const [x, y] = splashFace(h); return `${x * 100}% ${y * 100}%` }
+	const time = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+	const sides = (c: MatchCard): { team: Team; ps: CardPlayer[] }[] => [{ team: 'orange', ps: c.orange }, { team: 'blue', ps: c.blue }]
+	const kdm = (p: CardPlayer) => p.kills == null ? '–' : `${p.kills}/${p.deaths ?? 0}/${p.minions ?? 0}`
+</script>
+
+<svelte:window on:keydown={onKey} />
+
+<div class="mw" role="dialog" aria-modal="true" aria-label="Matches">
+	<header>
+		<h2>Matches</h2>
+		<span class="season">Season since {seasonLabel}</span>
+		{#if phase === 'ready' && cards.length}
+			<span class="tally"><b class="o">{oWins}</b><i style:--o="{(oWins / cards.length) * 100}%"></i><b class="b">{cards.length - oWins}</b></span>
+		{/if}
+		<button class="x" aria-label="Close" on:click={onClose}>✕</button>
+	</header>
+	<div class="filt">
+		<div class="seg">
+			<button class:on={!size} on:click={() => (size = 0)}>All</button>
+			{#each sizes as n}<button class:on={size === n} on:click={() => (size = n)}>{n} v {n}</button>{/each}
+		</div>
+		<div class="seg">
+			<button class:on={!win} on:click={() => (win = '')}>Any winner</button>
+			<button class:on={win === 'orange'} on:click={() => (win = 'orange')}>Atlanteans</button>
+			<button class:on={win === 'blue'} on:click={() => (win = 'blue')}>Titans</button>
+		</div>
+		<span class="hint">{phase === 'ready' ? `${shown.length} game${shown.length === 1 ? '' : 's'} · tap a card to flip it` : ''}</span>
+	</div>
+
+	<div class="list">
+		{#if phase === 'loading'}<p class="msg">Loading this season's games…</p>
+		{:else if phase === 'error'}<p class="msg">Couldn't load the games. Check the connection and try again.</p>
+		{:else if !shown.length}<p class="msg">{cards.length ? 'No games like that this season.' : 'No games recorded this season yet.'}</p>
+		{:else}
+			<div class="grid">
+				{#each shown as c (c.id)}
+					{@const wc = c.winner === 'orange' ? 'var(--orl)' : 'var(--bll)'}
+					<div class="tc" class:flip={flipTick >= 0 && flipped.has(c.id)} style:--w={wc} role="button" tabindex="0" aria-label="{TEAM[c.winner]} win, {cardDay(c.at)}. Tap to flip" on:click={() => flip(c.id)} on:keydown={(e) => key(e, c.id)}>
+						<div class="in">
+							<div class="fa">
+								{#each sides(c) as { team, ps }}
+									<div class="half {team === 'orange' ? 'top' : 'bot'}" class:lose={c.winner !== team}>
+										{#each ps as p}<span class="sl" style:--c={p.color}><img src={heroSplash(p.hero)} alt="" loading="lazy" decoding="async" style:object-position={pos(p.hero)} /></span>{/each}
+										{#if c.winner === team}<span class="vic">VICTORY</span>{/if}
+										<span class="lab {team}"><b>{TEAM[team]}</b><small>{ps.map((p) => p.name).join(' · ')}</small></span>
+									</div>
+									{#if team === 'orange'}
+										<div class="band">
+											<span class="crest">{ICON[c.type]}</span>
+											<span class="mid"><b>{TEAM[c.winner]} win</b>{WIN_LABEL[c.type]}{c.rounds ? ` · R${c.rounds}` : ''}</span>
+											<span class="date">{cardDay(c.at)}<br />{time(c.at)}</span>
+										</div>
+									{/if}
+								{/each}
+							</div>
+							<div class="ba" class:s3={c.side >= 3}>
+								<h4><span>{TEAM[c.winner]} win</span><small>{WIN_LABEL[c.type]}{c.rounds ? ` · R${c.rounds}` : ''}</small></h4>
+								<div class="teams">
+									{#each sides(c) as { team, ps }}
+										<div class="tm">
+											<span class="cap"><span class={team === 'orange' ? 'o' : 'b'}>{TEAM[team]}{c.winner === team ? ' ✓' : ''}</span><span>K/D/M · Lv</span></span>
+											{#each ps as p}
+												<div class="pr">
+													<span class="face" style="{portraitCss(p.hero)}--c:{p.color};--t:{team === 'orange' ? 'var(--or)' : 'var(--bl)'}"></span>
+													<span class="nm">{p.name}{#if p.key === c.mvp}<span class="mvp">MVP</span>{/if}<small>{heroById(p.hero)?.name ?? p.hero}</small></span>
+													<span class="kd">{kdm(p)} · {p.level}</span>
+												</div>
+											{/each}
+										</div>
+									{/each}
+								</div>
+								<div class="ft">
+									<span class="when">{cardDay(c.at)}{c.minutes ? ` · ${c.minutes} min` : ''}</span>
+									<button class="rep" disabled={!c.replayable} title={c.replayable ? 'Watch this game again' : 'Recorded before the board was saved'} on:click|stopPropagation={() => onReplay(c.id)}>▶ Replay</button>
+								</div>
+							</div>
+						</div>
+					</div>
+				{/each}
+			</div>
+		{/if}
+	</div>
+</div>
+
+<style>
+	.mw { --hair: rgba(216, 179, 106, 0.2); --line: rgba(216, 179, 106, 0.55); --brass: #d8b36a; --hi: #f4dfa8; --ink: #f5f1e8; --ink2: #aab6c6; --ink3: #7d8ba0; --or: #ef7d22; --orl: #ff9a45; --bl: #2f7fe6; --bll: #5ea6ff;
+		position: fixed; inset: max(18px, 3vh) max(18px, 3vw); z-index: 40; display: grid; grid-template-rows: auto auto 1fr; border: 1px solid var(--line); border-radius: 18px; background: linear-gradient(180deg, #10284a, #0a1a30 30%, #071324); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65); color: var(--ink); overflow: hidden; }
+	header { display: flex; align-items: center; gap: 14px; padding: 16px 20px 8px; flex-wrap: wrap; }
+	h2 { margin: 0; font-weight: 400; font-size: 30px; color: var(--hi); }
+	.season { font-size: 14px; color: var(--ink2); border: 1px solid var(--hair); border-radius: 999px; padding: 4px 12px; }
+	.tally { display: flex; align-items: center; gap: 8px; }
+	.tally b { font-weight: 400; font-size: 20px; }
+	.tally i { width: 120px; height: 8px; border-radius: 5px; background: linear-gradient(90deg, var(--or) var(--o), var(--bl) var(--o)); }
+	.o { color: var(--orl); } .b { color: var(--bll); }
+	.x { margin-left: auto; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--hair); background: rgba(4, 13, 24, 0.6); color: var(--ink2); font-size: 18px; cursor: pointer; }
+	.filt { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 20px 12px; border-bottom: 1px solid var(--hair); }
+	.seg { display: flex; border: 1px solid var(--hair); border-radius: 999px; overflow: hidden; }
+	.seg button { border: 0; background: none; padding: 7px 14px; font: inherit; font-size: 14px; color: var(--ink2); min-height: 38px; cursor: pointer; }
+	.seg button.on { background: rgba(216, 179, 106, 0.18); color: var(--hi); }
+	.hint { margin-left: auto; font-size: 13px; color: var(--ink3); }
+	.list { overflow-y: auto; padding: 18px 20px 24px; scrollbar-width: thin; scrollbar-color: #2a3d58 transparent; }
+	.msg { text-align: center; color: var(--ink2); margin-top: 40px; }
+	.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
+
+	.tc { perspective: 1000px; aspect-ratio: 5 / 7; cursor: pointer; outline: none; }
+	.tc:focus-visible .in { box-shadow: 0 0 0 3px var(--hi); border-radius: 16px; }
+	.in { position: relative; width: 100%; height: 100%; transition: transform 0.55s; transform-style: preserve-3d; }
+	.tc.flip .in { transform: rotateY(180deg); }
+	.fa, .ba { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; backface-visibility: hidden; border: 3px solid var(--w); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55); background: #081426; }
+	.fa { display: grid; grid-template-rows: 1fr auto 1fr; }
+	.half { position: relative; display: flex; overflow: hidden; }
+	.sl { flex: 1; position: relative; overflow: hidden; margin: 0 -6px; border-right: 2px solid var(--c); }
+	.sl:first-child { margin-left: -26px; } .sl:last-of-type { margin-right: -26px; }
+	.sl img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; max-width: none; }
+	.top .sl { transform: skewX(-8deg) scale(1.45); }
+	.bot .sl { transform: skewX(8deg) scale(1.45); }
+	.top .sl img { transform: skewX(8deg); } .bot .sl img { transform: skewX(-8deg); }
+	.half.lose .sl img { filter: grayscale(0.8) brightness(0.5); }
+	.half::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
+	.top::after { background: linear-gradient(0deg, rgba(5, 12, 22, 0.85), transparent 55%); }
+	.bot::after { background: linear-gradient(180deg, rgba(5, 12, 22, 0.85), transparent 55%); }
+	.lab { position: absolute; left: 10px; right: 10px; z-index: 1; font-size: 12px; line-height: 1.15; }
+	.top .lab { bottom: 6px; } .bot .lab { top: 6px; }
+	.lab b { font-weight: 400; font-size: 15px; display: block; }
+	.lab small { color: var(--ink2); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.lab.orange b { color: var(--orl); } .lab.blue b { color: var(--bll); }
+	.vic { position: absolute; z-index: 2; font-size: 10px; letter-spacing: 0.08em; background: var(--brass); color: #1b1407; border-radius: 3px; padding: 1px 6px; }
+	.top .vic { top: 8px; left: 8px; } .bot .vic { bottom: 8px; left: 8px; }
+	.band { position: relative; z-index: 3; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 6px 10px; background: linear-gradient(90deg, rgba(239, 125, 34, 0.35), #0b1a2e 35%, #0b1a2e 65%, rgba(47, 127, 230, 0.35)); border-block: 1px solid var(--line); }
+	.crest { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--w); color: var(--w); background: #081426; font-size: 16px; }
+	.band .mid { text-align: center; font-size: 11px; color: var(--ink2); line-height: 1.2; }
+	.band .mid b { display: block; font-weight: 400; font-size: 14px; color: var(--w); }
+	.band .date { font-size: 11px; color: var(--ink3); text-align: right; line-height: 1.2; white-space: nowrap; }
+
+	.ba { transform: rotateY(180deg); background: linear-gradient(180deg, #10284a, #071222); padding: 12px; display: grid; grid-template-rows: auto 1fr auto; gap: 8px; font-size: 13px; }
+	.ba h4 { margin: 0; font-weight: 400; font-size: 15px; color: var(--w); display: flex; justify-content: space-between; gap: 6px; }
+	.ba h4 small { color: var(--ink3); font-size: 12px; }
+	.teams { display: grid; gap: 8px; align-content: start; overflow: hidden; }
+	.tm { display: grid; gap: 4px; }
+	.cap { font-size: 11px; color: var(--ink3); display: flex; justify-content: space-between; }
+	.pr { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: center; }
+	.face { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--c); box-shadow: 0 0 0 2px var(--t); background-color: #0a1626; }
+	.nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.nm small { color: var(--ink3); font-size: 11px; display: block; line-height: 1; }
+	.kd { font-variant-numeric: tabular-nums; white-space: nowrap; }
+	.ba.s3 { gap: 6px; } .ba.s3 .tm { gap: 2px; } .ba.s3 .nm small { display: none; } .ba.s3 .face { width: 20px; height: 20px; } .ba.s3 .pr { gap: 5px; }
+	.mvp { font-size: 9px; color: #1b1407; background: var(--brass); border-radius: 3px; padding: 0 4px; margin-left: 4px; vertical-align: 1px; }
+	.ft { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+	.when { font-size: 12px; color: var(--ink3); }
+	.rep { border: 1px solid var(--line); background: rgba(216, 179, 106, 0.14); color: var(--hi); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; white-space: nowrap; min-height: 36px; cursor: pointer; }
+	.rep:disabled { opacity: 0.3; cursor: default; }
+
+	@media (max-width: 760px) {
+		.mw { inset: 0; border-radius: 0; border: 0; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+		header { padding: 12px 64px 6px 14px; gap: 6px 10px; position: relative; }
+		.x { position: absolute; right: 12px; top: 10px; width: 38px; height: 38px; }
+		.season { font-size: 12px; padding: 2px 9px; }
+		.seg button { padding: 6px 11px; font-size: 13px; min-height: 36px; }
+		h2 { font-size: 24px; }
+		.tally i { width: 70px; }
+		.filt { padding: 4px 14px 10px; }
+		.hint { margin-left: 0; width: 100%; }
+		.list { padding: 12px 12px 18px; }
+		.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+		.lab b { font-size: 12px; } .lab small { display: none; }
+		.band { grid-template-columns: auto 1fr; padding: 5px 6px; } .band .date { display: none; }
+		.crest { width: 26px; height: 26px; font-size: 12px; }
+		.ba { padding: 8px; font-size: 11px; } .nm small { display: none; } .face { width: 18px; height: 18px; }
+		.ba h4 { font-size: 13px; }
+		.ba.s3 { font-size: 10px; } .ba.s3 .face { width: 15px; height: 15px; border-width: 1px; } .ba.s3 .cap { font-size: 9px; } .rep { padding: 5px 10px; font-size: 12px; min-height: 30px; }
+	}
+	@media (prefers-reduced-motion: reduce) { .in { transition: none; } }
+</style>
