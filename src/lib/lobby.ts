@@ -33,6 +33,8 @@ export interface RoomInfo {
 	lifeMax?: number;
 	/** the game as set up: map name, wave tokens, Life per team, hero draft system, hero complexity stars */
 	rules?: RoomRules;
+	/** when the hero draft began (ms, host clock) — the landing shows the game's date and time */
+	since?: number;
 }
 export interface RoomRules { map?: string; waves?: number; life?: number; draft?: string; stars?: number[] }
 

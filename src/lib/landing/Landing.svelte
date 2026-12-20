@@ -160,12 +160,22 @@
 		if (it.phase === 'draft') return 'Hero select'
 		return `Round ${it.round ?? 1}${it.turn ? ' · Turn ' + TURN[it.turn - 1] : ''}${it.lane != null ? ' · battle at ' + ZONE[it.lane] : ''}`
 	}
-	function when(iso?: string | null): string {
-		if (!iso) return ''
-		const d = new Date(iso), now = new Date()
+	// a game's day and time, never just a weekday: "Today" / "Yesterday" / "Fri 12 Dec" (+ the year when it isn't this one), and "9:41 pm"
+	function day(t?: string | number | null): string {
+		if (t == null || t === '') return ''
+		const d = new Date(t), now = new Date()
+		if (isNaN(d.getTime())) return ''
 		const days = Math.floor((new Date(now.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86400000)
-		return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? d.toLocaleDateString(undefined, { weekday: 'long' }) : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+		if (days === 0) return 'Today'
+		if (days === 1) return 'Yesterday'
+		return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) })
 	}
+	function clock(t?: string | number | null): string {
+		if (t == null || t === '') return ''
+		const d = new Date(t)
+		return isNaN(d.getTime()) ? '' : d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+	}
+	const when = (t?: string | number | null) => [day(t), clock(t)].filter(Boolean).join(', ')
 	const DRAFT_NAME: Record<string, string> = { 'all-pick': 'All Pick', 'all-random': 'All Random', 'single-draft': 'Single Draft', 'pick-ban': 'Pick & Ban' }
 	// the game as set up, in a few words: map · waves · Life · hero draft · hero complexity
 	function ruleBits(r: NonNullable<FeedItem['rules']>): string[] {
@@ -174,7 +184,9 @@
 		return [r.map ?? '', r.waves ? `${r.waves} waves` : '', r.life ? `${r.life} Life` : '', r.draft ? DRAFT_NAME[r.draft] ?? '' : '', stars].filter(Boolean)
 	}
 	const tab = (it: FeedItem) => (it.kind === 'mine' ? 'Yours' : it.kind === 'live' ? 'Live' : it.kind === 'open' ? 'Open' : 'Replay')
-	const tabName = (it: FeedItem) => (it.kind === 'replay' ? when(it.endedAt) || it.code : it.code)
+	const tabName = (it: FeedItem) => (it.kind === 'replay' ? day(it.endedAt) || it.code : it.code)
+	// the bubble's second line: when a replay ended / a game began
+	const tabTime = (it: FeedItem) => (it.kind === 'replay' ? (it.endedAt ? 'Ended ' + clock(it.endedAt) : '') : it.since ? 'Began ' + (day(it.since) === 'Today' ? '' : day(it.since) + ', ') + clock(it.since) : it.phase === 'lobby' ? 'Filling up' : '')
 	const heroTitle = (s: FeedSeat) => (s.hero ? `${s.name ? s.name + ' · ' : ''}${heroById(s.hero)?.name ?? ''}` : s.name ?? 'Open seat')
 	const pipsOf = (n: number, max: number) => Array.from({ length: max }, (_, i) => i < n)
 
@@ -280,7 +292,7 @@
 		<div class="rail" class:in={cardIn}>
 			{#each list.slice(0, 5) as it, i (it.key)}
 				<button class:on={i === c} on:click={() => show(i)}>
-					<span class="k {it.kind}">{tab(it)}</span><b>{tabName(it)}</b>
+					<span class="k {it.kind}">{tab(it)}</span><b>{tabName(it)}</b><small class="tt">{tabTime(it) || '\u00a0'}</small>
 					{#if i === c && phase === 'done'}{#key c + ':' + shown.key}<i style:--rot="{ROT}ms"></i>{/key}{/if}
 				</button>
 			{/each}
@@ -424,6 +436,7 @@
 	.rail button { position: relative; width: 130px; padding: 10px 12px 12px; text-align: left; border: 1px solid var(--hair); border-radius: 12px; background: rgba(4, 13, 24, 0.82); cursor: pointer; overflow: hidden; }
 	.rail button .k { display: block; font-size: 10px; }
 	.rail button b { font-weight: 400; font-size: 17px; letter-spacing: 0.06em; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.rail button .tt { display: block; font-size: 11px; letter-spacing: 0.04em; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
 	.rail button.on { border-color: var(--line); }
 	.rail button i { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--brass-hi); transform-origin: left; transform: scaleX(0); animation: bar var(--rot) linear forwards; }
 	@keyframes bar { to { transform: scaleX(1); } }

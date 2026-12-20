@@ -487,7 +487,7 @@
 		}
 		return out;
 	})();
-	$: roomExtra = { seatInfo: roomSeats, turn: $state.started ? $state.turn : undefined, lane: $state.started ? $state.lane ?? 1 : undefined, life: $state.started ? [$state.life.orange, $state.life.blue] as [number, number] : undefined, lifeMax: $state.lifeMax, rules: { map: $state.map?.name, waves: $state.wavesMax, life: $state.lifeMax, draft: $state.draftSystem, stars: $state.draftStars } };
+	$: roomExtra = { seatInfo: roomSeats, turn: $state.started ? $state.turn : undefined, lane: $state.started ? $state.lane ?? 1 : undefined, life: $state.started ? [$state.life.orange, $state.life.blue] as [number, number] : undefined, lifeMax: $state.lifeMax, rules: { map: $state.map?.name, waves: $state.wavesMax, life: $state.lifeMax, draft: $state.draftSystem, stars: $state.draftStars }, since: $state.gameId ? parseInt($state.gameId, 36) || undefined : undefined };
 	$: if (roomHandle) roomHandle.update({ count: seatedCount, started: $state.started, phase: roomPhase, round: $state.round, names: roomNames, ...roomExtra });
 
 	// (host hand-over lives in match.ts: a grace period, seat order, an epoch so a stale

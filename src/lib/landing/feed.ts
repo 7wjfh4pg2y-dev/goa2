@@ -38,6 +38,7 @@ export interface FeedItem {
 	reason?: string | null
 	rounds?: number | null
 	endedAt?: string | null
+	since?: number // rooms: when the hero draft began (ms)
 	stats?: ReplayStats
 }
 /** One finished game's own numbers (never anyone's career): its length, and team totals [Atlanteans, Titans] */
@@ -75,7 +76,7 @@ export function roomItem(r: RoomInfo, me = ''): FeedItem {
 	return {
 		kind: mine ? 'mine' : phase === 'lobby' ? 'open' : 'live',
 		key: 'room:' + r.room, code: r.room, seats, phase,
-		round: r.round, turn: r.turn, lane: r.lane, life: r.life, lifeMax: r.lifeMax, rules: r.rules
+		round: r.round, turn: r.turn, lane: r.lane, life: r.life, lifeMax: r.lifeMax, rules: r.rules, ...(r.since ? { since: r.since } : {})
 	}
 }
 
