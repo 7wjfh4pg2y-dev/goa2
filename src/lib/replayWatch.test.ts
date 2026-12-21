@@ -74,3 +74,15 @@ describe('replayWatch', () => {
 		expect(watchOf(r, null)).toBeNull()
 	})
 })
+
+describe('replayWatch companions', () => {
+	it("draws Widget's Pyro and Trinkets' Turret as companions (their crest art), not as an unknown token", () => {
+		const r = row()
+		r.data.pcs = { ...pcs, p1: { k: 'token', tm: 'orange', tk: 'companion:Pyro', o: 'a' }, t1: { k: 'token', tm: 'blue', tk: 'companion:', o: 'b' } } as never
+		r.data.players.b.hero = 'trinkets'
+		r.data.shots[0].p = { ...r.data.shots[0].p, p1: '2_1', t1: '3_1' }
+		const s = stateAt(watchOf(r, null)!, 0, null, 1000)
+		expect(s.pieces.p1).toMatchObject({ kind: 'token', token: 'companion', label: 'Pyro', owner: 'a' })
+		expect(s.pieces.t1).toMatchObject({ token: 'companion', label: 'Turret' })
+	})
+})

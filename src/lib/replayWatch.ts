@@ -57,6 +57,12 @@ function pieceOf(w: Watch, id: string, hex: string): Piece | null {
 	const team = (t.tm === 'orange' || t.tm === 'blue' ? t.tm : 'neutral') as Piece['team']
 	if (t.k === 'hero') return { id, hex, team, kind: 'hero', hero: t.h, color: w.data.players?.[id]?.color }
 	if (t.k === 'minion') return { id, hex, team, kind: 'minion', role: (t.ro as Piece['role']) ?? 'melee' }
+	// a companion is recorded as 'companion:<label>' (Widget's Pyro, Trinkets' Turret) — the board draws it from token + label
+	if (t.tk?.startsWith('companion')) {
+		const hero = t.o ? (w.data.players?.[t.o]?.hero as string | undefined) : undefined
+		const label = t.tk.slice('companion:'.length) || (hero === 'trinkets' ? 'Turret' : hero === 'widget' ? 'Pyro' : '')
+		return { id, hex, team, kind: 'token', token: 'companion', label, owner: t.o, color: t.o ? w.data.players?.[t.o]?.color : undefined }
+	}
 	return { id, hex, team, kind: 'token', token: t.tk, owner: t.o, color: t.o ? w.data.players?.[t.o]?.color : undefined }
 }
 
