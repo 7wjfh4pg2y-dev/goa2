@@ -361,6 +361,9 @@
 	.kb { position: absolute; top: 0; bottom: 0; left: var(--pl, 0px); right: var(--pr, 0px); transform: skewX(var(--sk)); }
 	.kz { position: absolute; inset: 0; transform: scale(1.12); transform-origin: 50% calc(var(--fy) * 100%); animation: kb 14s linear forwards; }
 	@keyframes kb { from { transform: scale(1.12); } to { transform: scale(1.02); } }
+	/* portrait phones: the strips are narrow, so the same push-in hardly showed — a deeper zoom with a slow rise */
+	.mobile .kz { transform: scale(1.4) translateY(4%); animation: kbm 12s cubic-bezier(0.3, 0, 0.4, 1) forwards; }
+	@keyframes kbm { from { transform: scale(1.4) translateY(4%); } to { transform: scale(1.04) translateY(-1%); } }
 	.kb img { position: absolute; top: 0; left: 0; height: 100%; width: auto; max-width: none; filter: brightness(0.82) saturate(0.95); }
 	.vac { position: absolute; top: 0; bottom: 0; left: -45%; right: -45%; transform: skewX(var(--sk)); background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 30%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 26%, #061526), #03101e 75%); display: flex; align-items: center; justify-content: center; padding-bottom: 16vh; padding-left: var(--pl, 0px); padding-right: var(--pr, 0px); }
 	.vac.taken { background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 42%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 34%, #061526), #03101e 75%); }
