@@ -242,17 +242,18 @@
 	.msg { text-align: center; color: var(--ink2); margin-top: 40px; }
 	.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
 
-	.tc { perspective: 1000px; aspect-ratio: 5 / 7; cursor: pointer; outline: none; }
+	.tc { aspect-ratio: 5 / 7; cursor: pointer; outline: none; }
 	.tc:focus-visible .in { box-shadow: 0 0 0 3px var(--hi); border-radius: 16px; }
-	.in { position: relative; width: 100%; height: 100%; transition: transform 0.55s; transform-style: preserve-3d; }
-	.tc.flip .in { transform: rotateY(180deg); }
+	.in { position: relative; width: 100%; height: 100%; }
+	/* the flip is FLAT (no 3D): the face showing narrows to nothing, then the other widens out — a 3D turn let iPhone
+	   Safari and some Android in-app browsers show the front through the back, mirrored */
+	.fa { transform: scaleX(1); transition: transform 0.24s cubic-bezier(0.2, 0.7, 0.3, 1) 0.24s, visibility 0s 0.24s; }
+	.ba { transform: scaleX(0); visibility: hidden; transition: transform 0.24s cubic-bezier(0.6, 0, 0.9, 0.4), visibility 0s 0.24s; }
+	.tc.flip .fa { transform: scaleX(0); visibility: hidden; transition: transform 0.24s cubic-bezier(0.6, 0, 0.9, 0.4), visibility 0s 0.24s; }
+	.tc.flip .ba { transform: scaleX(1); visibility: visible; transition: transform 0.24s cubic-bezier(0.2, 0.7, 0.3, 1) 0.24s, visibility 0s 0.24s; }
 	/* only the face showing takes the pointer: some browsers hit-test the hidden face of a flipped card first, so the back's hovers never fired */
 	.tc.flip .fa, .tc:not(.flip) .ba { pointer-events: none; }
-	/* iPhone Safari lets the turned-away face show through (mirrored) when it holds its own layers — the running strips,
-	   the slanted slices: hide that face outright once the card is edge-on (half the 0.55 s turn) */
-	.fa, .ba { -webkit-backface-visibility: hidden; backface-visibility: hidden; transition: visibility 0s linear 0.27s; }
-	.tc.flip .fa, .tc:not(.flip) .ba { visibility: hidden; }
-	.fa, .ba { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; backface-visibility: hidden; border: 3px solid var(--w); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55); background: #081426; }
+	.fa, .ba { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; border: 3px solid var(--w); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55); background: #081426; }
 	.fa { display: grid; grid-template-rows: 1fr auto 1fr; }
 	.half { position: relative; overflow: hidden; }
 	.track { position: absolute; top: 0; bottom: 0; left: -100%; width: 300%; display: flex; }
@@ -297,7 +298,7 @@
 	.band .mid b { display: block; font-weight: 400; font-size: 14px; color: var(--w); }
 	.band .date { font-size: 11px; color: var(--ink3); text-align: right; line-height: 1.2; white-space: nowrap; }
 
-	.ba { transform: rotateY(180deg); background: #071222; padding: 10px; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 6px; font-size: 13px; isolation: isolate; }
+	.ba { background: #071222; padding: 10px; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 6px; font-size: 13px; isolation: isolate; }
 	.ba::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(7, 18, 34, 0.55), #071222 34%), var(--art) var(--ap) / cover; opacity: 0.9; }
 	.bhd { display: flex; align-items: center; gap: 9px; }
 		.bt { display: grid; line-height: 1.1; }
@@ -354,5 +355,5 @@
 		.ddb :global(.stk) { width: 14px; height: 14px; }
 		.hint { display: none; }
 	}
-	@media (prefers-reduced-motion: reduce) { .in { transition: none; } }
+	@media (prefers-reduced-motion: reduce) { .fa, .ba, .tc.flip .fa, .tc.flip .ba { transition: none; } }
 </style>
