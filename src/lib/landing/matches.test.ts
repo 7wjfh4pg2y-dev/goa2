@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchCards, mvpScore, cardDay, SEASON_START } from './matches'
+import { mapLabel, matchCards, mvpScore, cardDay, SEASON_START } from './matches'
 import type { GameRowIn } from '../league'
 
 const row = (id: string, ended: string, extra: Partial<GameRowIn> = {}, evv = 3): GameRowIn => ({
@@ -49,5 +49,14 @@ describe('match cards', () => {
 		expect(cardDay(new Date(2026, 11, 20, 9).getTime(), now)).toBe('Today')
 		expect(cardDay(new Date(2026, 11, 19, 9).getTime(), now)).toBe('Yesterday')
 		expect(cardDay(new Date(2025, 11, 1).getTime(), now)).toMatch(/2025/)
+	})
+})
+
+describe('mapLabel', () => {
+	it('names bundled, published and old games\' maps', () => {
+		expect(mapLabel('')).toBe('Forgotten Island')
+		expect(mapLabel('forgotten_island')).toBe('Forgotten Island')
+		expect(mapLabel('pub:ice & fire')).toBe('Ice & Fire')
+		expect(mapLabel('pub:ice & fire', (id) => (id === 'pub:ice & fire' ? 'Ice and Fire' : undefined))).toBe('Ice and Fire')
 	})
 })

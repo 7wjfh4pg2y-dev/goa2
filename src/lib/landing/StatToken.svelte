@@ -8,7 +8,7 @@
 	// face with a skull; gold = a bright gold face with a stack of coins. The emblems are Lorc's (game-icons.net, CC BY 3.0 — see rewatch/iconPaths.ts), as in the replay.
 	import { ICON_PATHS } from '$lib/rewatch/iconPaths'
 
-	export let kind: 'kill' | 'death' | 'gold' = 'kill'
+	export let kind: 'kill' | 'death' | 'gold' | 'throne' | 'final' | 'killwin' | 'forfeit' = 'kill'
 	/** px; the mark is square */
 	export let size = 14
 
@@ -16,6 +16,12 @@
 	const LOOK = {
 		kill: { rim: '#161b24', ink: '#1b2230', mid: '#5d6b80', halo: '#f4f7fb', light: '#e6edf6', pip: '#dfe7f2', face: ['#f7f9fc', '#aebccd', '#5d6b80'], d: ICON_PATHS.swords },
 		death: { rim: '#2a0b0b', ink: '#2a0707', mid: '#7d1610', halo: '#ffd9d2', light: '#ffb7a8', pip: '#ff9d8c', face: ['#ffb4a2', '#d0483a', '#7d1610'], d: ICON_PATHS.skull },
+		// the four ways to win (landing Matches, hero pages, the Hall): throne = violet + a crowned throne, final push =
+		// sea-green + four chevrons, kill victory = copper + a skull on crossed swords, forfeit = slate + a white flag
+		throne: { rim: '#1c0b33', ink: '#24083f', mid: '#4e2385', halo: '#f3e8ff', light: '#e3ccff', pip: '#c9a3ff', face: ['#f1e4ff', '#a46be8', '#4e2385'], d: '' },
+		final: { rim: '#05261c', ink: '#052a1f', mid: '#0d5c44', halo: '#dcfff4', light: '#bff5e2', pip: '#7fe8c3', face: ['#e2fff6', '#2fbf8f', '#0d5c44'], d: '' },
+		killwin: { rim: '#2c1004', ink: '#331002', mid: '#7a2a0c', halo: '#ffe6d2', light: '#ffc9a3', pip: '#ffad7a', face: ['#ffe4cc', '#e0703a', '#7a2a0c'], d: '' },
+		forfeit: { rim: '#15191f', ink: '#1a2029', mid: '#46515e', halo: '#f4f7fa', light: '#dfe6ee', pip: '#c3ccd7', face: ['#f4f7fa', '#9aa6b4', '#46515e'], d: '' },
 		gold: { rim: '#3a2a00', ink: '#4a3300', mid: '#9c6a00', halo: '#fff8d0', light: '#fff1a0', pip: '#ffe45c', face: ['#fffbe0', '#ffd23a', '#c98a00'], d: '' }
 	}
 	const PIPS = [30, 90, 150, 210, 270, 330]
@@ -66,6 +72,39 @@
 		</g>
 		<g fill={L.face[1]}>{#each CREST.shafts as d}<path {d} />{/each}</g>
 		</g>
+	{:else if kind === 'throne'}
+		<!-- a throne with a crowned back -->
+		<g fill={L.ink} stroke={L.halo} stroke-opacity=".75" stroke-width="3.6" stroke-linejoin="round" paint-order="stroke">
+			<path d="M-30 10 V-46 L-30 -64 L-15 -50 L0 -68 L15 -50 L30 -64 V10 Z" />
+			<path d="M-48 -12 H-30 V10 H30 V-12 H48 V24 H-48 Z" />
+			<path d="M-40 24 H-28 V58 H-40 Z M28 24 H40 V58 H28 Z" />
+		</g>
+		<g fill={L.face[1]}>
+			<path d="M-18 -40 L-9 -34 L0 -46 L9 -34 L18 -40 V-2 H-18 Z" />
+			<rect x="-40" y="13" width="80" height="6" rx="2" opacity=".55" />
+		</g>
+		<circle cx="0" cy="-22" r="6" fill={L.ink} />
+	{:else if kind === 'final'}
+		<!-- four chevrons: the wave pushing on -->
+		<g fill={L.ink} stroke={L.halo} stroke-opacity=".75" stroke-width="3.6" stroke-linejoin="round" paint-order="stroke">
+			{#each [-34, -12, 10, 32] as x}<path d="M{x - 14} -40 L{x + 12} 0 L{x - 14} 40 L{x - 26} 40 L{x} 0 L{x - 26} -40 Z" />{/each}
+		</g>
+		<g fill={L.face[1]} opacity=".6">
+			{#each [-34, -12, 10, 32] as x}<path d="M{x - 18} -33 L{x - 3} -10 L{x - 7} -10 L{x - 22} -33 Z" />{/each}
+		</g>
+	{:else if kind === 'killwin'}
+		<!-- crossed swords under a crown: won by defeating heroes until the enemy ran out of Life -->
+		<path d={ICON_PATHS.swords} transform="translate(0 12) scale(0.19) translate(-256 -256)" fill={L.ink} stroke={L.halo} stroke-opacity=".75" stroke-width="18" stroke-linejoin="round" paint-order="stroke" />
+		<path d="M-26 -40 L-30 -66 L-14 -54 L0 -72 L14 -54 L30 -66 L26 -40 Z" fill={L.ink} stroke={L.halo} stroke-opacity=".75" stroke-width="3.6" stroke-linejoin="round" paint-order="stroke" />
+		<rect x="-20" y="-50" width="40" height="5" rx="2" fill={L.face[1]} opacity=".7" />
+	{:else if kind === 'forfeit'}
+		<!-- a white flag on its pole -->
+		<g fill={L.ink} stroke={L.halo} stroke-opacity=".75" stroke-width="3.6" stroke-linejoin="round" paint-order="stroke">
+			<rect x="-40" y="-58" width="9" height="116" rx="3" />
+			<path d="M-31 -52 C-12 -64 6 -40 44 -52 L44 -4 C6 8 -12 -16 -31 -4 Z" />
+		</g>
+		<path d="M-24 -45 C-8 -54 6 -33 37 -43 L37 -11 C6 -1 -8 -22 -24 -12 Z" fill={L.face[0]} />
+		<circle cx="-35.5" cy="-62" r="7" fill={L.ink} stroke={L.halo} stroke-opacity=".75" stroke-width="3" paint-order="stroke" />
 	{:else}
 	<!-- the 512-unit icon, 116 units across on the face -->
 	<path d={L.d} transform="scale(0.2266) translate(-256 -256)" fill={L.ink} stroke={L.halo} stroke-opacity=".75" stroke-width="16" stroke-linejoin="round" paint-order="stroke" />

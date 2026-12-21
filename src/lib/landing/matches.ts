@@ -30,6 +30,8 @@ export interface MatchCard {
 	side: number // heroes a side
 	winner: Team
 	type: WinType
+	/** the board it was played on, by name (Forgotten Island, a published map…) */
+	map: string
 	/** recorded with the board (evv ≥ 3), so ▶ Replay can play it */
 	replayable: boolean
 	orange: CardPlayer[]
@@ -40,6 +42,21 @@ export interface MatchCard {
 	mvpHero: string
 }
 
+/** The token each way to win wears (landing/StatToken). */
+export const WIN_TOKEN: Record<WinType, 'throne' | 'final' | 'killwin' | 'forfeit'> = { throne: 'throne', final: 'final', life: 'killwin', other: 'forfeit' }
+
+/** A game's map id as a name: the bundled 'forgotten_island', a published 'pub:ice & fire', an editor 'saved:X'. Games from
+ *  before the id was recorded were all on Forgotten Island. */
+export function mapLabel(id: string, known?: (id: string) => string | undefined): string {
+	const k = (id ?? '').trim()
+	const hit = k ? known?.(k) : undefined
+	if (hit) return hit
+	if (!k || k === 'forgotten_island') return 'Forgotten Island'
+	if (k === 'editor') return 'Custom map'
+	const raw = k.replace(/^(pub|saved):/, '').replace(/[_-]+/g, ' ').trim()
+	return raw.replace(/\b\w/g, (c) => c.toUpperCase()) || 'Custom map'
+}
+
 const hex = (c: string, team: Team) => (c?.startsWith('#') ? c : c ? colorHex(c) : TEAM_HEX[team])
 
 /** MVP score — the same sum the replay's end screen uses. */
@@ -47,7 +64,7 @@ export const mvpScore = (p: Pick<CardPlayer, 'kills' | 'deaths' | 'minions' | 'c
 	(p.kills ?? 0) * 3 + (p.minions ?? 0) * 0.5 + (p.coins ?? 0) * 0.1 - (p.deaths ?? 0)
 
 /** This season's games, newest first. Rows that can't say who won or who played are left out. */
-export function matchCards(rows: GameRowIn[], since = SEASON_START): MatchCard[] {
+export function matchCards(rows: GameRowIn[], since = SEASON_START, known?: (id: string) => string | undefined): MatchCard[] {
 	const out: MatchCard[] = []
 	for (const row of rows) {
 		let g
@@ -68,6 +85,7 @@ export function matchCards(rows: GameRowIn[], since = SEASON_START): MatchCard[]
 		}
 		out.push({
 			id: g.id, at: g.at, rounds: g.rounds, minutes: g.minutes, side: g.side, winner: g.winner, type: g.type,
+			map: mapLabel(String((row.data as { mapId?: string } | undefined)?.mapId ?? ''), known),
 			replayable: Number((row.data as { evv?: number } | undefined)?.evv ?? 0) >= 3,
 			orange, blue, mvp, mvpHero
 		})

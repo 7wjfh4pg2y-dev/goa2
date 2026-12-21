@@ -6,7 +6,9 @@
 	import { supabase } from '$lib/supabase'
 	import { heroById, heroSplash, splashFace, portraitCss } from '$lib/heroes'
 	import { LEAGUE_SELECT, rowOfSelect, WIN_LABEL } from '$lib/league'
-	import { matchCards, cardDay, mvpScore, SEASON_START, type MatchCard, type CardPlayer } from './matches'
+	import { matchCards, cardDay, mvpScore, SEASON_START, WIN_TOKEN, type MatchCard, type CardPlayer } from './matches'
+	import { availableMaps } from '$lib/maps'
+	import type { WinType } from '$lib/league'
 	import MinionMark from './MinionMark.svelte'
 	import StatToken from './StatToken.svelte'
 	import type { Team } from '$lib/match'
@@ -23,22 +25,27 @@
 	const flipped = new Set<string>()
 	let flipTick = 0
 
-	const ICON: Record<string, string> = { throne: '♛', final: '⚑', life: '☠', other: '⚐' }
+	const TYPES: WinType[] = ['throne', 'final', 'life', 'other']
+	let vt: WinType | '' = ''
+	let mapF = ''
+	const known = (id: string) => { try { return availableMaps().find((m) => m.id === id)?.label } catch { return undefined } }
 	const TEAM: Record<Team, string> = { orange: 'Atlanteans', blue: 'Titans' }
 	const seasonLabel = new Date(SEASON_START).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
 	onMount(async () => {
-		if (rows) { cards = matchCards(rows); phase = 'ready'; return }
+		if (rows) { cards = matchCards(rows, SEASON_START, known); phase = 'ready'; return }
 		try {
 			const { data, error } = await supabase.from('goa2_games').select(LEAGUE_SELECT)
 				.gte('ended_at', new Date(SEASON_START).toISOString()).order('ended_at', { ascending: false }).limit(400)
 			if (error) throw error
-			cards = matchCards((data ?? []).map(rowOfSelect))
+			cards = matchCards((data ?? []).map(rowOfSelect), SEASON_START, known)
 			phase = 'ready'
 		} catch { phase = 'error' }
 	})
 
-	$: shown = cards.filter((c) => (!size || c.side === size) && (!win || c.winner === win))
+	$: shown = cards.filter((c) => (!size || c.side === size) && (!win || c.winner === win) && (!vt || c.type === vt) && (!mapF || c.map === mapF))
+	$: maps = [...new Set(cards.map((c) => c.map))].sort()
+	$: types = TYPES
 	$: sizes = [...new Set(cards.map((c) => c.side))].sort()
 	$: oWins = cards.filter((c) => c.winner === 'orange').length
 
@@ -73,6 +80,16 @@
 			<button class:on={win === 'orange'} on:click={() => (win = 'orange')}>Atlanteans</button>
 			<button class:on={win === 'blue'} on:click={() => (win = 'blue')}>Titans</button>
 		</div>
+		<div class="seg">
+			<button class:on={!vt} on:click={() => (vt = '')}>Any victory</button>
+			{#each types as t}<button class="tk" class:on={vt === t} on:click={() => (vt = t)}><StatToken kind={WIN_TOKEN[t]} size={20} />{WIN_LABEL[t]}</button>{/each}
+		</div>
+		{#if maps.length}
+			<div class="seg">
+				<button class:on={!mapF} on:click={() => (mapF = '')}>Every map</button>
+				{#each maps as m}<button class:on={mapF === m} on:click={() => (mapF = m)}>{m}</button>{/each}
+			</div>
+		{/if}
 		<span class="hint">{phase === 'ready' ? `${shown.length} game${shown.length === 1 ? '' : 's'} · tap a card to flip it` : ''}</span>
 	</div>
 
@@ -93,11 +110,12 @@
 										     edges and let the strip loop while the card is highlighted -->
 										<div class="track">{#each [0, 1, 2] as k}{#each ps as p}<span class="sl" style:--c={p.color}><img src={heroSplash(p.hero)} alt="" loading="lazy" decoding="async" style:object-position={pos(p.hero)} /></span>{/each}{/each}</div>
 										{#if c.winner === team}<span class="vic">VICTORY</span>{/if}
+										{#if team === 'orange'}<span class="size">{c.side} v {c.side}</span>{/if}
 										<span class="lab {team}"><b>{TEAM[team]}</b><small>{ps.map((p) => p.name).join(' · ')}</small></span>
 									</div>
 									{#if team === 'orange'}
 										<div class="band">
-											<span class="crest">{ICON[c.type]}</span>
+											<span class="crest" title={WIN_LABEL[c.type]}><StatToken kind={WIN_TOKEN[c.type]} size={38} /></span>
 											<span class="mid"><b>{TEAM[c.winner]} win</b>{WIN_LABEL[c.type]}{c.rounds ? ` · R${c.rounds}` : ''}</span>
 											<span class="date">{cardDay(c.at)}<br />{time(c.at)}</span>
 										</div>
@@ -106,8 +124,9 @@
 							</div>
 							<div class="ba" class:s3={c.side >= 3} style:--art="url({heroSplash(c.mvpHero)})" style:--ap={pos(c.mvpHero)}>
 									<div class="bhd">
-										<span class="crest">{ICON[c.type]}</span>
-										<span class="bt"><b>{TEAM[c.winner]} win</b><small>{WIN_LABEL[c.type]}{c.rounds ? ` · round ${c.rounds}` : ''}</small></span>
+										<span class="crest" title={WIN_LABEL[c.type]}><StatToken kind={WIN_TOKEN[c.type]} size={34} /></span>
+										<span class="bt"><b>{TEAM[c.winner]} win</b><small>{WIN_LABEL[c.type]}{c.rounds ? ` · round ${c.rounds}` : ''} · {c.map}</small></span>
+										<span class="size bsz">{c.side} v {c.side}</span>
 									</div>
 									<div class="teams">
 										{#each sides(c) as { team, ps }}
@@ -160,7 +179,7 @@
 	.hint { margin-left: auto; font-size: 13px; color: var(--ink3); }
 	.list { overflow-y: auto; padding: 18px 20px 24px; scrollbar-width: thin; scrollbar-color: #2a3d58 transparent; }
 	.msg { text-align: center; color: var(--ink2); margin-top: 40px; }
-	.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
+	.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
 
 	.tc { perspective: 1000px; aspect-ratio: 5 / 7; cursor: pointer; outline: none; }
 	.tc:focus-visible .in { box-shadow: 0 0 0 3px var(--hi); border-radius: 16px; }
@@ -191,7 +210,13 @@
 	.vic { position: absolute; z-index: 2; font-size: 10px; letter-spacing: 0.08em; background: var(--brass); color: #1b1407; border-radius: 3px; padding: 1px 6px; }
 	.top .vic { top: 8px; left: 8px; } .bot .vic { bottom: 8px; left: 8px; }
 	.band { position: relative; z-index: 3; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 6px 10px; background: linear-gradient(90deg, rgba(239, 125, 34, 0.35), #0b1a2e 35%, #0b1a2e 65%, rgba(47, 127, 230, 0.35)); border-block: 1px solid var(--line); }
-	.crest { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--w); color: var(--w); background: #081426; font-size: 16px; }
+	.crest { display: grid; place-items: center; flex: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6)); }
+	.crest :global(.stk) { width: 38px; height: 38px; }
+	.bhd .crest :global(.stk) { width: 34px; height: 34px; }
+	/* how many a side: a brass plate on the card's top edge and in the scoreboard's head */
+	.size { position: absolute; z-index: 2; top: 8px; right: 8px; padding: 3px 9px; border-radius: 7px; font-size: 15px; letter-spacing: 0.06em; color: #1b1407; background: linear-gradient(180deg, #f4dfa8, #c9a052); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.35); white-space: nowrap; }
+	.size.bsz { position: static; margin-left: auto; font-size: 13px; padding: 2px 8px; }
+	.seg button.tk { display: inline-flex; align-items: center; gap: 6px; padding-left: 8px; }
 	.band .mid { text-align: center; font-size: 11px; color: var(--ink2); line-height: 1.2; }
 	.band .mid b { display: block; font-weight: 400; font-size: 14px; color: var(--w); }
 	.band .date { font-size: 11px; color: var(--ink3); text-align: right; line-height: 1.2; white-space: nowrap; }
@@ -199,8 +224,7 @@
 	.ba { transform: rotateY(180deg); background: #071222; padding: 10px; display: grid; grid-template-rows: auto 1fr auto; gap: 8px; font-size: 13px; isolation: isolate; }
 	.ba::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(7, 18, 34, 0.55), #071222 34%), var(--art) var(--ap) / cover; opacity: 0.9; }
 	.bhd { display: flex; align-items: center; gap: 9px; }
-	.bhd .crest { width: 30px; height: 30px; font-size: 14px; flex: none; }
-	.bt { display: grid; line-height: 1.1; }
+		.bt { display: grid; line-height: 1.1; }
 	.bt b { font-weight: 400; font-size: 17px; color: var(--w); letter-spacing: 0.02em; }
 	.bt small { font-size: 11px; color: var(--ink2); }
 	.teams { display: grid; gap: 6px; align-content: start; overflow: hidden; }
@@ -215,8 +239,8 @@
 	.av { position: relative; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--c); box-shadow: 0 0 0 1px var(--tc); background-color: #0a1626; flex: none; }
 	.lv { position: absolute; right: -6px; bottom: -5px; min-width: 14px; height: 14px; padding: 0 2px; font-size: 9px; line-height: 14px; text-align: center; color: #1b1407; background: linear-gradient(180deg, #f4dfa8, #b8893f); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
 	.nm { display: grid; line-height: 1.1; }
-	.who { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-	.nm small { color: var(--ink3); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.who { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.nm small { color: var(--ink2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.st { display: flex; gap: 4px; font-variant-numeric: tabular-nums; }
 	.st i { font-style: normal; display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: var(--ink); min-width: 0; }
 	.st :global(.stk) { width: 15px; height: 15px; }
@@ -225,7 +249,7 @@
 	.imp { position: absolute; left: 3px; right: 3px; bottom: 0; height: 2px; border-radius: 2px; background: var(--c); transform-origin: left; transform: scaleX(var(--v)); opacity: 0.85; }
 	.mvp { color: #ffd65c; margin-right: 3px; }
 	.pr.star .who { color: var(--hi); }
-	.ba.s3 .nm small { display: none; } .ba.s3 .av { width: 22px; height: 22px; } .ba.s3 .tm { gap: 1px; } .ba.s3 .pr { padding: 1px 3px 3px; }
+	.ba.s3 .nm small { font-size: 11px; } .ba.s3 .av { width: 22px; height: 22px; } .ba.s3 .tm { gap: 1px; } .ba.s3 .pr { padding: 1px 3px 3px; }
 	.ft { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 	.when { font-size: 12px; color: var(--ink3); }
 	.rep { border: 1px solid var(--line); background: rgba(216, 179, 106, 0.14); color: var(--hi); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; white-space: nowrap; min-height: 36px; cursor: pointer; }
@@ -242,18 +266,14 @@
 		.filt { padding: 4px 14px 10px; }
 		.hint { margin-left: 0; width: 100%; }
 		.list { padding: 12px 12px 18px; }
-		.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-		.lab b { font-size: 12px; } .lab small { display: none; }
-		.band { grid-template-columns: auto 1fr; padding: 5px 6px; } .band .date { display: none; }
-		.crest { width: 26px; height: 26px; font-size: 12px; }
-		.ba { padding: 6px; gap: 5px; font-size: 11px; } .nm small { display: none; }
-		.bhd .crest { width: 24px; height: 24px; font-size: 11px; } .bt b { font-size: 14px; } .bt small { font-size: 10px; }
-		.tm { padding: 3px 4px 4px; } .cap { font-size: 9px; }
-		.pr { gap: 4px; } .av, .ba.s3 .av { width: 18px; height: 18px; border-width: 1px; } .lv { min-width: 11px; height: 11px; font-size: 7px; line-height: 11px; right: -5px; bottom: -4px; }
-		.st { gap: 3px; } .st i { font-size: 10px; min-width: 0; gap: 1px; } .st :global(.stk) { width: 12px; height: 12px; } .st :global(.mm) { width: 12px; height: 12px; }
-		.ba.s3 .gd { display: none; } .mins { display: none; } .when { font-size: 10px; }
-		.ba.s3 .teams { gap: 3px; } .ba.s3 .tm { padding: 2px 4px 3px; gap: 0; } .ba.s3 .pr { padding: 0 2px 2px; } .ba.s3 .cap { line-height: 1.1; } .ba.s3 .bhd .crest { width: 20px; height: 20px; } .ba.s3 .bt b { font-size: 13px; }
-		.rep { padding: 5px 10px; font-size: 12px; min-height: 30px; }
+		.grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+		.tc { max-width: 420px; width: 100%; justify-self: center; }
+		/* the filters slide sideways on a phone rather than stacking four rows over the cards */
+		.filt { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+		.filt::-webkit-scrollbar { display: none; }
+		.seg { flex: none; }
+		.seg button { white-space: nowrap; }
+		.hint { display: none; }
 	}
 	@media (prefers-reduced-motion: reduce) { .in { transition: none; } }
 </style>
