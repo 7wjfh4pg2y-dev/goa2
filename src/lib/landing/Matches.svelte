@@ -218,7 +218,8 @@
 	.dd.open .ddb i { transform: rotate(180deg); }
 	.ddb.set { border-color: var(--line); background: rgba(216, 179, 106, 0.18); color: var(--hi); }
 	.ddl { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; min-width: 100%; margin: 0; padding: 4px; list-style: none; border: 1px solid var(--line); border-radius: 12px; background: #0b1a2e; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6); }
-	.dd:nth-child(even) .ddl { left: auto; right: 0; }
+	.ddl { min-width: max(100%, 180px); }
+	.dd:nth-child(n + 3) .ddl { left: auto; right: 0; }
 	.ddl button { width: 100%; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px; border: 0; border-radius: 8px; background: none; color: var(--ink2); font: inherit; font-size: 14px; text-align: left; white-space: nowrap; cursor: pointer; }
 	.ddl button.on { background: rgba(216, 179, 106, 0.18); color: var(--hi); }
 	.hint { margin-left: auto; font-size: 13px; color: var(--ink3); }
@@ -319,9 +320,14 @@
 		.list { padding: 12px 12px 18px; }
 		.grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
 		.tc { max-width: 420px; width: 100%; justify-self: center; }
-		/* phones: four dropdowns in a 2 × 2 grid instead of the button rows */
+		/* phones: four small dropdowns on one row instead of the button rows */
 		.filt .seg { display: none; }
-		.dds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+		.dds { display: flex; gap: 5px; width: 100%; }
+		/* fixed shares sized to the default labels, so a longer pick ellipsizes instead of shifting the row */
+		.dd { flex: 1.1 1 0; } .dd:nth-child(1) { flex-grow: 0.62; } .dd:nth-child(3) { flex-grow: 1.18; } .dd:nth-child(4) { flex-grow: 0.92; }
+		.ddb { min-height: 32px; padding: 4px 6px 4px 8px; gap: 3px; font-size: 11px; }
+		.ddb i { font-size: 9px; }
+		.ddb :global(.stk) { width: 14px; height: 14px; }
 		.hint { display: none; }
 	}
 	@media (prefers-reduced-motion: reduce) { .in { transition: none; } }
