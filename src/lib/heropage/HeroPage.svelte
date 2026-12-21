@@ -733,10 +733,16 @@
 		.opt .side { grid-row: 3; min-height: 0; overflow: visible; }
 		.opt .opcard { position: relative; inset: auto; }
 		.opt .opcard .opinfo { overflow: visible; }
-		.strip { grid-row: 4; min-height: 260px; }
+		/* the page scrolls: the strip is as tall as what it holds (an overflow-hidden grid item in an auto row was
+		   squeezed to its min-height and cut off Matchups and the Record) */
+		.strip { grid-row: 4; min-height: max-content; overflow: visible; }
+		.side { min-height: max-content; }
+		.gcells { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+		.gleg { flex-wrap: wrap; justify-content: flex-start; gap: 4px 12px; }
+		/* the whole starting hand in view: three cards a row, as wide as the panel allows */
+		.spread { --ch: calc((100vw - 92px) / 3 * 1664 / 1192); flex-wrap: wrap; justify-content: center; overflow: visible; }
 		.ov { position: relative; grid-template-columns: 1fr; }
 		.col.hand { container-type: normal; }
-		.spread { --ch: 150px; overflow-x: auto; }
 		.col.gcol { width: auto; }
 		.id { left: 16px; top: 16px; width: calc(100% - 32px); }
 		.guide.onart { display: none; }
