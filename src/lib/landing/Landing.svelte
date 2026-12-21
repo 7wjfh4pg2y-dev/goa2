@@ -367,9 +367,10 @@
 	.fz { position: absolute; inset: 0; animation: fzin 0.6s ease-out; }
 	@keyframes fzin { from { opacity: 0; } }
 	@keyframes kb { from { transform: scale(1.12); } to { transform: scale(1.02); } }
-	/* portrait phones: the strips are narrow, so the same push-in hardly showed — a deeper zoom with a slow rise */
-	.mobile .kz { transform: scale(1.4) translateY(4%); animation: kbm 12s cubic-bezier(0.3, 0, 0.4, 1) forwards; }
-	@keyframes kbm { from { transform: scale(1.4) translateY(4%); } to { transform: scale(1.04) translateY(-1%); } }
+	/* portrait phones: the strips are narrow, so the same push-in hardly showed — a deeper zoom with a slow rise (1.18 at most:
+	   the paintings are only 720 px tall, and 1.4 was soft / pixelly on a phone) */
+	.mobile .kz { transform: scale(1.18) translateY(3%); animation: kbm 12s cubic-bezier(0.3, 0, 0.4, 1) forwards; }
+	@keyframes kbm { from { transform: scale(1.18) translateY(3%); } to { transform: scale(1.02) translateY(-1%); } }
 		.vac { position: absolute; top: 0; bottom: 0; left: -45%; right: -45%; transform: skewX(var(--sk)); background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 30%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 26%, #061526), #03101e 75%); display: flex; align-items: center; justify-content: center; padding-bottom: 16vh; padding-left: var(--pl, 0px); padding-right: var(--pr, 0px); }
 	.vac.taken { background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 42%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 34%, #061526), #03101e 75%); }
 	.vin { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 0 8px; max-width: 100%; }
