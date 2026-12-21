@@ -17,9 +17,7 @@
 
 	/** too short for two rows (a 3 v 3 card on a wide screen): rounds and medals share one row */
 	let h = 0
-	/** the win token on the last round says how the game was won (hover; a tap on touch screens) */
-	let showWin = false
-	let byMouse = false, wasOn = false
+	/** the win token on the last round says how the game was won (its tooltip) */
 	$: loser = (winner === 'orange' ? 'blue' : 'orange') as Team
 	$: winWhy = ({ throne: `The ${TEAM[winner]} pushed into the ${TEAM_ADJ[loser]} Throne`, final: `The ${TEAM[winner]} won the Final Push — the last wave`, life: `The ${TEAM[loser]} ran out of Life`, other: `The ${TEAM[loser]} forfeited` } as Record<WinType, string>)[type]
 	$: winText = `${WIN_LABEL[type]}: ${winWhy}`
@@ -75,7 +73,7 @@
 						<div class="rd" title={tip(story, i)}>
 							<span class="hw">
 								<b class="lf o" class:out={r.life?.orange === 0} class:dn={lostLife(story, i, 'orange') > 0}>{r.life?.orange ?? ''}</b>
-								{#if last}<span class="end" class:on={showWin} role="button" tabindex="0" aria-label={winText} title={winText} on:pointerenter={(e) => e.pointerType === 'mouse' && (showWin = true)} on:pointerleave={(e) => e.pointerType === 'mouse' && (showWin = false)} on:focus={() => (showWin = true)} on:blur={() => (showWin = false)} on:pointerdown={(e) => { byMouse = e.pointerType === 'mouse'; wasOn = showWin }} on:click|stopPropagation={() => { if (!byMouse) showWin = !wasOn }} on:keydown|stopPropagation={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), (showWin = !showWin))}><StatToken kind={WIN_TOKEN[type]} size={30} /></span>
+								{#if last}<span class="end" title={winText}><StatToken kind={WIN_TOKEN[type]} size={30} /></span>
 								{:else}
 <svg class="hx" viewBox="-17 -17 34 34" aria-hidden="true">
 									<path d={HEX} class="hf {tm ?? 'none'}" />
@@ -107,7 +105,6 @@
 {/snippet}
 
 <div class="ms" class:one bind:clientHeight={h}>
-	{#if showWin}<span class="wtip {winner}" role="status"><StatToken kind={WIN_TOKEN[type]} size={30} /><span><b>{WIN_LABEL[type]}</b>{winWhy}</span></span>{/if}
 	{#if one && story?.length && moments.length}
 		<div class="sw"><span class="hn l">‹</span>
 			<div class="sc" use:side><div class="row">{@render rounds(story)}<span class="div"></span>{@render medals()}</div></div>
@@ -147,18 +144,7 @@
 	.hf.orange { fill: #ef7d22; stroke: #d8b36a; } .hf.blue { fill: #2f7fe6; stroke: #d8b36a; }
 	.end { display: grid; place-items: center; width: 30px; height: 30px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6)); }
 	.end :global(.stk) { width: 30px; height: 30px; }
-	.end { cursor: help; border-radius: 50%; outline: none; transition: transform 0.15s; }
-	.end.on, .end:focus-visible { transform: scale(1.12); }
-	.end:focus-visible { box-shadow: 0 0 0 2px #f4dfa8; }
-	/* how the game was won: a brass plate over the top of the story while the token is hovered / tapped */
-	.wtip { position: absolute; z-index: 3; inset: 3px 0; display: flex; align-items: center; justify-content: center; gap: 9px; padding: 4px 10px; border-radius: 10px; border: 1px solid rgba(216, 179, 106, 0.7); background: #0b1a2e; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.7); pointer-events: none; animation: wtin 0.15s ease-out both; }
-	.wtip span { display: grid; line-height: 1.2; font-size: 12px; color: #d5dce6; min-width: 0; }
-	.wtip b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-	.wtip span { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-	.wtip b { font-weight: 400; font-size: 15px; }
-	.wtip.orange b { color: #ff9a45; } .wtip.blue b { color: #5ea6ff; }
-	.wtip :global(.stk) { flex: none; }
-	@keyframes wtin { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+	.end { cursor: help; }
 	.hin { fill: none; stroke: rgba(255, 255, 255, 0.18); }
 	.sym { fill: #fff; } .sym.st { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; } .sym.thin { stroke-width: 1.7; }
 	.num { font: 11px 'Modesto Poster', serif; fill: #8f9ab0; text-anchor: middle; }
