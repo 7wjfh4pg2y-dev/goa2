@@ -341,11 +341,11 @@
 
 <style>
 	.landing {
-		--or: #ef7d22; --bl: #2f7fe6; --brass: #d8b36a; --brass-hi: #f4dfa8; --ink: #eef2f7; --ink2: #aab6c6; --ink3: #7d8aa0;
+		--or: #ef7d22; --bl: #2f7fe6; --brass: #d8b36a; --brass-hi: #f4dfa8; --ink: #eef2f7; --ink2: #f1e4c4; --ink3: #e2c07a; /* parchment + gold, not grey (2026-12-21, the user: grey blended into the paintings) */
 		--live: #f4c96a; --open: #5fd3b0; --hair: rgba(255, 255, 255, 0.1); --line: rgba(216, 179, 106, 0.45);
 		--sk: 10deg;
 		position: fixed; inset: 0; z-index: 3; overflow: hidden; background: #02070e; color: var(--ink);
-		font-family: inherit;
+		font-family: inherit; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.55);
 	}
 	.landing.mobile { --sk: 3deg; }
 	button { font: inherit; color: inherit; }
