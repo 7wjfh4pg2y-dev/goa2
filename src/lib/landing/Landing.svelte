@@ -211,7 +211,7 @@
 					<div class="s" class:empty={!s.hero} class:last={k === shown.seats.length - 1} style:left="calc({b.left} - {pl}px)" style:width="calc({b.width} + {pl + pr}px)" style:--pl="{pl}px" style:--pr="{pr}px" style:--c={s.color} style:--tc={TEAM_HEX[s.team]} in:stripIn|global={{ k, skip: still }}>
 						{#if s.hero}
 							{@const ab = artBox(s.hero, k, shown.seats.length, W, H, ext, ang, ars[s.hero])}
-							<span class="kb" style:--fx={faceX(s.hero)} style:--fy={faceAt(faceY(s.hero), W, H)}><img src={heroSplash(s.hero)} alt="" style:left={ab?.left} style:top={ab?.top} style:height={ab?.h} on:load={(e) => s.hero && gotAr(s.hero, e)} /></span>
+							<span class="kb" style:--fx={faceX(s.hero)} style:--fy={faceAt(faceY(s.hero), W, H)}><span class="kz"><img src={heroSplash(s.hero)} alt="" style:left={ab?.left} style:top={ab?.top} style:height={ab?.h} on:load={(e) => s.hero && gotAr(s.hero, e)} /></span></span>
 							{#if shown.kind === 'replay' && s.name}
 								<span class="pcap">
 									<b style:color={s.color} use:fit={W}>{s.name}</b>{#if s.also?.length}<small class="also" use:fit={W}>with {s.also.join(' & ')}</small>{/if}<small use:fit={W}>{heroById(s.hero)?.name ?? ''}</small>
@@ -356,8 +356,11 @@
 	.s::after { content: ''; position: absolute; inset: 0; border-left: 4px solid var(--tc); border-right: 4px solid var(--tc); box-shadow: inset 2px 0 0 var(--c), inset -2px 0 0 var(--c); pointer-events: none; }
 	/* phones: the panels are narrow, so the edges are hairlines (the art shows) */
 	.mobile .s::after { border-left-width: 1.5px; border-right-width: 1.5px; box-shadow: inset 1px 0 0 var(--c), inset -1px 0 0 var(--c); }
-	.kb { position: absolute; top: 0; bottom: 0; left: var(--pl, 0px); right: var(--pr, 0px); transform: skewX(var(--sk)) scale(1.12); transform-origin: calc(50%) calc(var(--fy) * 100%); animation: kb 14s linear forwards; }
-	@keyframes kb { to { transform: skewX(var(--sk)) scale(1.02); } }
+	/* the slow push-in: the slant stays on .kb, the zoom runs on .kz — no var() inside the keyframes (iPhone Safari froze
+	   the animation when --sk changed after it started, i.e. on portrait phones, where .mobile sets it) */
+	.kb { position: absolute; top: 0; bottom: 0; left: var(--pl, 0px); right: var(--pr, 0px); transform: skewX(var(--sk)); }
+	.kz { position: absolute; inset: 0; transform: scale(1.12); transform-origin: 50% calc(var(--fy) * 100%); animation: kb 14s linear forwards; }
+	@keyframes kb { from { transform: scale(1.12); } to { transform: scale(1.02); } }
 	.kb img { position: absolute; top: 0; left: 0; height: 100%; width: auto; max-width: none; filter: brightness(0.82) saturate(0.95); }
 	.vac { position: absolute; top: 0; bottom: 0; left: -45%; right: -45%; transform: skewX(var(--sk)); background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 30%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 26%, #061526), #03101e 75%); display: flex; align-items: center; justify-content: center; padding-bottom: 16vh; padding-left: var(--pl, 0px); padding-right: var(--pr, 0px); }
 	.vac.taken { background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 42%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 34%, #061526), #03101e 75%); }
@@ -515,6 +518,6 @@
 		.nav .main { flex-basis: auto; padding: 8px 28px; font-size: 17px; }
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.kb, .halo, .hint, .k .glow { animation: none; }
+		.kz, .halo, .hint, .k .glow { animation: none; }
 	}
 </style>
