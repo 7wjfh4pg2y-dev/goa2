@@ -20,6 +20,7 @@
 	import { preloadCardArt, prewarm } from '$lib/cards/render';
 	import { onSide, turnCards, CARD_HEX, LANES, SIZES, MINION_PREFS, GUIDE_TAGS, type Opening, type HeroGuide, type Side } from '$lib/openings';
 	import { guideFor } from './guide';
+	import StatToken from '$lib/landing/StatToken.svelte';
 	import type { HeroMatchups, Matchup } from '$lib/hallstats';
 	import type { HeroAgg } from '$lib/league';
 	import { globalOf, globalWin, sharePct, GLOBAL_AS_OF, GLOBAL_TAG, type GlobalVs } from '$lib/globalstats';
@@ -250,7 +251,7 @@
 				<div class="gcell wide">
 					<div class="gl2"><span>Victory types</span><small>% of wins</small></div>
 					<div class="gstk" class:none={!wonN} title="Wins by win type">{#each view.won as n, k (k)}{#if n}<i class="w{k}" style="flex:{n}" title={k === 3 ? 'Forfeit: the enemy team gave up (Wave Push / Forfeit)' : ''}>{wp[k]}%</i>{/if}{/each}</div>
-					<div class="gleg"><span><i class="w0"></i>♛ Throne Capture</span><span><i class="w1"></i>⚑ Final push</span><span><i class="w2"></i>☠ Kill victory</span><span title="The enemy team gave up (Wave Push / Forfeit)"><i class="w3"></i>⚐ Forfeit</span></div>
+					<div class="gleg"><span><StatToken kind="throne" size={16} />Throne Capture</span><span><StatToken kind="final" size={16} />Final push</span><span><StatToken kind="killwin" size={16} />Kill victory</span><span title="The enemy team gave up (Wave Push / Forfeit)"><StatToken kind="forfeit" size={16} />Forfeit</span></div>
 				</div>
 			</div>
 		</div>
@@ -487,14 +488,14 @@
 	.gsm { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--ink-3); }
 	.gstk { display: flex; height: 16px; border-radius: 4px; overflow: hidden; }
 	.gstk i { display: grid; place-items: center; min-width: 0; overflow: hidden; white-space: nowrap; font-style: normal; font-size: 10.5px; color: #fff; }
-	.gstk .w0, .gleg .w0 { background: #c99512; }
-	.gstk .w1, .gleg .w1 { background: #3a7fe0; }
-	.gstk .w2, .gleg .w2 { background: #d9434e; }
-	.gstk .w3, .gleg .w3 { background: #6f7a8c; }
+	.gstk .w0 { background: #8a4fd0; }
+	.gstk .w1 { background: #1f9e74; }
+	.gstk .w2 { background: #c75d2a; }
+	.gstk .w3 { background: #6f7a8c; }
 	.gstk.none, .gsplit.none { background: rgba(255, 255, 255, 0.08); }
 	.gleg { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; font-size: 11px; color: var(--ink-3); }
 	.gleg span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-	.gleg i { width: 8px; height: 8px; border-radius: 2px; }
+	.gleg :global(.stk) { flex: none; }
 
 	/* openings: the board and its controls */
 	.bctl { position: absolute; left: 12px; top: 12px; display: flex; gap: 8px; z-index: 2; }

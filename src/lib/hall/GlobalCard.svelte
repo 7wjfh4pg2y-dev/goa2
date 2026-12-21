@@ -3,12 +3,13 @@
 	// win rate, hero impact (+ its 95% interval), the site's tag, how its games ended / were won, and its best
 	// teammates, best matchups and counters.
 	import { heroById, portraitCss } from '$lib/heroes';
+	import StatToken from '$lib/landing/StatToken.svelte';
 	import { GLOBAL_AS_OF, GLOBAL_TAG, globalGames, globalWin, sharePct, type GlobalHero, type GlobalVs } from '$lib/globalstats';
 
 	export let g: GlobalHero;
 	export let onHero: (id: string) => void = () => {};
 
-	const TYPES = [['throne', 'Throne Capture', '♛'], ['final', 'Final push', '⚑'], ['life', 'Kill victory', '☠']] as const;
+	const TYPES = [['throne', 'Throne Capture', 'throne'], ['final', 'Final push', 'final'], ['life', 'Kill victory', 'killwin']] as const;
 	const sgn = (n: number) => `${n > 0 ? '+' : ''}${n}`;
 	$: total = globalGames(g);
 	$: wr = globalWin(g);
@@ -33,9 +34,9 @@
 		</div>
 		<div class="blk">
 			<div class="kv2"><span>Victory types</span><small>% of games · % of wins</small></div>
-			<div class="stk" title="Games by type">{#each TYPES as [k, l, ic], i (k)}{#if g.games[i]}<i class="t-{k}" style="flex:{g.games[i]}" title="{l}: {gp[i]}% of games">{ic} {gp[i]}%</i>{/if}{/each}</div>
-			{#if wonAll}<div class="stk" title="Wins by type">{#each TYPES as [k, l, ic], i (k)}{#if g.won[i]}<i class="t-{k}" style="flex:{g.won[i]}" title="{l}: {wp[i]}% of wins">{ic} {wp[i]}%</i>{/if}{/each}</div>{/if}
-			<div class="sm"><span>Games{wonAll ? ' · wins' : ''}</span><span>♛ Throne Capture · ⚑ Final push · ☠ Kill victory</span></div>
+			<div class="stk" title="Games by type">{#each TYPES as [k, l], i (k)}{#if g.games[i]}<i class="t-{k}" style="flex:{g.games[i]}" title="{l}: {gp[i]}% of games">{gp[i]}%</i>{/if}{/each}</div>
+			{#if wonAll}<div class="stk" title="Wins by type">{#each TYPES as [k, l], i (k)}{#if g.won[i]}<i class="t-{k}" style="flex:{g.won[i]}" title="{l}: {wp[i]}% of wins">{wp[i]}%</i>{/if}{/each}</div>{/if}
+			<div class="sm"><span>Games{wonAll ? ' · wins' : ''}</span><span class="tleg">{#each TYPES as [k, l, tok] (k)}<span><StatToken kind={tok} size={14} />{l}</span>{/each}</span></div>
 		</div>
 	</div>
 	<div class="vs">
@@ -77,7 +78,9 @@
 	.sm { display: flex; justify-content: space-between; gap: 6px; font-size: 11.5px; color: var(--mu); font-variant-numeric: tabular-nums; }
 	.stk { display: flex; height: 20px; border-radius: 4px; overflow: hidden; }
 	.stk i { display: grid; place-items: center; min-width: 0; overflow: hidden; white-space: nowrap; font-style: normal; font-size: 11.5px; font-weight: 700; color: #fff; }
-	.t-throne { background: #d9a514; } .t-final { background: #3a7fe0; } .t-life { background: #d9434e; }
+	.t-throne { background: #8a4fd0; } .t-final { background: #1f9e74; } .t-life { background: #c75d2a; }
+	.tleg { display: inline-flex; flex-wrap: wrap; gap: 2px 10px; }
+	.tleg span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 	.vs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
 	.vrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 	.vh { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border: 0; border-radius: 8px; background: var(--p3); color: inherit; cursor: pointer; min-width: 0; }
