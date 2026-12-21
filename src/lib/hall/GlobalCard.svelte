@@ -8,7 +8,7 @@
 	export let g: GlobalHero;
 	export let onHero: (id: string) => void = () => {};
 
-	const TYPES = [['throne', 'Throne', '♛'], ['final', 'Final push', '⚑'], ['life', 'Kill victory', '☠']] as const;
+	const TYPES = [['throne', 'Throne Capture', '♛'], ['final', 'Final push', '⚑'], ['life', 'Kill victory', '☠']] as const;
 	const sgn = (n: number) => `${n > 0 ? '+' : ''}${n}`;
 	$: total = globalGames(g);
 	$: wr = globalWin(g);
@@ -35,7 +35,7 @@
 			<div class="kv2"><span>Victory types</span><small>% of games · % of wins</small></div>
 			<div class="stk" title="Games by type">{#each TYPES as [k, l, ic], i (k)}{#if g.games[i]}<i class="t-{k}" style="flex:{g.games[i]}" title="{l}: {gp[i]}% of games">{ic} {gp[i]}%</i>{/if}{/each}</div>
 			{#if wonAll}<div class="stk" title="Wins by type">{#each TYPES as [k, l, ic], i (k)}{#if g.won[i]}<i class="t-{k}" style="flex:{g.won[i]}" title="{l}: {wp[i]}% of wins">{ic} {wp[i]}%</i>{/if}{/each}</div>{/if}
-			<div class="sm"><span>Games{wonAll ? ' · wins' : ''}</span><span>♛ Throne · ⚑ Final push · ☠ Kill victory</span></div>
+			<div class="sm"><span>Games{wonAll ? ' · wins' : ''}</span><span>♛ Throne Capture · ⚑ Final push · ☠ Kill victory</span></div>
 		</div>
 	</div>
 	<div class="vs">
