@@ -743,7 +743,7 @@
 		   squeezed to its min-height and cut off Matchups and the Record) */
 		.strip { grid-row: 4; min-height: max-content; overflow: visible; }
 		.gcells { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-		.gleg { flex-wrap: wrap; justify-content: flex-start; gap: 4px 12px; }
+		.gleg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
 		/* the whole starting hand in view: three cards a row, as wide as the panel allows */
 		.spread { --ch: min(calc((100vw - 92px) / 3 * 1664 / 1192), 190px); flex-wrap: wrap; justify-content: center; overflow: visible; }
 		.ov { position: relative; grid-template-columns: 1fr; }
