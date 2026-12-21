@@ -69,16 +69,18 @@ export function bySeat<T extends Record<string, any> | null | undefined>(data: T
 			for (const [k, v] of Object.entries(sn.cards as Rec)) { const o = to(k) as string; if (!(o in cards) || o === k) cards[o] = v }
 			return { ...sn, cards }
 		})
+	// per-player maps (a shot's hands / discards): the seat owner's entry wins, else the last one seen
+	const byOwner = (m: Rec) => { const o: Rec = {}; for (const [k, v] of Object.entries(m)) { const key = to(k) as string; if (!(key in o) || key === k) o[key] = v } return o }
 	if (Array.isArray(data.shots))
 		out.shots = data.shots.map((sh: Rec) => {
 			const p: Rec = {}
 			for (const [k, v] of Object.entries((sh.p ?? {}) as Rec)) p[to(k) as string] = v
-			return { ...sh, p, ...(sh.pid != null ? { pid: to(sh.pid) } : {}) }
+			return { ...sh, p, ...(sh.pid != null ? { pid: to(sh.pid) } : {}), ...(sh.h ? { h: byOwner(sh.h as Rec) } : {}), ...(sh.d ? { d: byOwner(sh.d as Rec) } : {}) }
 		})
 	if (data.bcur && typeof data.bcur === 'object') {
 		const p: Rec = {}
 		for (const [k, v] of Object.entries((data.bcur.p ?? {}) as Rec)) p[to(k) as string] = v
-		out.bcur = { ...data.bcur, p, ...(data.bcur.pid != null ? { pid: to(data.bcur.pid) } : {}) }
+		out.bcur = { ...data.bcur, p, ...(data.bcur.pid != null ? { pid: to(data.bcur.pid) } : {}), ...(data.bcur.h ? { h: byOwner(data.bcur.h) } : {}), ...(data.bcur.d ? { d: byOwner(data.bcur.d) } : {}) }
 	}
 	if (data.pcs && typeof data.pcs === 'object') {
 		const pcs: Rec = {}

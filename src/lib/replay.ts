@@ -38,7 +38,7 @@ export type Step = {
 	came: string[]
 	gone: { id: string; hex: string }[]
 	/** attacks / forced discards that ended this step: attacker → target, and how */
-	clashes: { by: string; v: string; out: string; kind: string }[]
+	clashes: { by: string; v: string; out: string; kind: string; disc?: boolean }[]
 	/** heroes defeated this step (their last hex) */
 	fell: { id: string; hex: string }[]
 	items: ActItem[]
@@ -114,7 +114,7 @@ export function replayOf(data: Data): Replay | null {
 			for (const [id, hex] of Object.entries(p)) { const was = prev[id]; if (!was) came.push(id); else if (was !== hex) moved.push({ id, from: was, to: hex }) }
 			for (const [id, hex] of Object.entries(prev)) if (!(id in p)) gone.push({ id, hex })
 		}
-		const clashes = (a.events as GameEvent[]).flatMap((e) => (e.k === 'clash' && e.out !== 'cancel' ? [{ by: e.by, v: e.v, out: e.out, kind: e.kind }] : []))
+		const clashes = (a.events as GameEvent[]).flatMap((e) => (e.k === 'clash' && e.out !== 'cancel' ? [{ by: e.by, v: e.v, out: e.out, kind: e.kind, ...(e.disc ? { disc: true } : {}) }] : []))
 		const fell = (a.events as GameEvent[]).flatMap((e) => (e.k === 'hero' ? [{ id: e.v, hex: prev[e.v] ?? p[e.v] ?? '' }] : [])).filter((x) => x.hex)
 		const kind = kindOf(a)
 		steps.push({

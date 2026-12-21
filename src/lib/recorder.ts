@@ -61,7 +61,9 @@ export type PieceTag = { k: 'hero' | 'minion' | 'token'; tm: string; ro?: string
  *  acting (its index in the turn order; the order's length = everyone has acted), 90 = the minion battle,
  *  91 = the level-up step. `pid` / `card` = whose card acted (index into heroCards). `at` = when the segment
  *  began (this browser's clock); `p` = every piece's hex. A play-by-play diffs one shot against the one before. */
-export type BoardShot = { r: number; t: number; i: number; pid: string | null; card: number | null; at: number; p: Record<string, string> }
+export type BoardShot = { r: number; t: number; i: number; pid: string | null; card: number | null; at: number; p: Record<string, string>
+	/** each player's hand and discard pile at the segment's end (since 2026-12-21; the replay's Cards tab) */
+	h?: Record<string, number[]>; d?: Record<string, number[]> }
 export const SEG_BATTLE = 90
 export const SEG_LEVEL = 91
 
@@ -330,17 +332,20 @@ function trackBoard(out: Journal, j: Journal, s: MatchState): boolean {
 	const seg = segOf(s)
 	const cur = j.bcur
 	const samePos = (a: Record<string, string>) => { const k = Object.keys(a); return k.length === Object.keys(p).length && k.every((id) => a[id] === p[id]) }
-	if (!cur) { out.bcur = { ...seg, at: Date.now(), p }; return true }
+	const h: Record<string, number[]> = {}, d: Record<string, number[]> = {}
+	for (const [pid, c] of Object.entries(s.cards ?? {})) { h[pid] = [...(c.hand ?? [])]; d[pid] = [...(c.discard ?? [])] }
+	const sameCards = (x: BoardShot) => JSON.stringify(x.h ?? null) === JSON.stringify(h) && JSON.stringify(x.d ?? null) === JSON.stringify(d)
+	if (!cur) { out.bcur = { ...seg, at: Date.now(), p, h, d }; return true }
 	if (cur.r !== seg.r || cur.t !== seg.t || cur.i !== seg.i) {
 		const back = cur.r === seg.r && cur.t === seg.t && cur.i > seg.i // an undo stepped back inside the turn
 		let shots = j.shots.filter((x) => !(x.r === seg.r && x.t === seg.t && x.i >= seg.i))
 		if (!back) shots = [...shots, cur]
 		out.shots = shots
-		out.bcur = { ...seg, at: Date.now(), p }
+		out.bcur = { ...seg, at: Date.now(), p, h, d }
 		return true
 	}
-	if (!samePos(cur.p) || (seg.pid && seg.pid !== cur.pid) || (seg.card != null && seg.card !== cur.card)) {
-		out.bcur = { ...cur, p, pid: seg.pid ?? cur.pid, card: seg.card ?? cur.card }
+	if (!samePos(cur.p) || !sameCards(cur) || (seg.pid && seg.pid !== cur.pid) || (seg.card != null && seg.card !== cur.card)) {
+		out.bcur = { ...cur, p, h, d, pid: seg.pid ?? cur.pid, card: seg.card ?? cur.card }
 		changed = true
 	}
 	return changed

@@ -16,6 +16,8 @@
 	import ReplayIcons from '$lib/rewatch/ReplayIcons.svelte';
 	import { ICON_CREDIT } from '$lib/rewatch/iconPaths';
 	import { buildAt, picksOf, treeOf, type Moment } from '$lib/rewatch/build';
+	import { cardsAt, type Cards } from '$lib/rewatch/hands';
+	import type { GameEvent } from '$lib/recorder';
 	import StatBubbles from '$lib/hud2/StatBubbles.svelte';
 	import MiniTree from '$lib/rewatch/MiniTree.svelte';
 	import Summary from '$lib/rewatch/Summary.svelte';
@@ -222,6 +224,21 @@
 		return { hero: P[pid].hero, level: b?.lv ?? 1, coins: 0, hand: b?.keep ?? [], turns: [null, null, null, null], pending: null, discard: [], removed: [], upgrade: b?.up ?? [], items: {}, ultimate: !!b?.ult } as PlayerCardState;
 	}
 	const toggleOpen = (pid: string) => (open = open === pid ? null : pid);
+	// each player's cards after the step (the hand, this round's turns, the discard pile): a count on their face in the
+	// tally, the Cards tab of their card, and why a fallen hero didn't defend (a tester's ask: replays for analysis)
+	let ptab: 'up' | 'cards' = 'up';
+	const evBy: Record<string, GameEvent[]> = Object.fromEntries(pids.map((p) => [p, ((w.data.ev ?? []) as GameEvent[]).filter((e) => 'by' in e && e.by === p)]));
+	const shotsD = (w.data.shots ?? []) as { h?: Record<string, number[]>; d?: Record<string, number[]> }[];
+	const segAt = (s: Step) => (w.rp.st.acts[s.n]?.i ?? -1) as number;
+	function handOf(pid: string, s: Step): Cards {
+		const round = w.played[s.r] ?? {};
+		const played = Object.fromEntries(Object.entries(round).map(([t, m]) => [t, m?.[pid] ?? null]));
+		const sh = shotsD[s.n];
+		return cardsAt({ hero: P[pid].hero, builds: builds[pid], ev: evBy[pid], played, r: s.r, t: s.t, kind: s.kind, seg: segAt(s),
+			now: s.order.find((o) => o.pid === pid)?.card ?? round[s.t]?.[pid] ?? null, shotHand: sh?.h?.[pid] ?? null, shotDisc: sh?.d?.[pid] ?? null });
+	}
+	$: hands = Object.fromEntries(pids.map((p) => [p, handOf(p, step)])) as Record<string, Cards>;
+	const WHY: Record<string, string> = { attack: 'Defence', force: 'Forced' };
 
 	// ── the end: the summary (who won, everyone's numbers, the MVP, moments to jump back to) ──
 	let sumOpen = false;
@@ -253,10 +270,10 @@
 	$: actor = step.card?.pid ?? null;
 	// the line: who did what this step, shortest first-said
 	$: what = whatOf(at);
-	function whatOf(n: number): { text: string; kind: '' | 'kill' | 'push' | 'block'; icon?: string; wave?: 'orange' | 'blue' } {
+	function whatOf(n: number): { text: string; kind: '' | 'kill' | 'push' | 'block'; icon?: string; wave?: 'orange' | 'blue'; why?: string } {
 		const s = steps[n];
 		const k = h.kills.find((x) => x.step === n);
-		if (k) return { text: `Defeats ${P[k.v]?.name ?? ''} (${heroName(k.v)})${h.kills[0] === k ? ' · first blood' : ''}`, kind: 'kill', icon: 'skull' };
+		if (k) return { text: `Defeats ${P[k.v]?.name ?? ''} (${heroName(k.v)})${h.kills[0] === k ? ' · first blood' : ''}`, kind: 'kill', icon: 'skull', why: fallWhy(k.v, s) };
 		const pu = h.pushes.find((x) => x.step === n);
 		if (pu) return { text: `The ${pu.winner === 'orange' ? 'Atlanteans' : 'Titans'} push to ${LANE_WORD[pu.to] ?? 'the throne'}`, kind: 'push', wave: pu.winner };
 		if (s.kind === 'plan') return { text: 'Everyone chooses a card', kind: '' };
@@ -271,6 +288,18 @@
 		if (mk > 0) return { text: `Defeats ${mk === 1 ? 'a minion' : `${mk} minions`}`, kind: '' };
 		if (s.moved.some((m) => m.id === pid)) return { text: 'Moves', kind: '' };
 		return { text: 'Plays the card', kind: '' };
+	}
+	/** why a fallen hero didn't hold: defended and still fell, chose not to, or had nothing to defend with */
+	function fallWhy(v: string, s: Step): string {
+		const cl = s.clashes.find((c) => c.v === v && c.out === 'died');
+		if (!cl) return '';
+		const seg = segAt(s);
+		const dc = evBy[v]?.find((e) => e.k === 'disc' && e.r === s.r && e.t === s.t && e.i === seg && e.why !== '') as { card: number } | undefined;
+		const word = cl.kind === 'force' ? 'discard' : 'defend';
+		if (dc) return `${P[v]?.name ?? ''} defended with ${cardFor(v, dc.card)?.name ?? 'a card'} — and still fell`;
+		if (cl.disc) return `${P[v]?.name ?? ''} defended — and still fell`;
+		const left = handOf(v, s).hand.length;
+		return left ? `${P[v]?.name ?? ''} chose not to ${word} · ${left} card${left === 1 ? '' : 's'} in hand` : `${P[v]?.name ?? ''} had no cards in hand to ${word} with`;
 	}
 	let big: { hero: string; card: NonNullable<ReturnType<typeof cardFor>> } | null = null;
 	function read(pid: string, idx: number | null) { const c = cardFor(pid, idx); if (c) { pause(); big = { hero: P[pid].hero, card: c }; } }
@@ -344,7 +373,7 @@
 				{#each teamPids[tm as 'orange' | 'blue'] as pid (pid)}
 					{@const r = rows[pid]}
 					<div class="r" class:on={pid === actor} class:sel={open === pid} role="button" tabindex="0" title="{P[pid].name}'s upgrades" on:click={() => toggleOpen(pid)} on:keydown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleOpen(pid)}>
-						<span class="fc" style="{portraitCss(P[pid].hero)}; --pc:{pcolor(pid)}"></span>
+						<span class="fc" style="{portraitCss(P[pid].hero)}; --pc:{pcolor(pid)}"><span class="hn" class:z={!hands[pid]?.hand.length} title="Cards in hand">{hands[pid]?.hand.length ?? 0}</span></span>
 						<span class="nm">{P[pid].name}</span>
 						<span class="tree"><MiniTree tree={trees[pid] ?? null} h={20} /></span>
 						<span class="x lv" class:chg={flash.has(`${pid}:lv`)}>{r.lv}</span>
@@ -361,12 +390,41 @@
 	{#if open && P[open]}
 		{@const pid = open}
 		{@const tr = trees[pid]}
-		<div class="pc" style:--tc={teamHex(pid)} style:top={phone ? `${inset.t - 2}px` : null}>
+		<div class="pc" style:--tc={teamHex(pid)} style:top={phone ? `${inset.t - 2}px` : null} style:max-height={phone ? `calc(100dvh - ${inset.t + 100}px)` : null}>
 			<div class="pch">
 				<span class="fc" style="{portraitCss(P[pid].hero)}; --pc:{pcolor(pid)}"></span>
 				<span class="pcn"><b>{P[pid].name}</b><em>{heroName(pid)} · Level {tr?.lv ?? 1}</em></span>
 				<button class="pcx" on:click={() => (open = null)} aria-label="Close">×</button>
 			</div>
+			<div class="ptabs" role="tablist">
+				<button role="tab" aria-selected={ptab === 'up'} class:on={ptab === 'up'} on:click={() => (ptab = 'up')}>Upgrades</button>
+				<button role="tab" aria-selected={ptab === 'cards'} class:on={ptab === 'cards'} on:click={() => (ptab = 'cards')}>Cards</button>
+			</div>
+			{#if ptab === 'cards'}
+				{@const cs = hands[pid]}
+				{#if cs}
+					<div class="cds">
+						<div class="cl"><b>Hand</b> · {cs.hand.length}{#if cs.back}<span class="cn">all back in hand</span>{:else if !cs.exact}<span class="cn" title="Rebuilt from the cards played and discarded: a card an effect brought back to the hand isn't in this game's record">rebuilt</span>{/if}</div>
+						<div class="cg">
+							{#each cs.hand as c (c)}{@const cd = cardFor(pid, c)}<button class="cc" on:click={() => read(pid, c)} title={cd?.name}>{#if cd}<Card heroId={P[pid].hero} card={cd} />{/if}</button>{/each}
+							{#if !cs.hand.length}<p class="none">No cards in hand</p>{/if}
+						</div>
+						<div class="cl"><b>Played</b> · round {step.r}</div>
+						<div class="cg">
+							{#each [0, 1, 2, 3] as k}
+								{@const c = cs.turns[k] ?? (!cs.back && k === step.t - 1 ? cs.now : null)}
+								{@const cd = cardFor(pid, c)}
+								<button class="cc slot" class:now={!cs.back && k === step.t - 1} disabled={!cd} on:click={() => read(pid, c)} title={cd?.name ?? `Turn ${TURN[k]}`}>{#if cd}<Card heroId={P[pid].hero} card={cd} />{/if}<i class="tn">{TURN[k]}</i></button>
+							{/each}
+						</div>
+						<div class="cl"><b>Discard</b> · {cs.disc.length}</div>
+						<div class="cg">
+							{#each cs.disc as dc, i (i)}{@const cd = cardFor(pid, dc.card)}<button class="cc" on:click={() => read(pid, dc.card)} title={cd?.name}>{#if cd}<Card heroId={P[pid].hero} card={cd} />{/if}{#if WHY[dc.why]}<i class="dw">{WHY[dc.why]}</i>{/if}</button>{/each}
+							{#if !cs.disc.length}<p class="none">Empty</p>{/if}
+						</div>
+					</div>
+				{/if}
+			{:else}
 			<div class="pcb"><StatBubbles cs={csOf(pid)} size={phone ? 24 : 28} /></div>
 			<div class="ups">
 				{#each openPicks as pk, i (i)}
@@ -379,6 +437,7 @@
 				{#if tr?.ult}<div class="up ultr"><i class="tier ULT">★</i><span class="un">Ultimate</span></div>{/if}
 				{#if !openPicks.length && !tr?.ult}<p class="none">No upgrades yet</p>{/if}
 			</div>
+			{/if}
 		</div>
 	{/if}
 
@@ -406,6 +465,7 @@
 				<div class="who"><span class="card">Round {step.r} · {turnWord}</span></div>
 			{/if}
 			<div class="what {what.kind}">{#if what.icon === 'skull'}<span class="ic tok"><StatToken kind="death" size={18} /></span>{:else if what.wave}<span class="ic tok"><WaveHex team={what.wave} size={17} /></span>{:else if what.icon}<svg class="ic" viewBox="-50 -50 100 100"><use href="#rw-{what.icon}" x="-50" y="-50" width="100" height="100" /></svg>{/if}{what.text}</div>
+			{#if what.why}<div class="why">{what.why}</div>{/if}
 		</div>
 	</div>
 
@@ -526,6 +586,31 @@
 	.chg { animation: chg 1s ease-out; }
 	@keyframes chg { from { transform: scale(1.5); opacity: 0.4; } }
 	.pk { display: none; color: var(--dim); white-space: nowrap; }
+	/* cards in hand: a small count on the face */
+	.r .fc { position: relative; }
+	.hn { position: absolute; right: -6px; bottom: -5px; min-width: 14px; height: 15px; padding: 0 2px; border-radius: 3px; background: #f1e6c8; color: #1a2233; font-size: 10px; line-height: 15px;
+		text-align: center; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 1px 1px 0 1px rgba(241, 230, 200, 0.35); font-variant-numeric: tabular-nums; }
+	.hn.z { background: #ff6b5c; color: #fff; }
+	.ptabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: rgba(255, 255, 255, 0.04); border-radius: 8px; padding: 3px; }
+	.ptabs button { font: inherit; font-size: 13px; color: var(--dim); background: none; border: 0; border-radius: 6px; padding: 4px; cursor: pointer; }
+	.ptabs button.on { background: rgba(244, 223, 168, 0.16); color: var(--brass2); box-shadow: inset 0 0 0 1px rgba(216, 179, 106, 0.45); }
+	.cds { display: grid; gap: 5px; }
+	.cl { font-size: 12px; color: var(--dim); display: flex; gap: 6px; align-items: baseline; }
+	.cl b { font-weight: 400; color: #eef2f8; }
+	.cn { margin-left: auto; font-size: 11px; color: var(--dim); border: 1px dashed rgba(255, 255, 255, 0.22); border-radius: 999px; padding: 0 6px; }
+	.cg { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; min-height: 20px; }
+	.cg .none { grid-column: 1 / -1; text-align: left; }
+	.cc { position: relative; font: inherit; padding: 0; border: 0; background: none; cursor: pointer; display: block; width: 100%; aspect-ratio: 1192 / 1664; border-radius: 4px; }
+	.cc:hover { filter: brightness(1.12); }
+	.cc.slot { border: 1px dashed rgba(255, 255, 255, 0.2); }
+	.cc.slot:has(:global(.cardface)) { border: 0; }
+	.cc.slot:disabled { cursor: default; }
+	.cc.now { box-shadow: 0 0 0 2px var(--brass); }
+	.tn, .dw { position: absolute; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 10px; line-height: 14px; padding: 0 5px; border-radius: 999px; white-space: nowrap; }
+	.tn { top: 50%; margin-top: -7px; color: var(--dim); }
+	.cc.slot:has(:global(.cardface)) .tn { top: auto; bottom: -6px; margin: 0; background: #1a2233; color: var(--brass2); border: 1px solid var(--line); }
+	.dw { bottom: -6px; background: #4a1f1c; color: #ffd0c8; border: 1px solid rgba(255, 107, 92, 0.55); }
+	.why { font-size: 12px; color: #ffb4a8; margin-top: 1px; }
 	.pk i { font-style: normal; color: #eef2f8; }
 
 	.order { position: fixed; z-index: 54; right: calc(12px + env(safe-area-inset-right, 0px)); top: 60px; bottom: 140px; width: 206px; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
