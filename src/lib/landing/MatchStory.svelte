@@ -144,7 +144,6 @@
 	.hf.orange { fill: #ef7d22; stroke: #d8b36a; } .hf.blue { fill: #2f7fe6; stroke: #d8b36a; }
 	.end { display: grid; place-items: center; width: 30px; height: 30px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6)); }
 	.end :global(.stk) { width: 30px; height: 30px; }
-	.end { cursor: help; }
 	.hin { fill: none; stroke: rgba(255, 255, 255, 0.18); }
 	.sym { fill: #fff; } .sym.st { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; } .sym.thin { stroke-width: 1.7; }
 	.num { font: 11px 'Modesto Poster', serif; fill: #8f9ab0; text-anchor: middle; }
