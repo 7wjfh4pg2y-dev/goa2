@@ -65,12 +65,19 @@
 	function onKey(e: KeyboardEvent) { if (e.key !== 'Escape') return; if (openF) openF = ''; else onClose() }
 	const pos = (h: string) => { const [x, y] = splashFace(h); return `${x * 100}% ${y * 100}%` }
 	const time = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-	/** touch screens have no hover: a card's strips run while it is (mostly) on screen instead */
-	function inView(node: HTMLElement) {
-		if (typeof IntersectionObserver === 'undefined' || !matchMedia('(hover: none)').matches) return {}
-		const io = new IntersectionObserver(([e]) => node.classList.toggle('run', e.intersectionRatio >= 0.6), { threshold: [0, 0.6, 1] })
+	/** touch screens have no hover: a card's strips run while it is (mostly) on screen instead — 'mostly' measured
+	 *  against what CAN show (a card taller than the visible list counts once it fills 60 % of it) */
+	const running = new Set<string>()
+	let runTick = 0
+	function inView(node: HTMLElement, id: string) {
+		if (typeof IntersectionObserver === 'undefined' || !matchMedia('(hover: none), (pointer: coarse)').matches) return {}
+		const set = (on: boolean) => { if (on === running.has(id)) return; on ? running.add(id) : running.delete(id); runTick++ }
+		const io = new IntersectionObserver(([e]) => {
+			const vis = e.intersectionRect.height, can = Math.min(e.boundingClientRect.height, e.rootBounds?.height ?? innerHeight)
+			set(can > 0 && vis / can >= 0.6)
+		}, { threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1] })
 		io.observe(node)
-		return { destroy: () => io.disconnect() }
+		return { destroy: () => { io.disconnect(); set(false) } }
 	}
 	const sides = (c: MatchCard): { team: Team; ps: CardPlayer[] }[] => [{ team: 'orange', ps: c.orange }, { team: 'blue', ps: c.blue }]
 	/** the best MVP score in the game — each row's impact bar is its share of it */
@@ -135,7 +142,7 @@
 			<div class="grid">
 				{#each shown as c (c.id)}
 					{@const wc = c.winner === 'orange' ? 'var(--orl)' : 'var(--bll)'}
-					<div class="tc" use:inView class:flip={flipTick >= 0 && flipped.has(c.id)} style:--w={wc} role="button" tabindex="0" aria-label="{TEAM[c.winner]} win, {cardDay(c.at)}. Tap to flip" on:click={() => flip(c.id)} on:keydown={(e) => key(e, c.id)}>
+					<div class="tc" use:inView={c.id} class:run={runTick >= 0 && running.has(c.id)} class:flip={flipTick >= 0 && flipped.has(c.id)} style:--w={wc} role="button" tabindex="0" aria-label="{TEAM[c.winner]} win, {cardDay(c.at)}. Tap to flip" on:click={() => flip(c.id)} on:keydown={(e) => key(e, c.id)}>
 						<div class="in">
 							<div class="fa">
 								{#each sides(c) as { team, ps }}
@@ -267,8 +274,8 @@
 		.tc:hover .top .track { animation: runR calc(var(--n) * 3.2s) linear infinite; }
 		.tc:hover .bot .track { animation: runL calc(var(--n) * 3.2s) linear infinite; }
 	}
-	.tc:focus-visible .top .track, .tc:global(.run) .top .track { animation: runR calc(var(--n) * 3.2s) linear infinite; }
-	.tc:focus-visible .bot .track, .tc:global(.run) .bot .track { animation: runL calc(var(--n) * 3.2s) linear infinite; }
+	.tc:focus-visible .top .track, .tc.run .top .track { animation: runR calc(var(--n) * 3.2s) linear infinite; }
+	.tc:focus-visible .bot .track, .tc.run .bot .track { animation: runL calc(var(--n) * 3.2s) linear infinite; }
 	.tc.flip .track { animation: none !important; }
 	@keyframes runR { from { transform: translateX(0); } to { transform: translateX(33.3333%); } }
 	@keyframes runL { from { transform: translateX(0); } to { transform: translateX(-33.3333%); } }
