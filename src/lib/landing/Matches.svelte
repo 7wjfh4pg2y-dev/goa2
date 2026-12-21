@@ -74,6 +74,8 @@
 	}
 	const sides = (c: MatchCard): { team: Team; ps: CardPlayer[] }[] => [{ team: 'orange', ps: c.orange }, { team: 'blue', ps: c.blue }]
 	/** the best MVP score in the game — each row's impact bar is its share of it */
+	/** a player colour too dark to see on the navy card (Black): its impact bar gets a pale edge */
+	const darkHex = (h: string) => { const m = /^#?([0-9a-f]{6})$/i.exec(h ?? ''); if (!m) return false; const n = parseInt(m[1], 16); return 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255) < 60 }
 	const best = (c: MatchCard) => Math.max(0, ...[...c.orange, ...c.blue].map(mvpScore).filter(Number.isFinite))
 	/** a player's impact = their MVP score as a share of the game's best (a short stub, never nothing, for a score at or below 0) */
 	const impact = (c: MatchCard, p: CardPlayer) => { const b = best(c), s = mvpScore(p); return b > 0 && Number.isFinite(s) ? Math.min(1, Math.max(0.06, s / b)) : 0 }
@@ -165,7 +167,7 @@
 											<div class="tm {team}" class:won={c.winner === team}>
 												<span class="cap"><span>{TEAM[team]}</span>{#if c.winner === team}<span class="wtag">Victory</span>{/if}</span>
 												{#each ps as p}
-													<div class="pr" class:star={p.key === c.mvp} style:--c={p.color} style:--v={impact(c, p)} title={impactText(c, p)}>
+													<div class="pr" class:star={p.key === c.mvp} class:dk={darkHex(p.color)} style:--c={p.color} style:--v={impact(c, p)} title={impactText(c, p)}>
 														<span class="av" style={portraitCss(p.hero)}><span class="lv" title="Level">{p.level}</span></span>
 														<span class="nm"><span class="who">{#if p.key === c.mvp}<span class="mvp" title="MVP">★</span>{/if}{p.name}</span><small>{heroById(p.hero)?.name ?? p.hero}</small></span>
 														<span class="st">
@@ -315,6 +317,7 @@
 	.imp { position: absolute; left: 36px; right: 3px; bottom: 0; height: 2px; border-radius: 2px; background: var(--c); transform-origin: left; transform: scaleX(var(--v)); opacity: 0.85; }
 	.mvp { color: #ffd65c; margin-right: 3px; }
 	.pr.star .who { color: var(--hi); }
+	.pr.dk .imp { height: 4px; bottom: -1px; box-shadow: inset 0 0 0 1px rgba(226, 232, 240, 0.7); opacity: 1; }
 	.ba.s3 .imp { left: 32px; } .ba.s3 .nm small { font-size: 11px; } .ba.s3 .av { width: 22px; height: 22px; } .ba.s3 .tm { gap: 1px; } .ba.s3 .pr { padding: 1px 3px 3px; }
 	.ft { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 	.when { font-size: 12px; color: var(--ink3); }
