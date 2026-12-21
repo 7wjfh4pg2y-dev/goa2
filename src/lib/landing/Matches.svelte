@@ -55,7 +55,7 @@
 		{ id: 'map', cur: mapF, opts: [{ v: '', text: 'Any map' }, ...maps.map((m) => ({ v: m, text: m }))] as Opt[], set: (v: string) => (mapF = v) }
 	]
 	let openF = ''
-	function outside(e: PointerEvent) { if (openF && !(e.target as Element | null)?.closest?.('.dd')) openF = '' }
+	function outside(e: PointerEvent) { if (openF && !(e.target as Element | null)?.closest?.('.dd, .pill')) openF = '' }
 	$: sizes = [...new Set(cards.map((c) => c.side))].sort()
 	$: oWins = cards.filter((c) => c.winner === 'orange').length
 
@@ -88,25 +88,19 @@
 		<button class="x" aria-label="Close" on:click={onClose}>✕</button>
 	</header>
 	<div class="filt">
-		<div class="seg">
-			<button class:on={!size} on:click={() => (size = 0)}>All</button>
-			{#each sizes as n}<button class:on={size === n} on:click={() => (size = n)}>{n} v {n}</button>{/each}
+		<!-- desktop: each filter is one bubble showing its choice; a click opens it sideways into its options (one at a time) -->
+		<div class="pills">
+			{#each groups as g (g.id)}
+				{@const pick = g.opts.find((o) => o.v === g.cur) ?? g.opts[0]}
+				<div class="pill" class:open={openF === g.id} class:set={pick !== g.opts[0]}>
+					{#if openF === g.id}
+						{#each g.opts as o, k (o.v)}<button class="po" class:on={o.v === g.cur} style:--k={k} on:click={() => { g.set(o.v); openF = '' }}>{#if o.tok}<StatToken kind={o.tok} size={20} />{/if}{o.text}</button>{/each}
+					{:else}
+						<button class="pc" aria-expanded="false" on:click={() => (openF = g.id)}>{#if pick.tok}<StatToken kind={pick.tok} size={20} />{/if}<span>{pick.text}</span><i>▸</i></button>
+					{/if}
+				</div>
+			{/each}
 		</div>
-		<div class="seg">
-			<button class:on={!win} on:click={() => (win = '')}>Any winner</button>
-			<button class:on={win === 'orange'} on:click={() => (win = 'orange')}>Atlanteans</button>
-			<button class:on={win === 'blue'} on:click={() => (win = 'blue')}>Titans</button>
-		</div>
-		<div class="seg">
-			<button class:on={!vt} on:click={() => (vt = '')}>Any victory</button>
-			{#each types as t}<button class="tk" class:on={vt === t} on:click={() => (vt = t)}><StatToken kind={WIN_TOKEN[t]} size={20} />{WIN_LABEL[t]}</button>{/each}
-		</div>
-		{#if maps.length}
-			<div class="seg">
-				<button class:on={!mapF} on:click={() => (mapF = '')}>Any map</button>
-				{#each maps as m}<button class:on={mapF === m} on:click={() => (mapF = m)}>{m}</button>{/each}
-			</div>
-		{/if}
 		<div class="dds">
 			{#each groups as g (g.id)}
 				{@const pick = g.opts.find((o) => o.v === g.cur) ?? g.opts[0]}
@@ -197,7 +191,7 @@
 
 <style>
 	.mw { --hair: rgba(216, 179, 106, 0.2); --line: rgba(216, 179, 106, 0.55); --brass: #d8b36a; --hi: #f4dfa8; --ink: #f5f1e8; --ink2: #aab6c6; --ink3: #7d8ba0; --or: #ef7d22; --orl: #ff9a45; --bl: #2f7fe6; --bll: #5ea6ff;
-		position: fixed; inset: max(18px, 3vh) max(18px, 3vw); z-index: 40; display: grid; grid-template-rows: auto auto 1fr; border: 1px solid var(--line); border-radius: 18px; background: linear-gradient(180deg, #10284a, #0a1a30 30%, #071324); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65); color: var(--ink); overflow: hidden; }
+		position: fixed; inset: max(18px, 3vh) max(18px, 3vw); z-index: 40; display: grid; grid-template-rows: auto auto 1fr; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--line); border-radius: 18px; background: linear-gradient(180deg, #10284a, #0a1a30 30%, #071324); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65); color: var(--ink); overflow: hidden; }
 	header { display: flex; align-items: center; gap: 14px; padding: 16px 20px 8px; flex-wrap: wrap; }
 	h2 { margin: 0; font-weight: 400; font-size: 30px; color: var(--hi); }
 	.season { font-size: 14px; color: var(--ink2); border: 1px solid var(--hair); border-radius: 999px; padding: 4px 12px; }
@@ -207,9 +201,23 @@
 	.o { color: var(--orl); } .b { color: var(--bll); }
 	.x { margin-left: auto; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--hair); background: rgba(4, 13, 24, 0.6); color: var(--ink2); font-size: 18px; cursor: pointer; }
 	.filt { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 20px 12px; border-bottom: 1px solid var(--hair); }
-	.seg { display: flex; border: 1px solid var(--hair); border-radius: 999px; overflow: hidden; }
-	.seg button { border: 0; background: none; padding: 7px 14px; font: inherit; font-size: 14px; color: var(--ink2); min-height: 38px; cursor: pointer; }
-	.seg button.on { background: rgba(216, 179, 106, 0.18); color: var(--hi); }
+	/* one row, always: the open bubble may shrink (its options then scroll sideways inside it), the hint gives way first */
+	.filt { flex-wrap: nowrap; min-width: 0; }
+	.pills { display: flex; gap: 8px; min-width: 0; flex: 0 1 auto; }
+	.pill { display: flex; flex: none; min-width: 0; border: 1px solid var(--hair); border-radius: 999px; overflow: hidden; }
+	.pill.open { flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; border-color: var(--line); }
+	.pill.open::-webkit-scrollbar { display: none; }
+	.pill.set:not(.open) { border-color: var(--line); background: rgba(216, 179, 106, 0.18); }
+	.pc, .po { display: inline-flex; align-items: center; gap: 6px; flex: none; border: 0; background: none; padding: 7px 14px; font: inherit; font-size: 14px; color: var(--ink2); min-height: 38px; white-space: nowrap; cursor: pointer; }
+	.pill.set .pc { color: var(--hi); }
+	.pc i { font-style: normal; font-size: 11px; color: var(--ink3); }
+	.po.on { background: rgba(216, 179, 106, 0.18); color: var(--hi); }
+	.po { animation: popt 0.22s ease-out both; animation-delay: calc(var(--k) * 30ms); }
+	/* narrower windows: tighter bubbles so the longest list still opens in full */
+	@media (max-width: 1180px) { .pills { gap: 6px; } .pc, .po { padding: 6px 10px; font-size: 13px; gap: 5px; } }
+	@media (max-width: 960px) { .filt { gap: 6px; } .hint { display: none; } .pc, .po { padding: 5px 7px; font-size: 12px; gap: 4px; min-height: 34px; } .pc :global(.stk), .po :global(.stk) { width: 16px; height: 16px; } }
+	@media (max-width: 880px) { .mw { inset: 12px; } .filt { padding-left: 14px; padding-right: 14px; } .pills { gap: 4px; } .pc, .po { padding: 5px 6px; font-size: 11.5px; } }
+	@keyframes popt { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
 	.dds { display: none; }
 	.dd { position: relative; min-width: 0; }
 	.ddb { width: 100%; display: flex; align-items: center; gap: 6px; min-height: 38px; padding: 6px 10px; border: 1px solid var(--hair); border-radius: 999px; background: rgba(4, 13, 24, 0.55); color: var(--ink2); font: inherit; font-size: 13px; cursor: pointer; }
@@ -222,7 +230,7 @@
 	.dd:nth-child(n + 3) .ddl { left: auto; right: 0; }
 	.ddl button { width: 100%; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px; border: 0; border-radius: 8px; background: none; color: var(--ink2); font: inherit; font-size: 14px; text-align: left; white-space: nowrap; cursor: pointer; }
 	.ddl button.on { background: rgba(216, 179, 106, 0.18); color: var(--hi); }
-	.hint { margin-left: auto; font-size: 13px; color: var(--ink3); }
+	.hint { margin-left: auto; font-size: 13px; color: var(--ink3); flex: 0 1000 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.list { overflow-y: auto; padding: 18px 20px 24px; scrollbar-width: thin; scrollbar-color: #2a3d58 transparent; }
 	.msg { text-align: center; color: var(--ink2); margin-top: 40px; }
 	.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
@@ -268,7 +276,6 @@
 	/* how many a side: a brass plate on the card's top edge and in the scoreboard's head */
 	.size { position: absolute; z-index: 2; top: 8px; right: 8px; padding: 3px 9px; border-radius: 7px; font-size: 15px; letter-spacing: 0.06em; color: #1b1407; background: linear-gradient(180deg, #f4dfa8, #c9a052); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.35); white-space: nowrap; }
 	.size.bsz { position: static; margin-left: auto; font-size: 13px; padding: 2px 8px; }
-	.seg button.tk { display: inline-flex; align-items: center; gap: 6px; padding-left: 8px; }
 	.band .mid { text-align: center; font-size: 11px; color: var(--ink2); line-height: 1.2; }
 	.band .mid b { display: block; font-weight: 400; font-size: 14px; color: var(--w); }
 	.band .date { font-size: 11px; color: var(--ink3); text-align: right; line-height: 1.2; white-space: nowrap; }
@@ -312,7 +319,6 @@
 		header { padding: 12px 64px 6px 14px; gap: 6px 10px; position: relative; }
 		.x { position: absolute; right: 12px; top: 10px; width: 38px; height: 38px; }
 		.season { font-size: 12px; padding: 2px 9px; }
-		.seg button { padding: 6px 11px; font-size: 13px; min-height: 36px; }
 		h2 { font-size: 24px; }
 		.tally i { width: 70px; }
 		.filt { padding: 4px 14px 10px; }
@@ -321,7 +327,7 @@
 		.grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
 		.tc { max-width: 420px; width: 100%; justify-self: center; }
 		/* phones: four small dropdowns on one row instead of the button rows */
-		.filt .seg { display: none; }
+		.pills { display: none; }
 		.dds { display: flex; gap: 5px; width: 100%; }
 		/* fixed shares sized to the default labels, so a longer pick ellipsizes instead of shifting the row */
 		.dd { flex: 1.1 1 0; } .dd:nth-child(1) { flex-grow: 0.62; } .dd:nth-child(3) { flex-grow: 1.18; } .dd:nth-child(4) { flex-grow: 0.92; }
