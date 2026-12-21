@@ -555,9 +555,9 @@
 	.bar { position: fixed; z-index: 55; left: calc(12px + env(safe-area-inset-left, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); height: 44px; display: flex; align-items: center; gap: 10px;
 		background: var(--glass); border: 1px solid var(--line); border-radius: 12px; padding: 0 10px; }
 	.bar button { font: inherit; border: 0; background: none; color: var(--brass2); width: 30px; height: 30px; display: grid; place-items: center; border-radius: 6px; font-size: 15px; cursor: pointer; flex: none; }
-	.bar button:hover { background: rgba(255, 255, 255, 0.06); }
+	@media (hover: hover) { .bar button:hover { background: rgba(255, 255, 255, 0.06); } }
 	.bar .play { background: var(--brass); color: #1b1408; border-radius: 50%; }
-	.bar .play:hover { background: var(--brass2); }
+	@media (hover: hover) { .bar .play:hover { background: var(--brass2); } }
 	.bar .stp { font-size: 22px; line-height: 1; }
 	.bar .sumb { width: auto; padding: 0 10px; font-size: 13px; border: 1px solid rgba(216, 179, 106, 0.55); border-radius: 999px; background: rgba(216, 179, 106, 0.14); }
 	.speed { display: flex; align-items: center; gap: 2px; flex: none; }
@@ -594,17 +594,30 @@
 	.phone .fc { width: 22px; height: 22px; }
 	.phone .r .x { display: none; }
 	.phone .pk { display: inline; }
-	.phone .order { top: auto; bottom: calc(146px + env(safe-area-inset-bottom, 0px)); left: 10px; right: 10px; width: auto; flex-direction: row; align-items: flex-end; justify-content: center; gap: 5px; }
+	.phone .order { top: auto; bottom: calc(178px + env(safe-area-inset-bottom, 0px)); left: 10px; right: 10px; width: auto; flex-direction: row; align-items: flex-end; justify-content: center; gap: 5px; }
 	.phone .oh, .phone .on2 { display: none; }
 	.phone .oc, .phone .oc.now { grid-template-columns: 1fr; padding: 3px; border-left-width: 1px; border-bottom: 3px solid var(--tc); }
 	.phone .oc { width: 44px; } .phone .oc.now { width: 80px; }
 	.phone .oc.now .cimg { width: 100%; }
-	.phone .line { left: 10px; right: 10px; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); max-width: none; }
+	.phone .line { left: 10px; right: 10px; bottom: calc(104px + env(safe-area-inset-bottom, 0px)); max-width: none; }
 	.phone .thumb { display: none; }
 	.phone .who { font-size: 15px; } .phone .what { font-size: 13px; white-space: normal; }
 	.phone .bar { left: 10px; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 	.phone .skip { display: none !important; }
-	.phone .bar { gap: 4px; padding: 0 6px; } .phone .speed button { width: 24px; height: 24px; } .phone .sv { min-width: 28px; }
+	/* portrait phones: two rows — the timeline across the whole bar, the buttons under it (the old single row
+	   squeezed round labels, skulls and the knob into each other) */
+	.phone .bar { height: auto; flex-wrap: wrap; gap: 2px 8px; padding: 6px 12px 6px; }
+	.phone .track { order: -1; flex: 0 0 100%; height: 34px; margin: 0 4px; }
+	.phone .rail, .phone .fill { top: 18px; }
+	.phone .rd { top: 14px; height: 11px; }
+	.phone .rl { top: 24px; font-size: 9px; transform: translateX(-50%); }
+	.phone .track svg.k { top: 1px; width: 13px; height: 13px; }
+	.phone .ps { top: 16px; width: 6px; height: 6px; }
+	.phone .knob { top: 12px; width: 14px; height: 14px; }
+	.phone .bar button { width: 34px; height: 34px; }
+	.phone .bar .play { width: 36px; height: 36px; }
+	.phone .bar .sumb { width: auto; height: 28px; }
+	.phone .speed { margin-left: auto; } .phone .speed button { width: 28px; height: 28px; } .phone .sv { min-width: 30px; }
 	.phone .bt { gap: 5px; } .phone .bs { padding: 3px 5px; gap: 3px; } .phone .bn { font-size: 10px; } .phone .mn { width: 20px; height: 20px; } .phone .cnt { font-size: 16px; } .phone .cue.battle { padding: 6px 8px; }
 	/* a phone on its side */
 	.land .back { top: 6px; left: 8px; width: 30px; height: 30px; font-size: 16px; }
