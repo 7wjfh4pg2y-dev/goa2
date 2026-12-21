@@ -13,7 +13,9 @@
 	import { loadAliases, resolveAliases } from '$lib/aliases';
 	import { heroMatchupsAll } from '$lib/hallstats';
 	import { base } from '$app/paths';
-	import { goBack } from '$lib/nav';
+	import { goto } from '$app/navigation';
+	// Back = the landing, always (the only way in since 2026-12-21); history.back() could land somewhere odd
+	const home = () => void goto(base + '/');
 	import { browseRooms, type RoomInfo } from '$lib/lobby';
 
 	// LOCKED while any game is on (2026-11-25, the user: no looking up cards mid-game). The public room directory
@@ -106,11 +108,11 @@
 				<p>The hero pages open again once {busy.length === 1 ? 'it ends' : 'they all end'}.</p>
 				<ul>{#each busy as r (r.room)}<li><b>{r.room}</b><span>{where(r)} · {r.count} player{r.count === 1 ? '' : 's'}</span></li>{/each}</ul>
 			{/if}
-			<a class="bk" href={base + '/'} on:click|preventDefault={() => goBack('landing')}>← Back</a>
+			<a class="bk" href={base + '/'} on:click|preventDefault={home}>← Back</a>
 		</div>
 	</div>
 {:else if ready}
-	<HeroPage {heroId} bind:tab {openings} {guide} {status} {record} local={localHero} gm beta noOpenings onHero={(id) => (heroId = id)} />
+	<HeroPage {heroId} bind:tab {openings} {guide} {status} {record} local={localHero} gm beta noOpenings onBack={home} onHero={(id) => (heroId = id)} />
 {/if}
 
 
