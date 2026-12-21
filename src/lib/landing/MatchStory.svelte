@@ -75,7 +75,7 @@
 						<div class="rd" title={tip(story, i)}>
 							<span class="hw">
 								<b class="lf o" class:out={r.life?.orange === 0} class:dn={lostLife(story, i, 'orange') > 0}>{r.life?.orange ?? ''}</b>
-								{#if last}<span class="end" class:on={showWin} role="button" tabindex="0" aria-label={winText} on:pointerenter={(e) => e.pointerType === 'mouse' && (showWin = true)} on:pointerleave={(e) => e.pointerType === 'mouse' && (showWin = false)} on:focus={() => (showWin = true)} on:blur={() => (showWin = false)} on:pointerdown={(e) => { byMouse = e.pointerType === 'mouse'; wasOn = showWin }} on:click|stopPropagation={() => { if (!byMouse) showWin = !wasOn }} on:keydown|stopPropagation={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), (showWin = !showWin))}><StatToken kind={WIN_TOKEN[type]} size={30} /></span>
+								{#if last}<span class="end" class:on={showWin} role="button" tabindex="0" aria-label={winText} title={winText} on:pointerenter={(e) => e.pointerType === 'mouse' && (showWin = true)} on:pointerleave={(e) => e.pointerType === 'mouse' && (showWin = false)} on:focus={() => (showWin = true)} on:blur={() => (showWin = false)} on:pointerdown={(e) => { byMouse = e.pointerType === 'mouse'; wasOn = showWin }} on:click|stopPropagation={() => { if (!byMouse) showWin = !wasOn }} on:keydown|stopPropagation={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), (showWin = !showWin))}><StatToken kind={WIN_TOKEN[type]} size={30} /></span>
 								{:else}
 <svg class="hx" viewBox="-17 -17 34 34" aria-hidden="true">
 									<path d={HEX} class="hf {tm ?? 'none'}" />

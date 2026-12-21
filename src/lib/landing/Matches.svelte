@@ -241,6 +241,8 @@
 	.tc:focus-visible .in { box-shadow: 0 0 0 3px var(--hi); border-radius: 16px; }
 	.in { position: relative; width: 100%; height: 100%; transition: transform 0.55s; transform-style: preserve-3d; }
 	.tc.flip .in { transform: rotateY(180deg); }
+	/* only the face showing takes the pointer: some browsers hit-test the hidden face of a flipped card first, so the back's hovers never fired */
+	.tc.flip .fa, .tc:not(.flip) .ba { pointer-events: none; }
 	.fa, .ba { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; backface-visibility: hidden; border: 3px solid var(--w); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55); background: #081426; }
 	.fa { display: grid; grid-template-rows: 1fr auto 1fr; }
 	.half { position: relative; overflow: hidden; }
