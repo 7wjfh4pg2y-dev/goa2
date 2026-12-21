@@ -74,7 +74,10 @@
 	}
 	const sides = (c: MatchCard): { team: Team; ps: CardPlayer[] }[] => [{ team: 'orange', ps: c.orange }, { team: 'blue', ps: c.blue }]
 	/** the best MVP score in the game — each row's impact bar is its share of it */
-	const best = (c: MatchCard) => Math.max(0, ...[...c.orange, ...c.blue].map(mvpScore))
+	const best = (c: MatchCard) => Math.max(0, ...[...c.orange, ...c.blue].map(mvpScore).filter(Number.isFinite))
+	/** a player's impact = their MVP score as a share of the game's best (a short stub, never nothing, for a score at or below 0) */
+	const impact = (c: MatchCard, p: CardPlayer) => { const b = best(c), s = mvpScore(p); return b > 0 && Number.isFinite(s) ? Math.min(1, Math.max(0.06, s / b)) : 0 }
+	const impactText = (c: MatchCard, p: CardPlayer) => { const b = best(c), s = mvpScore(p); return b > 0 && Number.isFinite(s) ? `Impact: ${Math.max(0, Math.round((s / b) * 100))}% of the MVP's score` : '' }
 </script>
 
 <svelte:window on:keydown={onKey} on:pointerdown={outside} />
@@ -162,7 +165,7 @@
 											<div class="tm {team}" class:won={c.winner === team}>
 												<span class="cap"><span>{TEAM[team]}</span>{#if c.winner === team}<span class="wtag">Victory</span>{/if}</span>
 												{#each ps as p}
-													<div class="pr" class:star={p.key === c.mvp} style:--c={p.color} style:--v={best(c) ? Math.max(0.04, mvpScore(p) / best(c)) : 0}>
+													<div class="pr" class:star={p.key === c.mvp} style:--c={p.color} style:--v={impact(c, p)} title={impactText(c, p)}>
 														<span class="av" style={portraitCss(p.hero)}><span class="lv" title="Level">{p.level}</span></span>
 														<span class="nm"><span class="who">{#if p.key === c.mvp}<span class="mvp" title="MVP">★</span>{/if}{p.name}</span><small>{heroById(p.hero)?.name ?? p.hero}</small></span>
 														<span class="st">
@@ -309,10 +312,10 @@
 	.st :global(.stk) { width: 15px; height: 15px; }
 	.st :global(.mm) { width: 15px; height: 15px; }
 	.st .gd { color: #ffe39a; }
-	.imp { position: absolute; left: 3px; right: 3px; bottom: 0; height: 2px; border-radius: 2px; background: var(--c); transform-origin: left; transform: scaleX(var(--v)); opacity: 0.85; }
+	.imp { position: absolute; left: 36px; right: 3px; bottom: 0; height: 2px; border-radius: 2px; background: var(--c); transform-origin: left; transform: scaleX(var(--v)); opacity: 0.85; }
 	.mvp { color: #ffd65c; margin-right: 3px; }
 	.pr.star .who { color: var(--hi); }
-	.ba.s3 .nm small { font-size: 11px; } .ba.s3 .av { width: 22px; height: 22px; } .ba.s3 .tm { gap: 1px; } .ba.s3 .pr { padding: 1px 3px 3px; }
+	.ba.s3 .imp { left: 32px; } .ba.s3 .nm small { font-size: 11px; } .ba.s3 .av { width: 22px; height: 22px; } .ba.s3 .tm { gap: 1px; } .ba.s3 .pr { padding: 1px 3px 3px; }
 	.ft { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 	.when { font-size: 12px; color: var(--ink3); }
 	.rep { border: 1px solid var(--line); background: rgba(216, 179, 106, 0.14); color: var(--hi); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; white-space: nowrap; min-height: 36px; cursor: pointer; }
