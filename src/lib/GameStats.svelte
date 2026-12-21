@@ -30,8 +30,7 @@
 	import PlayerIcon from '$lib/PlayerIcon.svelte';
 	import { HEROES } from '$lib/heroes';
 	import { teamName, teamAdj } from '$lib/teams';
-	import coinOrange from '$lib/images/hud/tiebreaker_orange.webp';
-	import coinBlue from '$lib/images/hud/tiebreaker_blue.webp';
+	import { emblemUrl } from '$lib/teamEmblem';
 
 	export let data: GameStatsData;
 	export let myTeam: Team | null = null;
@@ -104,7 +103,7 @@
 	];
 	// the winners' coin sits where the line ends
 	const COIN = 19;
-	$: coin = { x: X(n), y: Y(lvls[n - 1]), href: winner === 'orange' ? coinOrange : coinBlue };
+	$: coin = { x: X(n), y: Y(lvls[n - 1]), href: emblemUrl(winner) };
 
 	// hero defeats: a face on the line at its turn — enemy heroes above the line, yours below. A
 	// turn column too narrow for a face (long games on a phone) gets a team-coloured dot instead;

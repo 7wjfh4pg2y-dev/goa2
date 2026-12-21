@@ -33,8 +33,7 @@
 		const n = g.list.length;
 		return `conic-gradient(${g.list.map((f, k) => `${f.color} ${(k / n) * 360 + 4}deg ${((k + 1) / n) * 360 - 4}deg, transparent ${((k + 1) / n) * 360 - 4}deg ${((k + 1) / n) * 360 + 4}deg`).join(', ')})`;
 	};
-	const GEAR = Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2, w = Math.PI / 24; const P = (r: number, t: number) => `${(r * Math.sin(t)).toFixed(2)} ${(-r * Math.cos(t)).toFixed(2)}`; return `${i ? 'L' : 'M'} ${P(7.6, a - w * 1.6)} L ${P(10.6, a - w * 0.9)} L ${P(10.6, a + w * 0.9)} L ${P(7.6, a + w * 1.6)}`; }).join(' ') + ' Z';
-	const STAR = Array.from({ length: 5 }, (_, i) => { const a = ((i * 144 - 90) * Math.PI) / 180; return `${i ? 'L' : 'M'} ${(9.5 * Math.cos(a)).toFixed(2)} ${(9.5 * Math.sin(a)).toFixed(2)}`; }).join(' ') + ' Z';
+	import { emblemUrl } from '../teamEmblem';
 	const tint = (t: string) => (t === 'blue' ? '#a8d0ff' : t === 'orange' ? '#ffc28a' : '#fff');
 </script>
 
@@ -43,7 +42,7 @@
 		{#if host}
 			<button class="bub undo" on:click={onUndo} disabled={!canUndo} title={canUndo ? `Undo: ${log[log.length - 1]?.text ?? ''}` : 'Nothing to undo this turn'} aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 4.5 4.5 9 9 13.5" /><path d="M5 9h9.5a5.25 5.25 0 0 1 0 10.5H11" /></svg></button>
 		{:else}
-			<span class="bub crest is-{team}" title={team === 'blue' ? 'The Titans' : 'The Atlanteans'}><svg viewBox="-12 -12 24 24">{#if team === 'blue'}<circle r="10.5" class="ring" /><path d={STAR} />{:else}<path d={GEAR} /><circle r="3.2" class="hole" />{/if}</svg></span>
+			<span class="bub crest is-{team}" title={team === 'blue' ? 'The Titans' : 'The Atlanteans'}><img src={emblemUrl(team)} alt="" /></span>
 		{/if}
 		<b class="ttl">Chronicle</b>
 		<span class="faces" role="group" aria-label="Effects in play" on:mouseenter={enter} on:mouseleave={leave}>
@@ -83,7 +82,7 @@
 	.compact .head { gap: 7px; margin: 0 -10px; padding: 4px 10px; border-radius: 12px 12px 0 0; }
 	.compact .bub { width: 24px; height: 24px; }
 	.compact .bub svg { width: 14px; height: 14px; }
-	.compact .crest svg { width: 17px; height: 17px; }
+	.compact .crest img { width: 17px; height: 17px; }
 	.compact .ttl { font-size: 13px; letter-spacing: 0.04em; }
 	.compact .face { width: 20px; height: 20px; }
 	.compact .face::before { inset: -3px; -webkit-mask: radial-gradient(circle, transparent 11px, #000 11.5px); mask: radial-gradient(circle, transparent 11px, #000 11.5px); }
@@ -97,9 +96,7 @@
 	.bub svg { width: 19px; height: 19px; fill: none; stroke: #fbf0d2; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 	.bub.undo { cursor: pointer; background: radial-gradient(circle at 50% 35%, #5a4520, #2a200f); box-shadow: 0 0 0 1.5px #f4dfa8, 0 0 10px rgba(244, 223, 168, 0.25); }
 	.bub.undo:disabled { cursor: default; opacity: 0.45; }
-	.crest svg { width: 24px; height: 24px; stroke: #2a1608; stroke-width: 0.8; }
-	.crest.is-orange svg path { fill: #ef7d22; } .crest .hole { fill: #2a1608; }
-	.crest.is-blue svg path { fill: none; stroke: #8cc0ff; stroke-width: 1.6; } .crest .ring { fill: #12305a; stroke: #2f7fe6; stroke-width: 1.4; }
+	.crest img { width: 26px; height: 26px; display: block; }
 	.ttl { flex: 1; font-weight: 400; font-size: 19px; line-height: 1; color: #fbf0d2; }
 	.faces { display: flex; align-items: center; } /* the list below is placed against the whole box */
 	.face { position: relative; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; background-repeat: no-repeat; background-color: #0b101a; box-shadow: 0 0 0 2px #1e170b; }

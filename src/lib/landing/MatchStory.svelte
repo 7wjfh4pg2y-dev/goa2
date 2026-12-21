@@ -9,7 +9,8 @@
 	import type { Team } from '$lib/match'
 	import { WIN_TOKEN, type CardMoment, type StoryRound } from './matches'
 	import StatToken from './StatToken.svelte'
-	import { GEAR, STAR, HEX } from './teamMarks'
+	import { HEX } from './teamMarks'
+	import { emblemUrl } from '../teamEmblem'
 
 	export let story: StoryRound[] | null = null
 	export let moments: CardMoment[] = []
@@ -71,8 +72,7 @@
 <svg class="hx" viewBox="-17 -17 34 34" aria-hidden="true">
 									<path d={HEX} class="hf {tm ?? 'none'}" />
 									<path d="M0 -12 10.4 -6 10.4 6 0 12 -10.4 6 -10.4 -6Z" class="hin" />
-									{#if r.push === 'orange'}<path d={GEAR} class="sym" fill-rule="evenodd" />
-									{:else if r.push === 'blue'}<circle r="8.4" class="sym st thin" /><path d={STAR} class="sym st thin" />
+									{#if r.push}<image href={emblemUrl(r.push)} x="-10.5" y="-10.5" width="21" height="21" />
 									{:else}<text y="4" class="num">{r.r}</text>{/if}
 								</svg>{/if}
 								<b class="lf b" class:out={r.life?.blue === 0} class:dn={lostLife(story, i, 'blue') > 0}>{r.life?.blue ?? ''}</b>
@@ -138,7 +138,6 @@
 	.end { display: grid; place-items: center; width: 30px; height: 30px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6)); }
 	.end :global(.stk) { width: 30px; height: 30px; }
 	.hin { fill: none; stroke: rgba(255, 255, 255, 0.18); }
-	.sym { fill: #fff; } .sym.st { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; } .sym.thin { stroke-width: 1.7; }
 	.num { font: 11px 'Modesto Poster', serif; fill: #8f9ab0; text-anchor: middle; }
 	.fall { display: flex; min-height: 20px; align-items: center; }
 	.fc { position: relative; width: 20px; height: 20px; border-radius: 50%; overflow: hidden; flex: none; box-shadow: 0 0 0 2px var(--k), 0 1px 3px #000; }

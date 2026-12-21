@@ -12,8 +12,7 @@
 	// "View the board") takes over from the card after a few seconds, or straight away from "Battle report".
 	import type { Team } from '$lib/match';
 	import { teamName } from '$lib/teams';
-	import tieOrange from '$lib/images/hud/tiebreaker_orange.webp';
-	import tieBlue from '$lib/images/hud/tiebreaker_blue.webp';
+	import { emblemUrl } from '$lib/teamEmblem';
 	import { onDestroy, onMount } from 'svelte';
 	import GameStats, { type GameStatsData } from '$lib/GameStats.svelte';
 
@@ -31,7 +30,7 @@
 	onMount(() => { if (stats) timer = setTimeout(() => (report = true), REPORT_AFTER); });
 	onDestroy(() => { if (timer) clearTimeout(timer); });
 
-	const EMBLEM: Record<Team, string> = { orange: tieOrange, blue: tieBlue };
+	const EMBLEM: Record<Team, string> = { orange: emblemUrl('orange'), blue: emblemUrl('blue') };
 	const lifeImgs = import.meta.glob('./images/hud/life_*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 	const heart = (t: Team, side: 'front' | 'back') => lifeImgs[`./images/hud/life_${t}_${side}.webp`] ?? '';
 	const C: Record<Team, string> = { orange: '#ef7d22', blue: '#2f7fe6' };

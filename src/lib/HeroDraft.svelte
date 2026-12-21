@@ -16,8 +16,7 @@
 		draftAdvance, draftSetPick, draftSwap, draftSeal, draftTimeUp, colorHex, DRAFT_LABELS, DRAFT_TURN_MS, DRAFT_STEP_MS, DRAFT_OT_MS,
 		type MatchState, type Player, type MatchSession, type Team, type DraftAction
 	} from '$lib/match';
-	import coinOrange from '$lib/images/hud/tiebreaker_orange.webp';
-	import coinBlue from '$lib/images/hud/tiebreaker_blue.webp';
+	import { emblemUrl } from '$lib/teamEmblem';
 
 	export let session: MatchSession;
 	export let state: Readable<MatchState>;
@@ -519,7 +518,7 @@
 				{#if d.system === 'pick-ban' || d.bans.length}
 					<div class="banrail"><span class="rl">Bans</span>{#each d.bans as b (b)}<span class="banav"><img src={heroAvatar(b)} alt="" /><i>✕</i></span>{/each}{#if !d.bans.length}<span class="nobans">—</span>{/if}</div>
 				{:else}
-					<div class="vs"><img src={r.team === 'orange' ? coinOrange : coinBlue} alt={teamName(r.team)} /><span>vs</span><img src={r.team === 'orange' ? coinBlue : coinOrange} alt={teamName(r.team === 'orange' ? 'blue' : 'orange')} /></div>
+					<div class="vs"><img src={emblemUrl(r.team)} alt={teamName(r.team)} /><span>vs</span><img src={emblemUrl(r.team === 'orange' ? 'blue' : 'orange')} alt={teamName(r.team === 'orange' ? 'blue' : 'orange')} /></div>
 				{/if}
 			{/if}
 		{/each}

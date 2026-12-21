@@ -31,6 +31,7 @@
 	import { colorHex } from '$lib/match';
 	import StatToken from '$lib/landing/StatToken.svelte';
 	import WaveHex from '$lib/landing/WaveHex.svelte';
+	import { emblemUrl } from '$lib/teamEmblem';
 
 	export let w: Watch;
 	export let onLeave: () => void = () => {};
@@ -299,7 +300,7 @@
 	<button class="back" on:click={onLeave} aria-label="Leave the replay" title="Leave">←</button>
 
 	<div class="score" aria-label="Score">
-		<span class="t"><i class="o"></i><span class="hrt">♥</span>{step.score.life.orange}</span>
+		<span class="t"><img class="em" src={emblemUrl('orange')} alt="Atlanteans" /><span class="hrt">♥</span>{step.score.life.orange}</span>
 		<span class="sep"></span>
 		<span class="mid"><b>Round {step.r}</b>
 			<span class="pips" aria-label={turnWord}>
@@ -310,7 +311,7 @@
 		<span class="sep zone"></span>
 		<span class="sub zone">{laneWord(step.score.lane)} · {step.score.waves} {step.score.waves === 1 ? 'wave' : 'waves'}</span>
 		<span class="sep"></span>
-		<span class="t">{step.score.life.blue}<span class="hrt">♥</span><i class="b"></i></span>
+		<span class="t">{step.score.life.blue}<span class="hrt">♥</span><img class="em" src={emblemUrl('blue')} alt="Titans" /></span>
 	</div>
 
 	{#if cue}
@@ -448,8 +449,7 @@
 	.score { position: fixed; z-index: 55; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
 		background: var(--glass); border: 1px solid var(--line); border-radius: 999px; padding: 6px 16px; white-space: nowrap; font-size: 15px; }
 	.score .t { display: inline-flex; align-items: center; gap: 6px; }
-	.score .t i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
-	.score .t i.o { background: #ef7d22; } .score .t i.b { background: #2f7fe6; }
+	.score .t .em { width: 20px; height: 20px; display: block; }
 	.score .hrt { font-size: 13px; }
 	.score .mid { color: var(--brass2); display: inline-flex; align-items: center; gap: 10px; }
 	.score .mid b { font-weight: 400; }

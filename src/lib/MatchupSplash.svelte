@@ -13,8 +13,7 @@
 	import {
 		heroById, heroSplash, heroLogo, splashFace, traitIcon, TRAIT_LABELS, type Trait
 	} from '$lib/heroes';
-	import coinOrange from '$lib/images/hud/tiebreaker_orange.webp';
-	import coinBlue from '$lib/images/hud/tiebreaker_blue.webp';
+	import { emblemUrl } from '$lib/teamEmblem';
 
 	export let orange: string[];
 	export let blue: string[];
@@ -82,8 +81,8 @@
 	}
 	$: artOf = (id: string) => (phone ? art(id, sw / (sh + 32), 1.12, 0.45, 0.68) : art(id, (sw + 100) / sh, 1.08, 0.36, 0.5));
 
-	// the teams' symbols: the tie-breaker coins themselves
-	const coin = (team: string) => (team === 'orange' ? coinOrange : coinBlue);
+	// the teams' symbols: the map's hero spawn emblems
+	const coin = (team: string) => emblemUrl(team);
 </script>
 
 <svelte:window bind:innerWidth={vw} bind:innerHeight={vh} />
