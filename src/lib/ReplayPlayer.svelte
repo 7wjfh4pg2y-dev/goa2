@@ -29,6 +29,8 @@
 	import { heroById, portraitCss } from '$lib/heroes';
 	import { LANE_WORD } from '$lib/hindsight';
 	import { colorHex } from '$lib/match';
+	import StatToken from '$lib/landing/StatToken.svelte';
+	import WaveHex from '$lib/landing/WaveHex.svelte';
 
 	export let w: Watch;
 	export let onLeave: () => void = () => {};
@@ -250,12 +252,12 @@
 	$: actor = step.card?.pid ?? null;
 	// the line: who did what this step, shortest first-said
 	$: what = whatOf(at);
-	function whatOf(n: number): { text: string; kind: '' | 'kill' | 'push' | 'block'; icon?: string } {
+	function whatOf(n: number): { text: string; kind: '' | 'kill' | 'push' | 'block'; icon?: string; wave?: 'orange' | 'blue' } {
 		const s = steps[n];
 		const k = h.kills.find((x) => x.step === n);
 		if (k) return { text: `Defeats ${P[k.v]?.name ?? ''} (${heroName(k.v)})${h.kills[0] === k ? ' · first blood' : ''}`, kind: 'kill', icon: 'skull' };
 		const pu = h.pushes.find((x) => x.step === n);
-		if (pu) return { text: `◆ The ${pu.winner === 'orange' ? 'Atlanteans' : 'Titans'} push to ${LANE_WORD[pu.to] ?? 'the throne'}`, kind: 'push' };
+		if (pu) return { text: `The ${pu.winner === 'orange' ? 'Atlanteans' : 'Titans'} push to ${LANE_WORD[pu.to] ?? 'the throne'}`, kind: 'push', wave: pu.winner };
 		if (s.kind === 'plan') return { text: 'Everyone chooses a card', kind: '' };
 		if (s.kind === 'battle') return { text: 'The minions in the battle zone fight', kind: '' };
 		if (s.kind === 'level') return { text: 'Heroes level up', kind: '' };
@@ -402,7 +404,7 @@
 			{:else}
 				<div class="who"><span class="card">Round {step.r} · {turnWord}</span></div>
 			{/if}
-			<div class="what {what.kind}">{#if what.icon}<svg class="ic" viewBox="-50 -50 100 100"><use href="#rw-{what.icon}" x="-50" y="-50" width="100" height="100" /></svg>{/if}{what.text}</div>
+			<div class="what {what.kind}">{#if what.icon === 'skull'}<span class="ic tok"><StatToken kind="death" size={18} /></span>{:else if what.wave}<span class="ic tok"><WaveHex team={what.wave} size={17} /></span>{:else if what.icon}<svg class="ic" viewBox="-50 -50 100 100"><use href="#rw-{what.icon}" x="-50" y="-50" width="100" height="100" /></svg>{/if}{what.text}</div>
 		</div>
 	</div>
 
@@ -416,8 +418,8 @@
 		<div class="track" bind:this={bar} on:pointerdown={trackDown} role="slider" tabindex="-1" aria-valuemin={1} aria-valuemax={N} aria-valuenow={at + 1} aria-label="Timeline">
 			<i class="rail"></i><i class="fill" style:width="{pct(at)}%"></i>
 			{#each roundAt as i}<i class="rd" style:left="{pct(i)}%"></i><em class="rl" style:left="{pct(i)}%">R{steps[i].r}</em>{/each}
-			{#each h.kills as k}<svg class="k" style:left="{pct(k.step)}%" viewBox="-50 -50 100 100"><title>A hero fell</title><use href="#rw-skull" x="-50" y="-50" width="100" height="100" /></svg>{/each}
-			{#each h.pushes as pu}<i class="ps" style:left="{pct(pu.step)}%" title="A wave was pushed"></i>{/each}
+			{#each h.kills as k}<span class="k" style:left="{pct(k.step)}%" title="A hero fell"><StatToken kind="death" size={16} /></span>{/each}
+			{#each h.pushes as pu}<span class="ps" style:left="{pct(pu.step)}%" title="The {pu.winner === 'orange' ? 'Atlanteans' : 'Titans'} won a wave"><WaveHex team={pu.winner} size={15} /></span>{/each}
 			<i class="knob" style:left="{pct(at)}%"></i>
 		</div>
 		{#if at === steps.length - 1}<button class="sumb" on:click={() => { pause(); sumOpen = true; }} title="The game's summary">Summary</button>{/if}
@@ -564,6 +566,8 @@
 	.speed button { width: 26px; height: 26px; font-size: 17px; border: 1px solid rgba(216, 179, 106, 0.3); border-radius: 50%; }
 	.speed button:disabled { opacity: 0.35; cursor: default; }
 	.sv { min-width: 34px; text-align: center; font-size: 13px; color: var(--brass2); font-variant-numeric: tabular-nums; }
+	.ic.tok { display: inline-grid; vertical-align: -0.25em; }
+	.ic.tok :global(.stk), .ic.tok :global(.wh) { width: 100%; height: 100%; }
 	.ic { display: inline-block; width: 1.3em; height: 1.3em; vertical-align: -0.3em; margin-right: 6px; overflow: visible; }
 	.track { position: relative; flex: 1; min-width: 0; height: 30px; cursor: pointer; }
 	.track i, .track em { position: absolute; font-style: normal; pointer-events: none; }
@@ -571,8 +575,9 @@
 	.fill { left: 0; top: 14px; height: 3px; border-radius: 2px; background: var(--brass); }
 	.rd { top: 9px; width: 1px; height: 12px; background: #4a5878; }
 	.rl { top: -3px; font-size: 10px; color: var(--dim); transform: translateX(3px); }
-	.track svg.k { position: absolute; top: 7px; width: 16px; height: 16px; transform: translateX(-50%); pointer-events: none; overflow: visible; }
-	.ps { top: 12px; width: 7px; height: 7px; background: var(--brass2); transform: translateX(-50%) rotate(45deg); }
+	.track .k { position: absolute; top: 7px; width: 16px; height: 16px; transform: translateX(-50%); pointer-events: none; display: grid; }
+	.track .k :global(.stk) { width: 100%; height: 100%; }
+	.track .ps { position: absolute; top: 8px; transform: translateX(-50%); pointer-events: none; z-index: 1; }
 	.knob { top: 8px; width: 15px; height: 15px; border-radius: 50%; background: var(--brass2); border: 2px solid #0c1220; transform: translateX(-50%); box-shadow: 0 0 0 3px rgba(216, 179, 106, 0.35); }
 
 	.big { position: fixed; z-index: 60; inset: 0; background: rgba(5, 8, 15, 0.8); display: grid; place-items: center; cursor: zoom-out; }
@@ -611,8 +616,8 @@
 	.phone .rail, .phone .fill { top: 18px; }
 	.phone .rd { top: 14px; height: 11px; }
 	.phone .rl { top: 24px; font-size: 9px; transform: translateX(-50%); }
-	.phone .track svg.k { top: 1px; width: 13px; height: 13px; }
-	.phone .ps { top: 16px; width: 6px; height: 6px; }
+	.phone .track .k { top: 0; width: 15px; height: 15px; }
+	.phone .track .ps { top: 11px; }
 	.phone .knob { top: 12px; width: 14px; height: 14px; }
 	.phone .bar button { width: 34px; height: 34px; }
 	.phone .bar .play { width: 36px; height: 36px; }
