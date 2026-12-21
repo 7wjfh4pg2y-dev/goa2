@@ -1505,7 +1505,7 @@
 		<VictorySplash team={$ms.wonBy.team} reason={$ms.wonBy.reason} myTeam={mySeat >= 0 && mySeat < $ms.seats ? myTeam : null} {mobile} onClose={() => (victoryClosed = true)} round={$ms.round} stats={gameStats} />
 	{/if}
 	{#if !bare}<ControlWheel open={wheelOpen} ring={wheelRing} hub={wheelHub} {mobile} {views} {viewLabel} onGo={goView} onSave={saveView} onClose={() => { wheelOpen = false; heroFx = null; }} />{/if}
-	{#if lifeOut && lifeDismissed !== lifeOut}
+	{#if lifeOut && lifeDismissed !== lifeOut && !bare}<!-- a replay shows the board, not the big screens -->
 			{@const win = lifeOut === 'orange' ? 'blue' : 'orange'}
 			<!-- a team's Life ran out: the last token breaks, and the host decides whether the game ends here -->
 			<div class="lifeout is-{lifeOut}" role="dialog" aria-modal="true" aria-label="The last Life token">
@@ -1545,7 +1545,7 @@
 	<LaughBurst bind:this={nkBurst} x={nkX} y={nkY} size={nkR} ult={nkUlt} />
 	<BattleSplash news={battleNews} {mobile} myTeam={viewTeam} onDone={() => (battleDoneId = battleNews?.id ?? null)} />
 	<!-- a push (mid-turn, or from the battle) waits for the battle splash to finish -->
-	<PushSplash news={battleSplashing ? null : $ms.pushNews ?? null} {mobile} myTeam={viewTeam} />
+	{#if !bare}<PushSplash news={battleSplashing ? null : $ms.pushNews ?? null} {mobile} myTeam={viewTeam} />{/if}
 	<DefeatSplash news={$ms.lastDefeat ?? null} pieces={$ms.pieces} cards={$ms.cards ?? {}} defeated={$ms.defeated ?? {}} names={(id) => playerName(id)} {lifeArt} {mobile} myTeam={viewTeam} />
 	<div class="ocean"></div>
 	<!-- on a phone the board sits between the top bar + player strip and the dash -->
