@@ -7,7 +7,8 @@
 	import { portraitCss } from '$lib/heroes'
 	import { WIN_LABEL, type WinType } from '$lib/league'
 	import type { Team } from '$lib/match'
-	import { WIN_TOKEN, type CardMoment, type StoryRound } from './matches'
+	import { WIN_TOKEN, winHow, type CardMoment, type StoryRound } from './matches'
+	import { tapTip } from './tapTip'
 	import StatToken from './StatToken.svelte'
 	import { HEX } from './teamMarks'
 	import { emblemUrl } from '../teamEmblem'
@@ -20,15 +21,12 @@
 	/** too short for two rows (a 3 v 3 card on a wide screen): rounds and medals share one row */
 	let h = 0
 	/** the win token on the last round says how the game was won (its tooltip) */
-	$: loser = (winner === 'orange' ? 'blue' : 'orange') as Team
-	$: winWhy = ({ throne: `The ${TEAM[winner]} pushed into the ${TEAM_ADJ[loser]} Throne`, final: `The ${TEAM[winner]} won the Final Push — the last wave`, life: `The ${TEAM[loser]} ran out of Life`, other: `The ${TEAM[loser]} forfeited` } as Record<WinType, string>)[type]
-	$: winText = `${WIN_LABEL[type]}: ${winWhy}`
+	$: winWhy = winHow(winner, type)
 	$: one = h > 0 && h < 128
 
 	const ART = import.meta.glob('../images/medals/m-*.webp', { eager: true, import: 'default' }) as Record<string, string>
 	const medal = (id: string) => ART[`../images/medals/m-${id}.webp`] ?? ''
 	const TEAM: Record<Team, string> = { orange: 'Atlanteans', blue: 'Titans' }
-	const TEAM_ADJ: Record<Team, string> = { orange: 'Atlantean', blue: 'Titan' }
 
 
 	function lostLife(s: StoryRound[], i: number, t: Team) {
@@ -67,7 +65,7 @@
 						<div class="rd" title={tip(story, i)}>
 							<span class="hw">
 								<b class="lf o" class:out={r.life?.orange === 0} class:dn={lostLife(story, i, 'orange') > 0}>{r.life?.orange ?? ''}</b>
-								{#if last}<span class="end" title={winText}><StatToken kind={WIN_TOKEN[type]} size={30} /></span>
+								{#if last}<span class="end" use:tapTip={{ title: WIN_LABEL[type], text: winWhy }}><StatToken kind={WIN_TOKEN[type]} size={30} /></span>
 								{:else}
 <svg class="hx" viewBox="-17 -17 34 34" aria-hidden="true">
 									<path d={HEX} class="hf {tm ?? 'none'}" />
@@ -88,7 +86,7 @@
 {#snippet medals()}
 <div class="shelf">
 					{#each moments as m}
-						<div class="md {m.team}" title="{m.title}{m.n > 1 ? ` ×${m.n}` : ''} · {m.names.join(', ')} — {m.blurb}">
+						<div class="md {m.team}" use:tapTip={{ title: `${m.title}${m.n > 1 ? ` ×${m.n}` : ''}`, text: `${m.blurb} — ${m.names.join(', ')}` }}>
 							<span class="mi"><img src={medal(m.id)} alt="" loading="lazy" decoding="async" />{#if m.n > 1}<i>×{m.n}</i>{/if}</span>
 							<b>{m.title}</b>
 							<small>{m.names.join(' · ')}</small>

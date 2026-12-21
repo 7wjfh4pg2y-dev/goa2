@@ -6,7 +6,8 @@
 	import { supabase } from '$lib/supabase'
 	import { heroById, heroSplash, splashFace, portraitCss } from '$lib/heroes'
 	import { LEAGUE_SELECT, rowOfSelect, WIN_LABEL } from '$lib/league'
-	import { matchCards, cardDay, mvpScore, SEASON_START, WIN_TOKEN, type MatchCard, type CardPlayer } from './matches'
+	import { matchCards, cardDay, mvpScore, SEASON_START, WIN_TOKEN, winHow, type MatchCard, type CardPlayer } from './matches'
+	import { tapTip } from './tapTip'
 	import { availableMaps } from '$lib/maps'
 	import type { WinType } from '$lib/league'
 	import MinionMark from './MinionMark.svelte'
@@ -156,7 +157,7 @@
 									</div>
 									{#if team === 'orange'}
 										<div class="band">
-											<span class="crest" title={WIN_LABEL[c.type]}><StatToken kind={WIN_TOKEN[c.type]} size={38} /></span>
+											<span class="crest" use:tapTip={{ title: WIN_LABEL[c.type], text: winHow(c.winner, c.type) }}><StatToken kind={WIN_TOKEN[c.type]} size={38} /></span>
 											<span class="mid"><b>{TEAM[c.winner]} win</b>{WIN_LABEL[c.type]}{c.rounds ? ` · R${c.rounds}` : ''}</span>
 											<span class="date">{cardDay(c.at)}<br />{time(c.at)}</span>
 										</div>
@@ -165,7 +166,7 @@
 							</div>
 							<div class="ba" class:s3={c.side >= 3} style:--art="url({heroSplash(c.mvpHero)})" style:--ap={pos(c.mvpHero)}>
 									<div class="bhd">
-										<span class="crest" title={WIN_LABEL[c.type]}><StatToken kind={WIN_TOKEN[c.type]} size={34} /></span>
+										<span class="crest" use:tapTip={{ title: WIN_LABEL[c.type], text: winHow(c.winner, c.type) }}><StatToken kind={WIN_TOKEN[c.type]} size={34} /></span>
 										<span class="bt"><b>{TEAM[c.winner]} win</b><small>{WIN_LABEL[c.type]}{c.rounds ? ` · round ${c.rounds}` : ''} · {c.map}</small></span>
 										<span class="size bsz">{c.side} v {c.side}</span>
 									</div>

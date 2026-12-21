@@ -99,6 +99,12 @@ export function cardMoments(g: Pick<LeagueGame, 'players'>): CardMoment[] {
 const momentOrder = ['opening-strike', 'fast-start', 'spree', 'rampage', 'ace', 'eye', 'punisher', 'savior', 'relentless', 'riposte', 'apex', 'blood', 'bounty-claimed', 'chain', 'clean-sweep', 'treasure', 'denied', 'breakwater', 'last-stand', 'pacifist', 'coup']
 
 /** The token each way to win wears (landing/StatToken). */
+/** how a game was won, in one sentence (the victory symbols' tips) */
+export function winHow(winner: Team, type: WinType): string {
+	const T = { orange: 'Atlanteans', blue: 'Titans' }, A = { orange: 'Atlantean', blue: 'Titan' }
+	const loser: Team = winner === 'orange' ? 'blue' : 'orange'
+	return ({ throne: `The ${T[winner]} pushed into the ${A[loser]} Throne.`, final: `The ${T[winner]} won the Final Push — the last wave.`, life: `The ${T[loser]} ran out of Life.`, other: `The ${T[loser]} forfeited.` } as Record<WinType, string>)[type]
+}
 export const WIN_TOKEN: Record<WinType, 'throne' | 'final' | 'killwin' | 'forfeit'> = { throne: 'throne', final: 'final', life: 'killwin', other: 'forfeit' }
 
 /** A game's map id as a name: the bundled 'forgotten_island', a published 'pub:ice & fire', an editor 'saved:X'. Games from
