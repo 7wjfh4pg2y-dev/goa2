@@ -37,6 +37,8 @@
 	export let onHero: (id: string) => void = () => {};
 	/** the ← button; unset = one page back (goBack) */
 	export let onBack: (() => void) | null = null;
+	/** a plain link for the ← (a full page load: works even if the page's scripts have failed) */
+	export let backHref = '';
 	/** matchups from the game records (null = none yet → the guide's hand-written lists) */
 	export let record: HeroMatchups | null = null;
 	type MuRow = { label: string; faces: { id: string; tip: string; wl?: string }[] };
@@ -262,7 +264,7 @@
 
 <div class="hpage tide" class:opt={tab === 'openings'} class:beta>
 	<header class="bar">
-		<a class="ib" href={base + '/'} on:click|preventDefault={() => (onBack ? onBack() : goBack())} aria-label="Back"><Icon name="back" /></a>
+		{#if backHref}<a class="ib" href={backHref} data-sveltekit-reload aria-label="Back"><Icon name="back" /></a>{:else}<a class="ib" href={base + '/'} on:click|preventDefault={() => (onBack ? onBack() : goBack())} aria-label="Back"><Icon name="back" /></a>{/if}
 		<span class="ttl">Heroes</span>
 		<label class="pick"><span class="sr">Hero</span>
 			<select value={h.id} on:change={(e) => onHero(e.currentTarget.value)}>{#each HEROES_ALPHA as x (x.id)}<option value={x.id}>{x.name}</option>{/each}</select>
