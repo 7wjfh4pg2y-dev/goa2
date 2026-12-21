@@ -87,10 +87,10 @@
 	{:else if kind === 'final'}
 		<!-- four chevrons: the wave pushing on -->
 		<g fill={L.ink} stroke={L.halo} stroke-opacity=".75" stroke-width="3.6" stroke-linejoin="round" paint-order="stroke">
-			{#each [-34, -12, 10, 32] as x}<path d="M{x - 14} -40 L{x + 12} 0 L{x - 14} 40 L{x - 26} 40 L{x} 0 L{x - 26} -40 Z" />{/each}
+			{#each [-26, -4, 18, 40] as x}<path d="M{x - 14} -40 L{x + 12} 0 L{x - 14} 40 L{x - 26} 40 L{x} 0 L{x - 26} -40 Z" />{/each}
 		</g>
 		<g fill={L.face[1]} opacity=".6">
-			{#each [-34, -12, 10, 32] as x}<path d="M{x - 18} -33 L{x - 3} -10 L{x - 7} -10 L{x - 22} -33 Z" />{/each}
+			{#each [-26, -4, 18, 40] as x}<path d="M{x - 18} -33 L{x - 3} -10 L{x - 7} -10 L{x - 22} -33 Z" />{/each}
 		</g>
 	{:else if kind === 'killwin'}
 		<!-- crossed swords under a crown: won by defeating heroes until the enemy ran out of Life -->
