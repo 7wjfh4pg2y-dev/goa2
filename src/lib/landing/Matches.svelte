@@ -54,6 +54,13 @@
 	function onKey(e: KeyboardEvent) { if (e.key === 'Escape') onClose() }
 	const pos = (h: string) => { const [x, y] = splashFace(h); return `${x * 100}% ${y * 100}%` }
 	const time = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+	/** touch screens have no hover: a card's strips run while it is (mostly) on screen instead */
+	function inView(node: HTMLElement) {
+		if (typeof IntersectionObserver === 'undefined' || !matchMedia('(hover: none)').matches) return {}
+		const io = new IntersectionObserver(([e]) => node.classList.toggle('run', e.intersectionRatio >= 0.6), { threshold: [0, 0.6, 1] })
+		io.observe(node)
+		return { destroy: () => io.disconnect() }
+	}
 	const sides = (c: MatchCard): { team: Team; ps: CardPlayer[] }[] => [{ team: 'orange', ps: c.orange }, { team: 'blue', ps: c.blue }]
 	/** the best MVP score in the game — each row's impact bar is its share of it */
 	const best = (c: MatchCard) => Math.max(0, ...[...c.orange, ...c.blue].map(mvpScore))
@@ -101,7 +108,7 @@
 			<div class="grid">
 				{#each shown as c (c.id)}
 					{@const wc = c.winner === 'orange' ? 'var(--orl)' : 'var(--bll)'}
-					<div class="tc" class:flip={flipTick >= 0 && flipped.has(c.id)} style:--w={wc} role="button" tabindex="0" aria-label="{TEAM[c.winner]} win, {cardDay(c.at)}. Tap to flip" on:click={() => flip(c.id)} on:keydown={(e) => key(e, c.id)}>
+					<div class="tc" use:inView class:flip={flipTick >= 0 && flipped.has(c.id)} style:--w={wc} role="button" tabindex="0" aria-label="{TEAM[c.winner]} win, {cardDay(c.at)}. Tap to flip" on:click={() => flip(c.id)} on:keydown={(e) => key(e, c.id)}>
 						<div class="in">
 							<div class="fa">
 								{#each sides(c) as { team, ps }}
@@ -194,8 +201,14 @@
 	.sl img { position: absolute; top: 0; bottom: 0; left: -30%; width: 160%; height: 100%; object-fit: cover; max-width: none; }
 	.top .sl img { transform: skewX(8deg); } .bot .sl img { transform: skewX(-8deg); }
 	/* highlighted: the Atlanteans' strip runs right, the Titans' left, looping (transform only) */
-	.tc:hover .top .track, .tc:focus-visible .top .track { animation: runR calc(var(--n) * 3.2s) linear infinite; }
-	.tc:hover .bot .track, .tc:focus-visible .bot .track { animation: runL calc(var(--n) * 3.2s) linear infinite; }
+	/* a mouse: while the pointer is on the card; a touch screen: while the card is on screen (inView → .run) */
+	@media (hover: hover) {
+		.tc:hover .top .track { animation: runR calc(var(--n) * 3.2s) linear infinite; }
+		.tc:hover .bot .track { animation: runL calc(var(--n) * 3.2s) linear infinite; }
+	}
+	.tc:focus-visible .top .track, .tc:global(.run) .top .track { animation: runR calc(var(--n) * 3.2s) linear infinite; }
+	.tc:focus-visible .bot .track, .tc:global(.run) .bot .track { animation: runL calc(var(--n) * 3.2s) linear infinite; }
+	.tc.flip .track { animation: none !important; }
 	@keyframes runR { from { transform: translateX(0); } to { transform: translateX(33.3333%); } }
 	@keyframes runL { from { transform: translateX(0); } to { transform: translateX(-33.3333%); } }
 	.half.lose .sl img { filter: grayscale(0.8) brightness(0.5); }
