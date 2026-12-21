@@ -108,7 +108,7 @@
 	{#if !phone}
 		<!-- desktop: one bar across the top — home, the chapters as a stepper, the count -->
 		<header class="bar panel">
-			<a class="btn btn-ghost btn-sm home" href={base + '/?at=learn'} on:click|preventDefault={() => goBack('learn')} aria-label="Back"><Icon name="back" /></a>
+			<a class="btn btn-ghost btn-sm home" href={base + '/'} on:click|preventDefault={() => goBack('landing')} aria-label="Back"><Icon name="back" /></a>
 			<span class="t-label brand">How to play</span>
 			<nav class="steps" aria-label="Chapters">
 				{#each chapters as c, n (c)}
@@ -183,7 +183,7 @@
 	<section class="panel side">
 		{#if phone}
 			<header class="sh">
-				<a class="btn btn-ghost btn-sm home" href={base + '/?at=learn'} on:click|preventDefault={() => goBack('learn')} aria-label="Back"><Icon name="back" /></a>
+				<a class="btn btn-ghost btn-sm home" href={base + '/'} on:click|preventDefault={() => goBack('landing')} aria-label="Back"><Icon name="back" /></a>
 				{@render chapNav()}
 				<span class="cnt">{i + 1} / {steps.length}</span>
 			</header>

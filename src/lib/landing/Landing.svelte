@@ -29,6 +29,8 @@
 	export let onGM: () => void = () => {}
 	export let onReplay: (id: string) => void = () => {}
 	export let onOpened: () => void = () => {}
+	/** false while the games are still loading: no strips or card yet (a refresh used to flash six random heroes first) */
+	export let ready = true
 
 	const ROT = 7000
 	const GLOW = 1100, OPEN = 1800, STAG = 120
@@ -124,8 +126,7 @@
 	const seated = (it: FeedItem) => it.seats.filter((s) => s.name).length
 	// a painting is slid (and only if it must, enlarged) so it always fills its slanted panel, with the
 	// hero's face as near the panel's middle as the painting allows
-	let ars: Record<string, number> = {}
-	const gotAr = (h: string, e: Event) => { const i = e.currentTarget as HTMLImageElement; if (i.naturalHeight) ars = { ...ars, [h]: i.naturalWidth / i.naturalHeight } }
+	const SPLASH_AR = 1456 / 720 // every splash painting is 1456 × 720
 	// the face sits no lower than this share of the height, clear of the game card in the bottom band
 	// keep a line on one row: shrink it (CSS zoom, layout and all) until it fits the width its box has
 	function fit(node: HTMLElement, _dep?: unknown) {
@@ -145,20 +146,21 @@
 		return { update: () => queueMicrotask(run), destroy: () => ro?.disconnect() }
 	}
 	const faceAt = (fy: number, W: number, H: number) => Math.min(fy, W > H && H <= 520 ? 0.26 : W <= 760 ? 0.32 : 0.42)
-	function artBox(h: string, k: number, count: number, W: number, H: number, ext: number, ang: number, ar: number | undefined) {
+	// the painting as the BACKGROUND of a box only as wide as its panel (+ the slant): a full-size <img> per panel made
+	// every panel a layer as wide as the painting — on phones six of them, ×2 while panels changed, at 3× pixels
+	function artBox(h: string, k: number, count: number, W: number, H: number, ext: number, ang: number) {
 		if (!W || !H) return null
-		const [fx, fy] = splashFace(h), a = ar ?? 1
+		const [fx, fy] = splashFace(h), a = SPLASH_AR
 		const w = (W - 4 * (count - 1)) / count, pl = k === 0 ? ext : 0, pr = k === count - 1 ? ext : 0
 		const ty = faceAt(fy, W, H) * H
 		const slack = Math.max(ty / H, 1 - ty / H) * H * Math.tan(ang) + 8
 		const need = w + pl + pr + 2 * slack
 		const ih = Math.max(H, need / a, (H - ty) / (1 - fy)), iw = ih * a
 		const left = Math.min(-(pl + slack), Math.max(w + pr + slack - iw, w / 2 - fx * iw))
-		return { left: `${left}px`, top: `${ty - fy * ih}px`, h: `${ih}px` }
+		const sl = Math.ceil(slack), pad = pl + sl
+		return { l: -pad, r: -(pr + sl), bx: left + pad, by: ty - fy * ih, h: ih, ox: pad + w / 2, oy: ty }
 	}
-	const faceX = (h: string | null) => (h ? splashFace(h)[0] : 0.5)
-	const faceY = (h: string | null) => (h ? splashFace(h)[1] : 0.4)
-	function sub(it: FeedItem): string {
+		function sub(it: FeedItem): string {
 		if (it.kind === 'replay') return [it.rounds ? `${it.rounds} rounds` : '', it.stats?.minutes ? `${it.stats.minutes} min` : '', `${it.seats.length / 2} v ${it.seats.length / 2}`, when(it.endedAt)].filter(Boolean).join(' · ')
 		if (it.phase === 'lobby') return `${seated(it)} of ${it.seats.length} seated · ${it.seats.length / 2} v ${it.seats.length / 2}`
 		if (it.phase === 'draft') return 'Hero select'
@@ -202,7 +204,7 @@
 <div class="landing" class:mobile bind:clientWidth={W} bind:clientHeight={H}>
 	<!-- CINEMA: the strips -->
 	<div class="strips" class:dim={phase !== 'done' && !cardIn}>
-		{#key shown.key}
+		{#if ready}<div class="fz">{#key shown.key}
 			<div class="set" out:setOut>
 				{#each shown.seats as s, k (k)}
 					{@const b = stripBox(k, shown.seats.length)}
@@ -210,8 +212,8 @@
 					{@const pr = k === shown.seats.length - 1 ? ext : 0}
 					<div class="s" class:empty={!s.hero} class:last={k === shown.seats.length - 1} style:left="calc({b.left} - {pl}px)" style:width="calc({b.width} + {pl + pr}px)" style:--pl="{pl}px" style:--pr="{pr}px" style:--c={s.color} style:--tc={TEAM_HEX[s.team]} in:stripIn|global={{ k, skip: still }}>
 						{#if s.hero}
-							{@const ab = artBox(s.hero, k, shown.seats.length, W, H, ext, ang, ars[s.hero])}
-							<span class="kb" style:--fx={faceX(s.hero)} style:--fy={faceAt(faceY(s.hero), W, H)}><span class="kz"><img src={heroSplash(s.hero)} alt="" style:left={ab?.left} style:top={ab?.top} style:height={ab?.h} on:load={(e) => s.hero && gotAr(s.hero, e)} /></span></span>
+							{@const ab = artBox(s.hero, k, shown.seats.length, W, H, ext, ang)}
+							{#if ab}<span class="kb"><span class="kz" style:left="{ab.l}px" style:right="{ab.r}px" style:transform-origin="{ab.ox}px {ab.oy}px" style:background-image="url({heroSplash(s.hero)})" style:background-size="auto {ab.h}px" style:background-position="{ab.bx}px {ab.by}px"></span></span>{/if}
 							{#if shown.kind === 'replay' && s.name}
 								<span class="pcap">
 									<b style:color={s.color} use:fit={W}>{s.name}</b>{#if s.also?.length}<small class="also" use:fit={W}>with {s.also.join(' & ')}</small>{/if}<small use:fit={W}>{heroById(s.hero)?.name ?? ''}</small>
@@ -229,7 +231,7 @@
 					</div>
 				{/each}
 			</div>
-		{/key}
+		{/key}</div>{/if}
 	</div>
 	<div class="vig"></div>
 
@@ -237,7 +239,7 @@
 	<button class="gmlink" class:in={cardIn} on:click={onGM}>{gm ? 'GM tools' : 'GM'}</button>
 
 	<!-- the game's card -->
-	<div class="cardw" class:in={cardIn}>
+	<div class="cardw" class:in={cardIn && ready}>
 		{#key shown.key}
 			<div class="cc">
 				{#if isQuiet}
@@ -293,7 +295,7 @@
 	</div>
 
 	{#if !isQuiet && list.length > 1}
-		<div class="rail" class:in={cardIn}>
+		<div class="rail" class:in={cardIn && ready}>
 			{#each list.slice(0, 5) as it, i (it.key)}
 				<button class:on={i === c} on:click={() => show(i)}>
 					<span class="k {it.kind}">{tab(it)}</span><b>{tabName(it)}</b><small class="tt">{tabTime(it) || '\u00a0'}</small>
@@ -359,13 +361,16 @@
 	/* the slow push-in: the slant stays on .kb, the zoom runs on .kz — no var() inside the keyframes (iPhone Safari froze
 	   the animation when --sk changed after it started, i.e. on portrait phones, where .mobile sets it) */
 	.kb { position: absolute; top: 0; bottom: 0; left: var(--pl, 0px); right: var(--pr, 0px); transform: skewX(var(--sk)); }
-	.kz { position: absolute; inset: 0; transform: scale(1.12); transform-origin: 50% calc(var(--fy) * 100%); animation: kb 14s linear forwards; }
+	.kz { position: absolute; top: 0; bottom: 0; background-repeat: no-repeat; transform: scale(1.12); animation: kb 14s linear forwards; }
+	/* the paintings a little darker (an overlay: a filter on the painting cost a fresh raster every time panels changed) */
+	.kb::after { content: ''; position: absolute; top: 0; bottom: 0; left: -50vw; right: -50vw; background: rgba(0, 0, 0, 0.18); pointer-events: none; }
+	.fz { position: absolute; inset: 0; animation: fzin 0.6s ease-out; }
+	@keyframes fzin { from { opacity: 0; } }
 	@keyframes kb { from { transform: scale(1.12); } to { transform: scale(1.02); } }
 	/* portrait phones: the strips are narrow, so the same push-in hardly showed — a deeper zoom with a slow rise */
 	.mobile .kz { transform: scale(1.4) translateY(4%); animation: kbm 12s cubic-bezier(0.3, 0, 0.4, 1) forwards; }
 	@keyframes kbm { from { transform: scale(1.4) translateY(4%); } to { transform: scale(1.04) translateY(-1%); } }
-	.kb img { position: absolute; top: 0; left: 0; height: 100%; width: auto; max-width: none; filter: brightness(0.82) saturate(0.95); }
-	.vac { position: absolute; top: 0; bottom: 0; left: -45%; right: -45%; transform: skewX(var(--sk)); background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 30%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 26%, #061526), #03101e 75%); display: flex; align-items: center; justify-content: center; padding-bottom: 16vh; padding-left: var(--pl, 0px); padding-right: var(--pr, 0px); }
+		.vac { position: absolute; top: 0; bottom: 0; left: -45%; right: -45%; transform: skewX(var(--sk)); background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 30%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 26%, #061526), #03101e 75%); display: flex; align-items: center; justify-content: center; padding-bottom: 16vh; padding-left: var(--pl, 0px); padding-right: var(--pr, 0px); }
 	.vac.taken { background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 42%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 34%, #061526), #03101e 75%); }
 	.vin { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 0 8px; max-width: 100%; }
 	.vdot, .vplus { width: clamp(48px, 7vw, 84px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: clamp(22px, 3vw, 38px); }
@@ -383,7 +388,7 @@
 	.corner { position: absolute; left: 34px; top: 26px; width: 110px; z-index: 5; background: none; border: 0; padding: 0; cursor: default; }
 	.corner img { width: 100%; display: block; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.6)); }
 	.gmlink { position: absolute; right: 30px; top: 26px; z-index: 6; background: none; border: 1px solid var(--hair); border-radius: 999px; padding: 6px 14px; font-size: 13px; color: var(--ink3); cursor: pointer; opacity: 0; transition: opacity 0.6s; }
-	.gmlink:hover { color: var(--brass-hi); border-color: var(--line); }
+	@media (hover: hover) { .gmlink:hover { color: var(--brass-hi); border-color: var(--line); } }
 
 	.in { opacity: 1 !important; }
 	.cardw, .rail, .nav { opacity: 0; transition: opacity 0.7s; }
@@ -437,11 +442,11 @@
 	.mobile .pcap { top: 13vh; } .mobile .pcap small { display: none; } .mobile .pcap small.also { display: block; font-size: 10px; } .mobile .pcap b { font-size: 12px; }
 	.mobile .tt { font-size: 17px; }
 	button.vin { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
-	button.vin:hover .vplus, button.vin:focus-visible .vplus { border-color: var(--brass-hi); color: var(--brass-hi); }
-	button.vin:hover .vn { color: var(--brass-hi); }
+	button.vin:focus-visible .vplus { border-color: var(--brass-hi); color: var(--brass-hi); }
+	@media (hover: hover) { button.vin:hover .vplus { border-color: var(--brass-hi); color: var(--brass-hi); } button.vin:hover .vn { color: var(--brass-hi); } }
 	.go { border: 1px solid var(--line); background: rgba(4, 13, 24, 0.6); color: var(--brass-hi); border-radius: 999px; padding: 10px 20px; font-size: 16px; cursor: pointer; }
 	.go.fill { background: var(--brass-hi); color: #1a1408; border-color: var(--brass-hi); }
-	.go:hover { filter: brightness(1.08); }
+	@media (hover: hover) { .go:hover { filter: brightness(1.08); } }
 
 	.rail { position: absolute; right: 34px; bottom: 30px; z-index: 6; display: flex; gap: 10px; }
 	.rail button { position: relative; width: 130px; padding: 10px 12px 12px; text-align: left; border: 1px solid var(--hair); border-radius: 12px; background: rgba(4, 13, 24, 0.82); cursor: pointer; overflow: hidden; }
@@ -454,12 +459,11 @@
 	.nav { position: absolute; left: 34px; bottom: 30px; z-index: 6; display: flex; gap: 22px; align-items: center; }
 	.nav button, .nav a { background: none; border: 0; padding: 4px 0; font-size: 17px; color: var(--ink2); cursor: pointer; text-decoration: none; }
 	.nav .main { padding: 11px 38px; border-radius: 999px; font-size: 21px; color: #fff; background: linear-gradient(90deg, #ef7d22, #2f7fe6); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55); margin-right: 8px; }
-	.nav .main:hover { color: #fff; }
-	.nav button:hover, .nav a:hover { color: var(--ink); }
+	@media (hover: hover) { .nav .main:hover { color: #fff; } .nav button:hover, .nav a:hover { color: var(--ink); } }
 	.rejoin { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); z-index: 40; padding: 8px 16px; border-radius: 999px; background: rgba(4, 13, 24, 0.92); border: 1px solid var(--line); color: var(--brass-hi); font-size: 14px; }
 
 	/* the doors */
-	.gate { position: absolute; inset: 0; z-index: 30; cursor: pointer; outline: none; }
+	.gate { position: absolute; inset: 0; z-index: 30; cursor: pointer; outline: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 	.door { position: absolute; inset: 0; }
 	.door.part { right: auto; overflow: hidden; }
 	/* lay the doors' layers down while the crest gathers light, so nothing is still being drawn when they slide */
@@ -479,7 +483,7 @@
 	.hint.gone { opacity: 0; animation: none; }
 	.hint .ph { display: none; }
 	@keyframes blink { 50% { opacity: 0.3; } }
-	.gate:hover .gc .lit { opacity: 0.25; transition: opacity 0.3s; }
+	@media (hover: hover) { .gate:hover .gc .lit { opacity: 0.25; transition: opacity 0.3s; } }
 
 	/* 1 · the crest gathers light (every copy at once, so the doors carry the same glow) */
 	.glowing .halo { animation: none; opacity: 0; transition: opacity 0.4s; }

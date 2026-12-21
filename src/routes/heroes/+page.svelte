@@ -106,7 +106,7 @@
 				<p>The hero pages open again once {busy.length === 1 ? 'it ends' : 'they all end'}.</p>
 				<ul>{#each busy as r (r.room)}<li><b>{r.room}</b><span>{where(r)} · {r.count} player{r.count === 1 ? '' : 's'}</span></li>{/each}</ul>
 			{/if}
-			<a class="bk" href={base + '/?at=learn'} on:click|preventDefault={() => goBack('learn')}>← Back</a>
+			<a class="bk" href={base + '/'} on:click|preventDefault={() => goBack('landing')}>← Back</a>
 		</div>
 	</div>
 {:else if ready}

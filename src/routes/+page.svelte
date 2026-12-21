@@ -6,7 +6,7 @@
 	import { teamName, aTeam } from '$lib/teams';
 	import { sweepJournals } from '$lib/recorder';
 	import { onMount, onDestroy, tick } from 'svelte';
-	import { replaceState } from '$app/navigation';
+	import { replaceState, pushState, goto as gotoPage } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { browser } from '$app/environment';
 	import { base } from '$app/paths';
@@ -64,7 +64,7 @@
 	import { goto } from '$app/navigation';
 	import Icon from '$lib/ui/Icon.svelte';
 
-	type Mode = 'landing' | 'choose' | 'admin' | 'adminhub' | 'menu' | 'learn' | 'create' | 'join' | 'lobby' | 'draft' | 'game';
+	type Mode = 'landing' | 'admin' | 'adminhub' | 'menu' | 'create' | 'join' | 'lobby' | 'draft' | 'game';
 	let mode: Mode = 'landing';
 	$: inPlay.set(mode === 'lobby' || mode === 'draft' || mode === 'game' || editing);
 	// hero select's paintings start downloading while people sit in the lobby (warmArt.ts), in the grid's order
@@ -194,7 +194,15 @@
 	let matchesOpen = false; // the landing's Matches window
 	try { doorsOpen = typeof sessionStorage !== 'undefined' && sessionStorage.getItem(DOORS_KEY) === '1'; } catch { /* private mode */ }
 	function doorsOpened() { doorsOpen = true; try { sessionStorage.setItem(DOORS_KEY, '1'); } catch { /* ignore */ } }
+	// the landing waits for the games before it shows any strips (a refresh used to flash six random heroes, then the
+	// real game). The last list is kept, so a refresh shows it at once; the rooms on now get a moment to answer.
+	const FEED_KEY = 'goa2-feed';
+	let replaysIn = false, roomsIn = false, feedWait = false;
+	$: feedReady = replaysIn && (roomsIn || feedWait);
+	try { const c = JSON.parse(localStorage.getItem(FEED_KEY) ?? 'null'); if (Array.isArray(c)) { replayRows = c; replaysIn = true; } } catch { /* none kept */ }
 	async function loadReplays() {
+		setTimeout(() => (feedWait = true), 1200);
+		setTimeout(() => (replaysIn = true), 5000); // never wait longer than this for the record
 		try {
 			// the record parts the league reads (not the log) — one game's own numbers only: its facts and each hero's K / D
 			const L = await import('$lib/league');
@@ -206,10 +214,12 @@
 				try { const g = L.gameOfRow(row); if (g) stats = statsOfGame(g); } catch { /* no numbers for this one */ }
 				return { id: row.id, room: row.room, ended_at: row.ended_at, winner: row.winner, reason: row.reason, rounds: row.rounds, players: row.data?.players, evv: row.data?.evv, final: row.data?.final as { cards?: Record<string, unknown> } | undefined, stats };
 			});
+			try { localStorage.setItem(FEED_KEY, JSON.stringify(replayRows)); } catch { /* full / private */ }
 		} catch { /* no replays: the landing shows the games on now */ }
+		replaysIn = true;
 	}
 	const paintLanding = (cv: HTMLCanvasElement, w: number, h: number) => (sea ? sea.paintPicture(cv, w, h, { t: 0, r: 0, b: 0, l: 0 }, 0.5) : Promise.resolve(false));
-	function landTo(m: 'create' | 'join' | 'learn', code = '') {
+	function landTo(m: 'create' | 'join', code = '') {
 		goPlayer();
 		if (m === 'join') { room = code; joinError = ''; }
 		mode = m;
@@ -222,10 +232,22 @@
 	// keep the screen in this history entry, so Back from another page lands here again
 	let homeReady = false;
 	let keptAt = '';
-	$: if (homeReady && mode !== keptAt && (mode === 'landing' || mode === 'choose' || mode === 'adminhub' || mode === 'menu' || mode === 'learn')) {
+	// leaving the landing for the menus / GM tools is a history step of its own, so the browser's Back comes back to it
+	$: if (homeReady && mode !== keptAt && (mode === 'landing' || mode === 'admin' || mode === 'adminhub' || mode === 'menu')) {
+		const push = keptAt === 'landing' && mode !== 'landing';
 		keptAt = mode;
-		try { replaceState(base + '/', { home: mode }); } catch { /* router not ready */ }
+		try { (push ? pushState : replaceState)(base + '/', { home: mode }); } catch { /* router not ready */ }
 	}
+	// Back / Forward between those history steps
+	// (on the browser's own popstate only — a reactive line on $page.state fought the screen changes it caused)
+	function onPop() { setTimeout(() => popHome(($page.state as { home?: string })?.home), 0); }
+	function popHome(h?: string) {
+		if (!homeReady || !h || h === mode || h === keptAt) return;
+		if (h === 'landing' && (mode === 'admin' || mode === 'adminhub' || mode === 'menu' || mode === 'join' || mode === 'create')) { keptAt = 'landing'; goHome(); }
+		else if (mode === 'landing' && h === 'menu') { keptAt = h; goPlayer(); }
+		else if (mode === 'landing' && (h === 'adminhub' || h === 'admin')) { keptAt = h; mode = gmActive() ? 'adminhub' : 'admin'; }
+	}
+	const goLearn = () => void gotoPage(base + '/learn');
 
 	function randomRoom() { room = Math.random().toString(36).slice(2, 6).toUpperCase(); }
 	function ensureLoaded() {
@@ -248,9 +270,8 @@
 		const q = new URLSearchParams(location.search).get('room');
 		// coming BACK from a GM / learn page: reopen the screen we left (kept in this history entry, or ?at=)
 		const at = ($page.state as { home?: string })?.home ?? new URLSearchParams(location.search).get('at');
-		if (!q && (at === 'adminhub' || at === 'learn' || at === 'menu' || at === 'choose')) {
-			if (at === 'adminhub' && !gmActive()) mode = 'choose';
-			else { if (at !== 'choose') enterAsPlayer(); mode = at; }
+		if (!q && (at === 'adminhub' || at === 'menu') && (at !== 'adminhub' || gmActive())) {
+			enterAsPlayer(); mode = at;
 			ensureLoaded();
 		}
 		homeReady = true;
@@ -362,7 +383,7 @@
 
 	// --- how the screens are staged (presentation only) ---
 	// landing → join share one left column (crest + a stage of steps); create and lobby are their own screens
-	$: family = mode === 'landing' || mode === 'choose' || mode === 'admin' || mode === 'adminhub' || mode === 'menu' || mode === 'learn' || mode === 'join';
+	$: family = mode === 'landing' || mode === 'admin' || mode === 'adminhub' || mode === 'menu' || mode === 'join';
 	// the island behind: large beside the column, pushed away and dimmed behind a form
 	$: bgScene = (mode === 'landing' ? 'landing' : mode === 'lobby' ? 'lobby' : mode === 'create' || ((mobile || portrait) && (mode === 'join' || mode === 'admin')) ? 'form' : 'menu') as 'landing' | 'menu' | 'form' | 'lobby';
 	// the island behind only redraws when the map's CONTENT changes: the room's copy of the chosen map is a new
@@ -505,7 +526,7 @@
 	function manageBrowse(m: Mode) {
 		if (m === 'join' || m === 'landing') {
 			if (m === 'join' && !room.trim()) room = lastRoom(); // prefill the last room so no retyping
-			if (!browseHandle) browseHandle = browseRooms((rs) => (openRooms = rs));
+			if (!browseHandle) browseHandle = browseRooms((rs) => { openRooms = rs; roomsIn = true; });
 		} else if (browseHandle) {
 			browseHandle.leave();
 			browseHandle = null;
@@ -515,13 +536,7 @@
 	$: if (browser) manageBrowse(mode);
 
 	// --- navigation ---
-	function enterFromLanding() {
-		mode = 'choose';
-	}
-	function onLogo() {
-		if (mode === 'landing') enterFromLanding();
-		else goHome();
-	}
+	function onLogo() { goHome(); }
 	function goHome() {
 		closeSession();
 		clearActive();
@@ -892,7 +907,7 @@
 
 <svelte:head><title>Guards of Atlantis II</title></svelte:head>
 
-<svelte:window on:resize={() => { fitUi(); measureCrest(); }} />
+<svelte:window on:resize={() => { fitUi(); measureCrest(); }} on:popstate={onPop} />
 
 <!-- one team's panel in the lobby: the material header, its seats, the faint coin in the corner -->
 {#snippet teamPanel(team: Team, seats: number[], count: number)}
@@ -942,11 +957,11 @@
 	<GameView {session} ms={state} {players} clientId={session.clientId} {room} onLeave={leaveRoom} />
 	{#if seatNotice}<div class="seattoast">{seatNotice}</div>{/if}
 {:else}
-<SeaBackdrop bind:this={sea} scene={bgScene} map={bgMap} mobile={mobile || (portrait && family)} effects={!seaCalm} />
+<SeaBackdrop bind:this={sea} scene={bgScene} map={bgMap} mobile={mobile || (portrait && family)} effects={!seaCalm && mode !== 'landing'} />
 <div class="uiscale tide pre" class:land={land && mode === 'lobby'} style="--ui:{mode === 'lobby' ? uiL : ui}">
 	{#if mode === 'landing'}
-		<Landing items={feed} logo={logoImage} paint={paintLanding} gate={!doorsOpen} mobile={mobile || portrait} gm={$role === 'admin' || gmActive()} rejoining={joining ? room : ''}
-			onPlay={goPlayer} onJoin={(c) => landTo('join', c ?? '')} onLearn={() => landTo('learn')}
+		<Landing items={feed} ready={feedReady} logo={logoImage} paint={paintLanding} gate={!doorsOpen} mobile={mobile || portrait} gm={$role === 'admin' || gmActive()} rejoining={joining ? room : ''}
+			onPlay={goPlayer} onJoin={(c) => landTo('join', c ?? '')} onLearn={goLearn}
 			onGM={() => (mode = gmActive() ? 'adminhub' : 'admin')} onReplay={(id) => goto(`${base}/replay?game=${encodeURIComponent(id)}`)} onOpened={doorsOpened} onMatches={() => (matchesOpen = true)} />
 		{#if matchesOpen}<Matches onClose={() => (matchesOpen = false)} onReplay={(id) => goto(`${base}/replay?game=${encodeURIComponent(id)}`)} />{/if}
 	{:else if family}
@@ -957,29 +972,14 @@
 					<img class="logo" src={logoImage} alt="Guards of Atlantis II" />
 				</button>
 				<div class="stage" style:height={stageH ? stageH + 'px' : ''}>
-					{#if mode === 'choose'}
-						<div class="step" transition:reveal bind:clientHeight={h['choose']}>
-							<div class="choices">
-								<button class="choice card p" on:click={goPlayer}>
-									<span class="choice-ic"><Icon name="user" /></span>
-									<span class="choice-txt"><span class="t-h2">Player</span><span class="t-body c-muted">Join or create a match</span></span>
-									<span class="choice-go"><Icon name="go" /></span>
-								</button>
-								<button class="choice card a" on:click={() => (mode = gmActive() ? 'adminhub' : 'admin')}>
-									<span class="choice-ic"><Icon name="wrench" /></span>
-									<span class="choice-txt"><span class="t-h2">Admin</span><span class="t-body c-muted">GM tools</span></span>
-									<span class="choice-go"><Icon name="go" /></span>
-								</button>
-							</div>
-						</div>
-					{:else if mode === 'admin'}
+					{#if mode === 'admin'}
 						<div class="step" transition:reveal bind:clientHeight={h['admin']}>
 							<header class="head"><span class="t-label">Admin</span><h1 class="t-h1">Enter the password</h1></header>
 							<section class="panel formpanel">
 								<label class="fld"><span class="t-label">Password</span><input class="field" class:is-error={pwError} type="password" placeholder="Password" bind:value={pw} on:keydown={onKey} autocomplete="off" /></label>
 								<p class="msg-error err slot">{pwError ? 'Incorrect password.' : ''}</p>
 								<div class="row">
-									<button class="btn btn-ghost" on:click={() => (mode = 'choose')}><Icon name="back" /> Back</button>
+									<button class="btn btn-ghost" on:click={goHome}><Icon name="back" /> Back</button>
 									<button class="btn btn-duo" on:click={submitAdmin} disabled={busy || !pw}>{busy ? 'Checking…' : 'Unlock'}</button>
 								</div>
 							</section>
@@ -1045,28 +1045,12 @@
 									<span class="choice-go"><Icon name="go" /></span>
 								</button>
 								<!-- the third card hangs below the first two (out of the step's measured height, so they don't move) -->
-								<button class="choice card hang" on:click={() => (mode = 'learn')}>
+								<button class="choice card hang" on:click={goLearn}>
 									<span class="choice-ic"><Icon name="book" /></span>
 									<span class="choice-txt"><span class="t-h2">Learn to play</span><span class="t-body c-muted">Rules, step by step</span></span>
 									<span class="choice-go"><Icon name="go" /></span>
 								</button>
 							</div>
-						</div>
-					{:else if mode === 'learn'}
-						<div class="step" transition:reveal bind:clientHeight={h['learn']}>
-							<div class="choices">
-								<a class="choice card p" href={base + '/learn'}>
-									<span class="choice-ic"><Icon name="book" /></span>
-									<span class="choice-txt"><span class="t-h2">Tutorial</span><span class="t-body c-muted">Rules for a first game</span></span>
-									<span class="choice-go"><Icon name="go" /></span>
-								</a>
-								<a class="choice card a" href={base + '/heroes'}>
-									<span class="choice-ic"><Icon name="user" /></span>
-									<span class="choice-txt"><span class="t-h2">Heroes</span><span class="t-body c-muted">Guides & matchups</span></span>
-									<span class="choice-go"><Icon name="go" /></span>
-								</a>
-							</div>
-							<div class="row"><button class="btn btn-ghost on-art" on:click={() => (mode = 'menu')}><Icon name="back" /> Back</button></div>
 						</div>
 					{:else if mode === 'join'}
 						<div class="step" transition:reveal bind:clientHeight={h['join']}>
