@@ -1,7 +1,14 @@
 // A tap (or click) on a small symbol shows what it means in a floating tip, instead of passing the tap on (on the
 // Matches cards a tap anywhere else flips the card). Phones have no hover, so a `title` alone never showed there.
 // One tip at a time; it closes on the next tap anywhere, a scroll, Esc, or after a few seconds.
-export type Tip = { title: string; text?: string }
+/** a piece of a line; `c` = its colour (e.g. a player's name in their team colour) */
+export type Seg = { t: string; c?: string }
+export type Tip = { title: string | Seg[]; text?: string | Seg[] }
+
+function fill(el: HTMLElement, v: string | Seg[]) {
+	if (typeof v === 'string') { el.textContent = v; return }
+	for (const g of v) { const sp = document.createElement('i'); sp.textContent = g.t; if (g.c) sp.style.color = g.c; el.appendChild(sp) }
+}
 
 let box: HTMLDivElement | null = null
 let owner: HTMLElement | null = null
@@ -23,8 +30,8 @@ function open(node: HTMLElement, tip: Tip) {
 	const b = document.createElement('div')
 	b.className = 'taptip'
 	b.setAttribute('role', 'tooltip')
-	const h = document.createElement('b'); h.textContent = tip.title; b.appendChild(h)
-	if (tip.text) { const p = document.createElement('span'); p.textContent = tip.text; b.appendChild(p) }
+	const h = document.createElement('b'); fill(h, tip.title); b.appendChild(h)
+	if (tip.text && tip.text.length) { const p = document.createElement('span'); fill(p, tip.text); b.appendChild(p) }
 	document.body.appendChild(b)
 	const r = node.getBoundingClientRect(), w = b.offsetWidth, ht = b.offsetHeight, m = 8
 	const x = Math.max(m, Math.min(innerWidth - w - m, r.left + r.width / 2 - w / 2))

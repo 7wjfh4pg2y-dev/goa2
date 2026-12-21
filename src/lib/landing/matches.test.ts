@@ -78,7 +78,8 @@ describe('the story on the back of a card', () => {
 		})!
 		expect(s.map((r) => r.push)).toEqual(['orange', 'blue', null])
 		expect(s.map((r) => r.life)).toEqual([{ orange: 6, blue: 6 }, { orange: 4, blue: 6 }, { orange: 4, blue: 3 }])
-		expect(s[1].fallen).toEqual([{ hero: 'arien', name: 'Zara', by: 'blue', killer: 'Mo', first: true }])
+		expect(s[1].fallen).toMatchObject([{ hero: 'arien', name: 'Zara', by: 'blue', killer: 'Mo', first: true }])
+		expect(s[1].fallen[0].killerHero).toBeTruthy()
 		expect(s[2].fallen[0].first).toBe(false)
 	})
 	it('carries Life over a round without a snapshot, and has nothing to tell without data', () => {

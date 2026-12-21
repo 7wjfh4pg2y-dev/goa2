@@ -4,11 +4,11 @@
 	// the game was won — each team's Life after the round either side of it (above the line), the heroes who fell that
 	// round under it (tinted red, ringed in the colour of the team that defeated them; first blood has a brass halo),
 	// then the moments earned as medals. Both rows swipe sideways when they don't fit.
-	import { portraitCss } from '$lib/heroes'
+	import { portraitCss, heroById } from '$lib/heroes'
 	import { WIN_LABEL, type WinType } from '$lib/league'
 	import type { Team } from '$lib/match'
 	import { WIN_TOKEN, winHow, type CardMoment, type StoryRound } from './matches'
-	import { tapTip } from './tapTip'
+	import { tapTip, type Tip } from './tapTip'
 	import StatToken from './StatToken.svelte'
 	import { HEX } from './teamMarks'
 	import { emblemUrl } from '../teamEmblem'
@@ -27,20 +27,29 @@
 	const ART = import.meta.glob('../images/medals/m-*.webp', { eager: true, import: 'default' }) as Record<string, string>
 	const medal = (id: string) => ART[`../images/medals/m-${id}.webp`] ?? ''
 	const TEAM: Record<Team, string> = { orange: 'Atlanteans', blue: 'Titans' }
+	// light team tints that read on the dark tip
+	const TINT: Record<Team, string> = { orange: '#ff9a45', blue: '#5ea6ff' }
+	const other = (t: Team): Team => (t === 'orange' ? 'blue' : 'orange')
+	const hn = (id: string) => heroById(id)?.name ?? ''
+	const TURN = ['I', 'II', 'III', 'IV']
+	// the tips: a moment (who earned it, in their team colour), a fallen hero, a wave won
+	const momentTip = (m: CardMoment): Tip => ({
+		title: [{ t: `${m.title}${m.n > 1 ? ` ×${m.n}` : ''}` }, { t: ' · ' }, ...m.names.flatMap((n, k) => [...(k ? [{ t: ', ' }] : []), { t: n, c: TINT[m.team] }])],
+		text: m.blurb
+	})
+	const fallTip = (r: StoryRound, f: StoryRound['fallen'][number]): Tip => ({
+		title: [{ t: f.name, c: TINT[other(f.by)] }, { t: ` (${hn(f.hero)}) fell` }],
+		text: [{ t: 'Defeated by ' }, { t: f.killer, c: TINT[f.by] }, { t: `${f.killerHero ? ` (${hn(f.killerHero)})` : ''} · Round ${r.r}${f.t ? `, turn ${TURN[f.t - 1] ?? f.t}` : ''}${f.first ? ' · First blood' : ''}` }]
+	})
+	const pushTip = (r: StoryRound, t: Team): Tip => ({
+		title: [{ t: `The ${TEAM[t]}`, c: TINT[t] }, { t: ' won a wave' }],
+		text: `Round ${r.r} · the battle zone moved a step towards the ${TEAM[other(t)]}.`
+	})
 
 
 	function lostLife(s: StoryRound[], i: number, t: Team) {
 		const now = s[i].life?.[t], was = i ? s[i - 1].life?.[t] : undefined
 		return now != null && was != null ? was - now : 0
-	}
-	const tip = (s: StoryRound[], i: number) => {
-		const r = s[i], last = i === s.length - 1
-		const bits = [`Round ${r.r}`]
-		if (last) bits.push(`${TEAM[winner]} win — ${WIN_LABEL[type]}`)
-		else if (r.push) bits.push(`the ${TEAM[r.push]} win a wave`)
-		if (r.life) bits.push(`Life: Atlanteans ${r.life.orange}, Titans ${r.life.blue}`)
-		for (const f of r.fallen) bits.push(`${f.killer} defeats ${f.name}${f.first ? ' (first blood)' : ''}`)
-		return bits.join(' · ')
 	}
 
 	/** a row that can move: the mouse wheel moves it sideways, and the edge with more to see fades */
@@ -61,22 +70,25 @@
 <div class="march">
 					{#each story as r, i}
 						{@const last = i === story.length - 1}
-						{@const tm = r.push}
-						<div class="rd" title={tip(story, i)}>
+						<div class="rd">
 							<span class="hw">
 								<b class="lf o" class:out={r.life?.orange === 0} class:dn={lostLife(story, i, 'orange') > 0}>{r.life?.orange ?? ''}</b>
 								{#if last}<span class="end" use:tapTip={{ title: WIN_LABEL[type], text: winWhy }}><StatToken kind={WIN_TOKEN[type]} size={30} /></span>
 								{:else}
-<svg class="hx" viewBox="-17 -17 34 34" aria-hidden="true">
-									<path d={HEX} class="hf {tm ?? 'none'}" />
+{#if r.push}<span class="pw" use:tapTip={pushTip(r, r.push)}><svg class="hx" viewBox="-17 -17 34 34" aria-hidden="true">
+									<path d={HEX} class="hf {r.push}" />
 									<path d="M0 -12 10.4 -6 10.4 6 0 12 -10.4 6 -10.4 -6Z" class="hin" />
-									{#if r.push}<image href={emblemUrl(r.push)} x="-10.5" y="-10.5" width="21" height="21" />
-									{:else}<text y="4" class="num">{r.r}</text>{/if}
-								</svg>{/if}
+									<image href={emblemUrl(r.push)} x="-10.5" y="-10.5" width="21" height="21" />
+								</svg></span>
+								{:else}<svg class="hx" viewBox="-17 -17 34 34" aria-hidden="true">
+									<path d={HEX} class="hf none" />
+									<path d="M0 -12 10.4 -6 10.4 6 0 12 -10.4 6 -10.4 -6Z" class="hin" />
+									<text y="4" class="num">{r.r}</text>
+								</svg>{/if}{/if}
 								<b class="lf b" class:out={r.life?.blue === 0} class:dn={lostLife(story, i, 'blue') > 0}>{r.life?.blue ?? ''}</b>
 							</span>
 							<span class="fall">
-								{#each r.fallen as f}<span class="fc {f.by}" class:fb={f.first}><span class="fi" style={portraitCss(f.hero)}></span></span>{/each}
+								{#each r.fallen as f}<span class="fc {f.by}" class:fb={f.first} use:tapTip={fallTip(r, f)}><span class="fi" style={portraitCss(f.hero)}></span></span>{/each}
 							</span>
 							<em>R{r.r}</em>
 						</div>
@@ -86,7 +98,7 @@
 {#snippet medals()}
 <div class="shelf">
 					{#each moments as m}
-						<div class="md {m.team}" use:tapTip={{ title: `${m.title}${m.n > 1 ? ` ×${m.n}` : ''}`, text: `${m.blurb} — ${m.names.join(', ')}` }}>
+						<div class="md {m.team}" use:tapTip={momentTip(m)}>
 							<span class="mi"><img src={medal(m.id)} alt="" loading="lazy" decoding="async" />{#if m.n > 1}<i>×{m.n}</i>{/if}</span>
 							<b>{m.title}</b>
 							<small>{m.names.join(' · ')}</small>
@@ -129,6 +141,7 @@
 	.lf { font-weight: 400; font-size: 12px; line-height: 13px; min-width: 14px; text-align: center; margin-top: -1px; }
 	.lf.o { color: #ff9a45; } .lf.b { color: #5ea6ff; }
 	.lf.out { color: #ff5a4a; }
+	.pw { display: block; }
 	.hx { width: 30px; height: 30px; display: block; overflow: visible; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6)); }
 	.hf { stroke-width: 2; }
 	.hf.none { fill: #16203a; stroke: #6b5a35; }

@@ -51,7 +51,7 @@ export interface StoryRound {
 	r: number
 	life: Record<Team, number> | null
 	push: Team | null
-	fallen: { hero: string; name: string; by: Team; killer: string; first: boolean }[]
+	fallen: { hero: string; name: string; by: Team; killer: string; killerHero: string; t: number; first: boolean }[]
 }
 export interface CardMoment { id: string; title: string; blurb: string; n: number; names: string[]; team: Team }
 
@@ -79,7 +79,7 @@ export function storyOf(g: Pick<LeagueGame, 'rounds' | 'defeats' | 'players'>, d
 	ds.forEach((d, i) => {
 		const v = pl.get(d.v), k = pl.get(d.by)
 		if (!v || !k || !d.r) return
-		at(d.r).fallen.push({ hero: v.hero, name: v.name, by: k.team, killer: k.name, first: i === 0 })
+		at(d.r).fallen.push({ hero: v.hero, name: v.name, by: k.team, killer: k.name, killerHero: k.hero, t: d.t, first: i === 0 })
 	})
 	return out
 }
