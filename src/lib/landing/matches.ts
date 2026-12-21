@@ -2,7 +2,7 @@
 // Pure — the window fetches the rows and hands them here. A season starts on SEASON_START; every game
 // before it (and every table game) is legacy and stays in the Hall of Records only.
 
-import { gameOfRow, type GameRowIn, type WinType } from '../league'
+import { gameOfRow, momentsOf, type GameRowIn, type LeagueGame, type WinType } from '../league'
 import { colorHex, type Team } from '../match'
 
 /** The current season began on 15 Aug 2026 (the user's call, 2026-12-20). */
@@ -40,7 +40,63 @@ export interface MatchCard {
 	mvp: string | null
 	/** the hero whose painting backs the scoreboard: the MVP's, else the winners' first */
 	mvpHero: string
+	/** round by round under the scoreboard (null: nothing recorded to tell) */
+	story: StoryRound[] | null
+	/** every moment earned in the game */
+	moments: CardMoment[]
 }
+
+/** One round on the card's back: each team's Life after it, the team that won a wave in it, the heroes who fell. */
+export interface StoryRound {
+	r: number
+	life: Record<Team, number> | null
+	push: Team | null
+	fallen: { hero: string; name: string; by: Team; killer: string; first: boolean }[]
+}
+export interface CardMoment { id: string; title: string; blurb: string; n: number; names: string[]; team: Team }
+
+type Snap = { round?: number; turn?: number; life?: Record<Team, number>; lane?: number }
+
+/** The rounds of a game: Life from the last turn snapshot of each round (carried over a round without one), a push
+ *  wherever the battle zone moved (towards the Titans = the Atlanteans pushed), and the hero defeats by round. */
+export function storyOf(g: Pick<LeagueGame, 'rounds' | 'defeats' | 'players'>, data: { turns?: unknown; final?: unknown; lifeMax?: number }): StoryRound[] | null {
+	const snaps = [...(Array.isArray(data.turns) ? data.turns : []), ...(data.final ? [data.final] : [])]
+		.filter((s): s is Snap => !!s && typeof (s as Snap).round === 'number')
+		.sort((a, b) => a.round! - b.round! || (a.turn ?? 0) - (b.turn ?? 0))
+	const rounds = Math.max(g.rounds || 0, ...snaps.map((s) => s.round!), ...g.defeats.map((d) => d.r || 0))
+	if (!rounds || (!snaps.length && !g.defeats.length)) return null
+	const pl = new Map(g.players.map((p) => [p.key, p]))
+	const out: StoryRound[] = Array.from({ length: rounds }, (_, i) => ({ r: i + 1, life: null, push: null, fallen: [] }))
+	let lane = 1, life: Record<Team, number> | null = typeof data.lifeMax === 'number' ? { orange: data.lifeMax, blue: data.lifeMax } : null
+	const at = (r: number) => out[Math.min(rounds, Math.max(1, r)) - 1]
+	for (const s of snaps) {
+		const l = typeof s.lane === 'number' ? s.lane : lane
+		if (l !== lane) { at(s.round!).push = l > lane ? 'orange' : 'blue'; lane = l }
+		if (s.life && typeof s.life.orange === 'number' && typeof s.life.blue === 'number') { life = { orange: s.life.orange, blue: s.life.blue }; at(s.round!).life = { ...life } }
+	}
+	if (snaps.length) { let last: Record<Team, number> | null = null; for (const o of out) { if (o.life) last = o.life; else if (last) o.life = { ...last } } }
+	const ds = [...g.defeats].sort((a, b) => a.r - b.r || a.t - b.t)
+	ds.forEach((d, i) => {
+		const v = pl.get(d.v), k = pl.get(d.by)
+		if (!v || !k || !d.r) return
+		at(d.r).fallen.push({ hero: v.hero, name: v.name, by: k.team, killer: k.name, first: i === 0 })
+	})
+	return out
+}
+
+/** Team moments (the whole team earns them) are listed once with every name; the rest one per player. */
+const TEAM_MOMENTS = new Set(['ace', 'fast-start'])
+export function cardMoments(g: Pick<LeagueGame, 'players'>): CardMoment[] {
+	const out: CardMoment[] = []
+	for (const p of g.players) for (const m of momentsOf(p.x)) {
+		const same = TEAM_MOMENTS.has(m.id) && out.find((o) => o.id === m.id && o.team === p.team && o.n === m.n)
+		if (same) same.names.push(p.name)
+		else out.push({ id: m.id, title: m.title, blurb: m.blurb, n: m.n, names: [p.name], team: p.team })
+	}
+	const order = (id: string) => momentOrder.indexOf(id)
+	return out.sort((a, b) => order(a.id) - order(b.id))
+}
+const momentOrder = ['opening-strike', 'fast-start', 'spree', 'rampage', 'ace', 'eye', 'punisher', 'savior', 'relentless', 'riposte', 'apex', 'blood', 'bounty-claimed', 'chain', 'clean-sweep', 'treasure', 'denied', 'breakwater', 'last-stand', 'pacifist', 'coup']
 
 /** The token each way to win wears (landing/StatToken). */
 export const WIN_TOKEN: Record<WinType, 'throne' | 'final' | 'killwin' | 'forfeit'> = { throne: 'throne', final: 'final', life: 'killwin', other: 'forfeit' }
@@ -87,7 +143,9 @@ export function matchCards(rows: GameRowIn[], since = SEASON_START, known?: (id:
 			id: g.id, at: g.at, rounds: g.rounds, minutes: g.minutes, side: g.side, winner: g.winner, type: g.type,
 			map: mapLabel(String((row.data as { mapId?: string } | undefined)?.mapId ?? ''), known),
 			replayable: Number((row.data as { evv?: number } | undefined)?.evv ?? 0) >= 3,
-			orange, blue, mvp, mvpHero
+			orange, blue, mvp, mvpHero,
+			story: storyOf(g, (row.data ?? {}) as { turns?: unknown; final?: unknown; lifeMax?: number }),
+			moments: cardMoments(g)
 		})
 	}
 	return out.sort((a, b) => b.at - a.at)

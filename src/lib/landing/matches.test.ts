@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mapLabel, matchCards, mvpScore, cardDay, SEASON_START } from './matches'
+import { mapLabel, matchCards, mvpScore, cardDay, SEASON_START, storyOf, cardMoments } from './matches'
 import type { GameRowIn } from '../league'
 
 const row = (id: string, ended: string, extra: Partial<GameRowIn> = {}, evv = 3): GameRowIn => ({
@@ -58,5 +58,41 @@ describe('mapLabel', () => {
 		expect(mapLabel('forgotten_island')).toBe('Forgotten Island')
 		expect(mapLabel('pub:ice & fire')).toBe('Ice & Fire')
 		expect(mapLabel('pub:ice & fire', (id) => (id === 'pub:ice & fire' ? 'Ice and Fire' : undefined))).toBe('Ice and Fire')
+	})
+})
+
+describe('the story on the back of a card', () => {
+	const players = [
+		{ key: 'zara', name: 'Zara', hero: 'arien', team: 'orange' as const },
+		{ key: 'mo', name: 'Mo', hero: 'wasp', team: 'blue' as const }
+	]
+	it('reads Life per round, the waves won and who fell', () => {
+		const s = storyOf({ rounds: 3, players: players as never, defeats: [{ by: 'mo', v: 'zara', a: [], r: 2, t: 3 }, { by: 'zara', v: 'mo', a: [], r: 3, t: 1 }] }, {
+			lifeMax: 6,
+			turns: [
+				{ round: 1, turn: 4, life: { orange: 6, blue: 6 }, lane: 2 }, // the Atlanteans pushed onto the Titans' beach
+				{ round: 2, turn: 3, life: { orange: 4, blue: 6 }, lane: 2 },
+				{ round: 2, turn: 4, life: { orange: 4, blue: 6 }, lane: 1 } // the Titans pushed back
+			],
+			final: { round: 3, turn: 2, life: { orange: 4, blue: 3 }, lane: 1 }
+		})!
+		expect(s.map((r) => r.push)).toEqual(['orange', 'blue', null])
+		expect(s.map((r) => r.life)).toEqual([{ orange: 6, blue: 6 }, { orange: 4, blue: 6 }, { orange: 4, blue: 3 }])
+		expect(s[1].fallen).toEqual([{ hero: 'arien', name: 'Zara', by: 'blue', killer: 'Mo', first: true }])
+		expect(s[2].fallen[0].first).toBe(false)
+	})
+	it('carries Life over a round without a snapshot, and has nothing to tell without data', () => {
+		const s = storyOf({ rounds: 2, players: players as never, defeats: [] }, { turns: [{ round: 1, turn: 4, life: { orange: 5, blue: 6 } }] })!
+		expect(s[1].life).toEqual({ orange: 5, blue: 6 })
+		expect(storyOf({ rounds: 4, players: players as never, defeats: [] }, {})).toBeNull()
+	})
+	it('lists team moments once with every name', () => {
+		const x = (o: object) => ({ paybacks: 0, spree: 0, wipe: 0, punisher: 0, coup: 0, aces: 0, sweep: 0, opening: 0, fastStart: 0, blood: 0, shutdowns: 0, apex: 0, ...o })
+		const ms = cardMoments({ players: [
+			{ name: 'Zara', team: 'orange', x: x({ fastStart: 1, paybacks: 2 }) },
+			{ name: 'Priya', team: 'orange', x: x({ fastStart: 1 }) },
+			{ name: 'Mo', team: 'blue', x: null }
+		] as never })
+		expect(ms.map((m) => [m.id, m.names.join('+'), m.n])).toEqual([['fast-start', 'Zara+Priya', 1], ['eye', 'Zara', 2]])
 	})
 })

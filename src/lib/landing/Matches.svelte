@@ -11,6 +11,7 @@
 	import type { WinType } from '$lib/league'
 	import MinionMark from './MinionMark.svelte'
 	import StatToken from './StatToken.svelte'
+	import MatchStory from './MatchStory.svelte'
 	import type { Team } from '$lib/match'
 
 	export let onClose: () => void = () => {}
@@ -176,6 +177,7 @@
 											</div>
 										{/each}
 									</div>
+									<MatchStory story={c.story} moments={c.moments} winner={c.winner} type={c.type} />
 									<div class="ft">
 									<span class="when">{cardDay(c.at)}{#if c.minutes}<span class="mins"> · {c.minutes} min</span>{/if}</span>
 									<button class="rep" disabled={!c.replayable} title={c.replayable ? 'Watch this game again' : 'Recorded before the board was saved'} on:click|stopPropagation={() => onReplay(c.id)}>▶ Replay</button>
@@ -280,7 +282,7 @@
 	.band .mid b { display: block; font-weight: 400; font-size: 14px; color: var(--w); }
 	.band .date { font-size: 11px; color: var(--ink3); text-align: right; line-height: 1.2; white-space: nowrap; }
 
-	.ba { transform: rotateY(180deg); background: #071222; padding: 10px; display: grid; grid-template-rows: auto 1fr auto; gap: 8px; font-size: 13px; isolation: isolate; }
+	.ba { transform: rotateY(180deg); background: #071222; padding: 10px; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 6px; font-size: 13px; isolation: isolate; }
 	.ba::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(7, 18, 34, 0.55), #071222 34%), var(--art) var(--ap) / cover; opacity: 0.9; }
 	.bhd { display: flex; align-items: center; gap: 9px; }
 		.bt { display: grid; line-height: 1.1; }
