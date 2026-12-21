@@ -248,6 +248,10 @@
 	.tc.flip .in { transform: rotateY(180deg); }
 	/* only the face showing takes the pointer: some browsers hit-test the hidden face of a flipped card first, so the back's hovers never fired */
 	.tc.flip .fa, .tc:not(.flip) .ba { pointer-events: none; }
+	/* iPhone Safari lets the turned-away face show through (mirrored) when it holds its own layers — the running strips,
+	   the slanted slices: hide that face outright once the card is edge-on (half the 0.55 s turn) */
+	.fa, .ba { -webkit-backface-visibility: hidden; backface-visibility: hidden; transition: visibility 0s linear 0.27s; }
+	.tc.flip .fa, .tc:not(.flip) .ba { visibility: hidden; }
 	.fa, .ba { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; backface-visibility: hidden; border: 3px solid var(--w); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55); background: #081426; }
 	.fa { display: grid; grid-template-rows: 1fr auto 1fr; }
 	.half { position: relative; overflow: hidden; }
