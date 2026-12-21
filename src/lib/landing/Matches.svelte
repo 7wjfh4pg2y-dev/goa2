@@ -142,10 +142,10 @@
 									<div class="half {team === 'orange' ? 'top' : 'bot'}" class:lose={c.winner !== team} style:--n={ps.length}>
 										<!-- three copies side by side: the middle one shows (every hero the same width), the others fill the slanted
 										     edges and let the strip loop while the card is highlighted -->
-										<div class="track">{#each [0, 1, 2] as k}{#each ps as p}<span class="sl" style:--c={p.color}><img src={heroSplash(p.hero)} alt="" loading="lazy" decoding="async" style:object-position={pos(p.hero)} /></span>{/each}{/each}</div>
+										<div class="track">{#each [0, 1, 2] as k}{#each ps as p}<span class="sl" style:--c={p.color}><img src={heroSplash(p.hero)} alt="" loading="lazy" decoding="async" style:object-position={pos(p.hero)} /><b class="pn" class:dk={darkHex(p.color)}>{p.name}</b></span>{/each}{/each}</div>
 										{#if c.winner === team}<span class="vic">VICTORY</span>{/if}
 										{#if team === 'orange'}<span class="size">{c.side} v {c.side}</span>{/if}
-										<span class="lab {team}"><b>{TEAM[team]}</b><small>{ps.map((p) => p.name).join(' · ')}</small></span>
+										<span class="lab {team}"><b>{TEAM[team]}</b></span>
 									</div>
 									{#if team === 'orange'}
 										<div class="band">
@@ -274,7 +274,11 @@
 	.lab { position: absolute; left: 10px; right: 10px; z-index: 1; font-size: 12px; line-height: 1.15; }
 	.top .lab { bottom: 6px; } .bot .lab { top: 6px; }
 	.lab b { font-weight: 400; font-size: 15px; display: block; }
-	.lab small { color: var(--ink2); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	/* who played each hero: a small name riding on its slice (moves with the strip), at the slice's outer end — clear of the
+	   team label by the band and of the VICTORY tag / size plate in the corners */
+	.pn { position: absolute; z-index: 1; left: 6%; right: 6%; text-align: center; font-weight: 400; font-size: 13px; line-height: 1.1; color: var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px #000, 0 0 4px rgba(0, 0, 0, 0.9), 0 0 1px #000; pointer-events: none; }
+	.top .pn { top: 38px; transform: skewX(8deg); } .bot .pn { bottom: 34px; transform: skewX(-8deg); }
+	.pn.dk { text-shadow: 0 0 2px #e2e8f0, 0 0 4px rgba(226, 232, 240, 0.7), 0 1px 2px #000; }
 	.lab.orange b { color: var(--orl); } .lab.blue b { color: var(--bll); }
 	.vic { position: absolute; z-index: 2; font-size: 10px; letter-spacing: 0.08em; background: var(--brass); color: #1b1407; border-radius: 3px; padding: 1px 6px; }
 	.top .vic { top: 8px; left: 8px; } .bot .vic { bottom: 8px; left: 8px; }
