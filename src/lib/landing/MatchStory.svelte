@@ -7,7 +7,8 @@
 	import { portraitCss } from '$lib/heroes'
 	import { WIN_LABEL, type WinType } from '$lib/league'
 	import type { Team } from '$lib/match'
-	import type { CardMoment, StoryRound } from './matches'
+	import { WIN_TOKEN, type CardMoment, type StoryRound } from './matches'
+	import StatToken from './StatToken.svelte'
 
 	export let story: StoryRound[] | null = null
 	export let moments: CardMoment[] = []
@@ -63,22 +64,19 @@
 <div class="march">
 					{#each story as r, i}
 						{@const last = i === story.length - 1}
-						{@const tm = last ? winner : r.push}
+						{@const tm = r.push}
 						<div class="rd" title={tip(story, i)}>
 							<span class="hw">
 								<b class="lf o" class:out={r.life?.orange === 0} class:dn={lostLife(story, i, 'orange') > 0}>{r.life?.orange ?? ''}</b>
-								<svg class="hx" class:end={last} viewBox="-17 -17 34 34" aria-hidden="true">
+								{#if last}<span class="end" title="{TEAM[winner]} win — {WIN_LABEL[type]}"><StatToken kind={WIN_TOKEN[type]} size={30} /></span>
+								{:else}
+<svg class="hx" viewBox="-17 -17 34 34" aria-hidden="true">
 									<path d={HEX} class="hf {tm ?? 'none'}" />
 									<path d="M0 -12 10.4 -6 10.4 6 0 12 -10.4 6 -10.4 -6Z" class="hin" />
-									{#if last}
-										{#if type === 'life'}<path d="M-6 -6 6 6M6 -6 -6 6" class="sym st" />
-										{:else if type === 'throne'}<path d="M-7 5V-3l3.5 3L0 -6l3.5 6L7 -3v8Z" class="sym" />
-										{:else if type === 'final'}<path d="M-7 -5.5-3 0-7 5.5M-1.5 -5.5 2.5 0-1.5 5.5M4 -5.5 8 0 4 5.5" class="sym st thin" />
-										{:else}<path d="M-5 7V-7M-5 -6h10l-2.5 3 2.5 3h-10" class="sym st thin" />{/if}
-									{:else if r.push === 'orange'}<path d={GEAR} class="sym" fill-rule="evenodd" />
+									{#if r.push === 'orange'}<path d={GEAR} class="sym" fill-rule="evenodd" />
 									{:else if r.push === 'blue'}<circle r="8.4" class="sym st thin" /><path d={STAR} class="sym st thin" />
 									{:else}<text y="4" class="num">{r.r}</text>{/if}
-								</svg>
+								</svg>{/if}
 								<b class="lf b" class:out={r.life?.blue === 0} class:dn={lostLife(story, i, 'blue') > 0}>{r.life?.blue ?? ''}</b>
 							</span>
 							<span class="fall">
@@ -139,7 +137,8 @@
 	.hf { stroke-width: 2; }
 	.hf.none { fill: #16203a; stroke: #6b5a35; }
 	.hf.orange { fill: #ef7d22; stroke: #d8b36a; } .hf.blue { fill: #2f7fe6; stroke: #d8b36a; }
-	.hx.end .hf { stroke: #f4dfa8; stroke-width: 2.4; }
+	.end { display: grid; place-items: center; width: 30px; height: 30px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6)); }
+	.end :global(.stk) { width: 30px; height: 30px; }
 	.hin { fill: none; stroke: rgba(255, 255, 255, 0.18); }
 	.sym { fill: #fff; } .sym.st { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; } .sym.thin { stroke-width: 1.7; }
 	.num { font: 11px 'Modesto Poster', serif; fill: #8f9ab0; text-anchor: middle; }
