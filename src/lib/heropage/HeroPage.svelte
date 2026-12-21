@@ -492,7 +492,7 @@
 	.gstk .w2, .gleg .w2 { background: #d9434e; }
 	.gstk .w3, .gleg .w3 { background: #6f7a8c; }
 	.gstk.none, .gsplit.none { background: rgba(255, 255, 255, 0.08); }
-	.gleg { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--ink-3); }
+	.gleg { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; font-size: 11px; color: var(--ink-3); }
 	.gleg span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 	.gleg i { width: 8px; height: 8px; border-radius: 2px; }
 
@@ -566,7 +566,7 @@
 	.col.hand, .col.mu, .col.gcol { overflow: hidden; }
 	.col.gcol { width: clamp(330px, 26vw, 420px); justify-content: center; }
 	.col.gcol .gbox { flex: 1; min-height: 0; justify-content: center; }
-	.gcells { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(max-content, 1fr); gap: 10px 18px; }
+	.gcells { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 18px; }
 	.gcell { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 	.gcell.wide { grid-column: 1 / -1; }
 	/* narrower windows: the panel on the painting takes more of its width (room, not a scrollbar) */
@@ -715,7 +715,8 @@
 	}
 
 	@media (max-width: 760px) {
-		.hpage { position: absolute; min-height: 100%; grid-template-columns: 1fr; grid-template-rows: 52px 54vh auto auto; overflow-y: auto; }
+		/* the page scrolls: every row is as tall as what it holds (auto rows let the panels spill over each other) */
+		.hpage, .hpage.beta:not(.opt) { position: absolute; min-height: 100%; grid-template-columns: 1fr; grid-template-rows: 52px 54vh max-content max-content; align-content: start; overflow-y: auto; }
 		.bar { overflow-x: auto; gap: 8px; }
 		.ttl { display: none; }
 		.tabs button { padding: 0 9px; }
@@ -726,6 +727,10 @@
 		.build { font-size: 0; padding: 7px; }
 		.stage { grid-row: 2; }
 		.side { grid-column: 1; grid-row: 3; min-height: 280px; }
+		/* the picked card large enough to read: as wide as the panel (never taller than the screen), the panel fits it */
+		.side:not(:has(.opcard)) { min-height: max-content; }
+		.prev { position: relative; inset: auto; padding: 14px; }
+		.pcard { height: auto; width: min(calc(100vw - 54px), 440px, calc(88dvh * 1192 / 1664)); }
 		.hpage.opt { grid-template-columns: 1fr; }
 		.opt .stage { grid-row: 2; }
 		/* the page scrolls: the panel keeps its full height (an overflow-hidden grid item could shrink to nothing) */
