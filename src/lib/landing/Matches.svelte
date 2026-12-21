@@ -46,12 +46,22 @@
 	$: shown = cards.filter((c) => (!size || c.side === size) && (!win || c.winner === win) && (!vt || c.type === vt) && (!mapF || c.map === mapF))
 	$: maps = [...new Set(cards.map((c) => c.map))].sort()
 	$: types = TYPES
+	// phones: each filter is one button showing its choice; a tap opens its list
+	type Opt = { v: string; text: string; tok?: (typeof WIN_TOKEN)[WinType] }
+	$: groups = [
+		{ id: 'size', cur: String(size), opts: [{ v: '0', text: 'All' }, ...sizes.map((n) => ({ v: String(n), text: `${n} v ${n}` }))] as Opt[], set: (v: string) => (size = Number(v)) },
+		{ id: 'win', cur: win, opts: [{ v: '', text: 'Any winner' }, { v: 'orange', text: 'Atlanteans' }, { v: 'blue', text: 'Titans' }] as Opt[], set: (v: string) => (win = v as Team | '') },
+		{ id: 'vt', cur: vt, opts: [{ v: '', text: 'Any victory' }, ...types.map((t) => ({ v: t, text: WIN_LABEL[t], tok: WIN_TOKEN[t] }))] as Opt[], set: (v: string) => (vt = v as WinType | '') },
+		{ id: 'map', cur: mapF, opts: [{ v: '', text: 'Any map' }, ...maps.map((m) => ({ v: m, text: m }))] as Opt[], set: (v: string) => (mapF = v) }
+	]
+	let openF = ''
+	function outside(e: PointerEvent) { if (openF && !(e.target as Element | null)?.closest?.('.dd')) openF = '' }
 	$: sizes = [...new Set(cards.map((c) => c.side))].sort()
 	$: oWins = cards.filter((c) => c.winner === 'orange').length
 
 	function flip(id: string) { flipped.has(id) ? flipped.delete(id) : flipped.add(id); flipTick++ }
 	function key(e: KeyboardEvent, id: string) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(id) } }
-	function onKey(e: KeyboardEvent) { if (e.key === 'Escape') onClose() }
+	function onKey(e: KeyboardEvent) { if (e.key !== 'Escape') return; if (openF) openF = ''; else onClose() }
 	const pos = (h: string) => { const [x, y] = splashFace(h); return `${x * 100}% ${y * 100}%` }
 	const time = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 	/** touch screens have no hover: a card's strips run while it is (mostly) on screen instead */
@@ -66,7 +76,7 @@
 	const best = (c: MatchCard) => Math.max(0, ...[...c.orange, ...c.blue].map(mvpScore))
 </script>
 
-<svelte:window on:keydown={onKey} />
+<svelte:window on:keydown={onKey} on:pointerdown={outside} />
 
 <div class="mw" role="dialog" aria-modal="true" aria-label="Matches">
 	<header>
@@ -93,10 +103,27 @@
 		</div>
 		{#if maps.length}
 			<div class="seg">
-				<button class:on={!mapF} on:click={() => (mapF = '')}>Every map</button>
+				<button class:on={!mapF} on:click={() => (mapF = '')}>Any map</button>
 				{#each maps as m}<button class:on={mapF === m} on:click={() => (mapF = m)}>{m}</button>{/each}
 			</div>
 		{/if}
+		<div class="dds">
+			{#each groups as g (g.id)}
+				{@const pick = g.opts.find((o) => o.v === g.cur) ?? g.opts[0]}
+				<div class="dd" class:open={openF === g.id}>
+					<button class="ddb" class:set={pick !== g.opts[0]} aria-haspopup="listbox" aria-expanded={openF === g.id} on:click={() => (openF = openF === g.id ? '' : g.id)}>
+						{#if pick.tok}<StatToken kind={pick.tok} size={18} />{/if}<span>{pick.text}</span><i>▾</i>
+					</button>
+					{#if openF === g.id}
+						<ul class="ddl" role="listbox">
+							{#each g.opts as o (o.v)}
+								<li><button role="option" aria-selected={o.v === g.cur} class:on={o.v === g.cur} on:click={() => { g.set(o.v); openF = '' }}>{#if o.tok}<StatToken kind={o.tok} size={18} />{/if}{o.text}</button></li>
+							{/each}
+						</ul>
+					{/if}
+				</div>
+			{/each}
+		</div>
 		<span class="hint">{phase === 'ready' ? `${shown.length} game${shown.length === 1 ? '' : 's'} · tap a card to flip it` : ''}</span>
 	</div>
 
@@ -183,6 +210,17 @@
 	.seg { display: flex; border: 1px solid var(--hair); border-radius: 999px; overflow: hidden; }
 	.seg button { border: 0; background: none; padding: 7px 14px; font: inherit; font-size: 14px; color: var(--ink2); min-height: 38px; cursor: pointer; }
 	.seg button.on { background: rgba(216, 179, 106, 0.18); color: var(--hi); }
+	.dds { display: none; }
+	.dd { position: relative; min-width: 0; }
+	.ddb { width: 100%; display: flex; align-items: center; gap: 6px; min-height: 38px; padding: 6px 10px; border: 1px solid var(--hair); border-radius: 999px; background: rgba(4, 13, 24, 0.55); color: var(--ink2); font: inherit; font-size: 13px; cursor: pointer; }
+	.ddb span { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.ddb i { font-style: normal; font-size: 11px; color: var(--ink3); transition: transform 0.15s; }
+	.dd.open .ddb i { transform: rotate(180deg); }
+	.ddb.set { border-color: var(--line); background: rgba(216, 179, 106, 0.18); color: var(--hi); }
+	.ddl { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; min-width: 100%; margin: 0; padding: 4px; list-style: none; border: 1px solid var(--line); border-radius: 12px; background: #0b1a2e; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6); }
+	.dd:nth-child(even) .ddl { left: auto; right: 0; }
+	.ddl button { width: 100%; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px; border: 0; border-radius: 8px; background: none; color: var(--ink2); font: inherit; font-size: 14px; text-align: left; white-space: nowrap; cursor: pointer; }
+	.ddl button.on { background: rgba(216, 179, 106, 0.18); color: var(--hi); }
 	.hint { margin-left: auto; font-size: 13px; color: var(--ink3); }
 	.list { overflow-y: auto; padding: 18px 20px 24px; scrollbar-width: thin; scrollbar-color: #2a3d58 transparent; }
 	.msg { text-align: center; color: var(--ink2); margin-top: 40px; }
@@ -281,11 +319,9 @@
 		.list { padding: 12px 12px 18px; }
 		.grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
 		.tc { max-width: 420px; width: 100%; justify-self: center; }
-		/* the filters slide sideways on a phone rather than stacking four rows over the cards */
-		.filt { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-		.filt::-webkit-scrollbar { display: none; }
-		.seg { flex: none; }
-		.seg button { white-space: nowrap; }
+		/* phones: four dropdowns in a 2 × 2 grid instead of the button rows */
+		.filt .seg { display: none; }
+		.dds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
 		.hint { display: none; }
 	}
 	@media (prefers-reduced-motion: reduce) { .in { transition: none; } }
