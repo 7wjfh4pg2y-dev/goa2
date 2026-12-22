@@ -180,6 +180,22 @@
 	$: prevHero = HEROES_ALPHA[(HEROES_ALPHA.findIndex((x) => x.id === h.id) + HEROES_ALPHA.length - 1) % HEROES_ALPHA.length];
 	$: nextHero = HEROES_ALPHA[(HEROES_ALPHA.findIndex((x) => x.id === h.id) + 1) % HEROES_ALPHA.length];
 	$: warmSplashes([nextHero.id, prevHero.id]) // the ‹ › neighbours are ready before they're asked for
+	// a class description box takes the narrowest width that keeps its line count, so the lines come out even
+	// (no word left alone on the last line) and the box hugs the text
+	function snug(el: HTMLElement) {
+		const fit = () => {
+			el.style.width = '';
+			const max = el.getBoundingClientRect().width, h = el.offsetHeight;
+			let lo = Math.min(160, max), hi = max;
+			while (hi - lo > 2) { const m = (lo + hi) / 2; el.style.width = m + 'px'; if (el.offsetHeight > h) lo = m; else hi = m; }
+			el.style.width = Math.ceil(hi) + 'px';
+		};
+		fit();
+		const on = () => fit();
+		window.addEventListener('resize', on);
+		document.fonts?.ready.then(() => el.isConnected && fit());
+		return { destroy: () => window.removeEventListener('resize', on) };
+	}
 	// an open class description closes on a tap anywhere else, or Esc
 	function clsAway(e: PointerEvent) {
 		if (clsOpen.size && !(e.target as HTMLElement)?.closest?.('.hcl, .cdesc')) clsOpen = new Set();
@@ -312,7 +328,7 @@
 				</div>
 				<!-- the open class's description, dropped under the corner row; goes with the name -->
 				{#each [...clsOpen] as c (c)}{@const k = CLASSES[c as keyof typeof CLASSES]}
-					<p class="cdesc" style="--cc:{k.color}" in:fly={{ y: -6, duration: 180 }} out:fly={{ y: -6, duration: 140 }}>{k.blurb}</p>
+					<p class="cdesc" style="--cc:{k.color}" use:snug in:fly={{ y: -6, duration: 180 }} out:fly={{ y: -6, duration: 140 }}>{k.blurb}</p>
 				{/each}
 			{/if}
 			<div class="id" use:alignGuide={{ on: beta, key: h.id }}>
@@ -483,7 +499,7 @@
 	/* the complexity stars in the painting's top right corner */
 	.corner { position: absolute; top: 12px; right: 22px; z-index: 2; display: flex; flex-direction: row-reverse; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 8px; max-width: calc(100% - 140px); }
 	.cdesc { position: absolute; top: 72px; right: 22px; z-index: 2; width: min(320px, calc(100% - 44px)); margin: 0; padding: 10px 14px; border-radius: 10px;
-		font-size: 15px; line-height: 1.4; color: var(--ink, #eef2f8); background: rgba(4, 12, 24, .9); border: 1px solid color-mix(in srgb, var(--cc) 45%, transparent);
+		font-size: 15px; line-height: 1.4; text-wrap: pretty; color: var(--ink, #eef2f8); background: rgba(4, 12, 24, .9); border: 1px solid color-mix(in srgb, var(--cc) 45%, transparent);
 		box-shadow: inset 3px 0 0 var(--cc), 0 6px 18px rgba(0, 0, 0, .45); }
 	.corner .stars { gap: 4px; padding: 6px 10px; border-radius: 999px; background: rgba(3, 10, 20, 0.6); border: 1px solid var(--hair); }
 	.corner .stars img { width: 22px; height: 22px; }

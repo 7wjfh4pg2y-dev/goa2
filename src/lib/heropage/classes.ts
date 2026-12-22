@@ -7,7 +7,7 @@ export type HeroClass = 'zoner' | 'initiator' | 'finisher' | 'support' | 'pusher
 export const CLASSES: Record<HeroClass, { name: string; blurb: string; color: string }> = {
 	zoner: {
 		name: 'Zoner', color: '#3cc3e0',
-		blurb: 'Holds an area. Hard to kill one-on-one, with threatening attacks and traps that keep enemies away from your minions and wounded allies.'
+		blurb: 'Holds an area. Tough to beat in a duel, with threatening attacks and traps that keep enemies away from your minions and wounded allies.'
 	},
 	initiator: {
 		name: 'Initiator', color: '#f28a2e',
@@ -23,7 +23,7 @@ export const CLASSES: Record<HeroClass, { name: string; blurb: string; color: st
 	},
 	pusher: {
 		name: 'Pusher', color: '#3d8ce8',
-		blurb: 'Wins the wave. Extra ways to take minions and keep its own minions alive, so the minion count — and the push — goes your way.'
+		blurb: 'Wins the wave. Extra ways to take minions and keep its own minions alive, so the minion count and the push go your way.'
 	},
 	disruptor: {
 		name: 'Disruptor', color: '#a05ce8',
