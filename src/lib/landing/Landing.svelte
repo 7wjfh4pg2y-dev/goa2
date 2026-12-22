@@ -394,7 +394,7 @@
 	{/if}
 
 	<nav class="nav" class:in={cardIn}>
-		<button class="main" on:click={onPlay}>Play</button>
+		<button class="main lava" on:click={onPlay}>Play</button>
 		<button on:click={onMatches}>Matches</button>
 		<button on:click={onLearn}>Learn</button>
 		<a href={base + '/heroes'}>Heroes</a>
@@ -541,7 +541,7 @@
 	@keyframes bar { to { transform: scaleX(1); } }
 	.nav { position: absolute; left: 34px; bottom: 30px; z-index: 6; display: flex; gap: 22px; align-items: center; }
 	.nav button, .nav a { background: none; border: 0; padding: 4px 0; font-size: 17px; color: var(--ink2); cursor: pointer; text-decoration: none; }
-	.nav .main { padding: 11px 38px; border-radius: 999px; font-size: 21px; color: #fff; background: linear-gradient(90deg, #ef7d22, #2f7fe6); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55); margin-right: 8px; }
+	.nav .main { padding: 11px 38px; border-radius: 999px; font-size: 21px; color: #fff; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55); margin-right: 8px; }
 	@media (hover: hover) { .nav .main:hover { color: #fff; } .nav button:hover, .nav a:hover { color: var(--ink); } }
 	.rejoin { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); z-index: 40; padding: 8px 16px; border-radius: 999px; background: rgba(4, 13, 24, 0.92); border: 1px solid var(--line); color: var(--brass-hi); font-size: 14px; }
 

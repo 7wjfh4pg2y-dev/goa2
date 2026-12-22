@@ -1429,17 +1429,6 @@
 	.pbtn:hover:not(:disabled) { border-color: var(--brass); }
 	.pbtn:disabled { opacity: 0.35; cursor: default; }
 	.createbtn { min-width: 220px; flex: none; }
-	/* Create game glows like a lava lamp (2026-12-22, the user): orange → purple → blue → purple → orange sliding under it,
-	   with soft blobs turning over it. Transform-only animations on the button's own layers (nothing repaints). */
-	.createbtn { position: relative; overflow: hidden; isolation: isolate; background: #7b5aa8; }
-	.createbtn::before, .createbtn::after { content: ''; position: absolute; z-index: -1; pointer-events: none; }
-	.createbtn::before { top: 0; bottom: 0; left: 0; width: 400%; background: linear-gradient(90deg, #f08a2c, #9b4fc4, #2f7fe6, #9b4fc4, #f08a2c, #9b4fc4, #2f7fe6, #9b4fc4, #f08a2c); animation: plasma 9s linear infinite; }
-	.createbtn::after { left: 50%; top: 50%; width: 360px; height: 360px; margin: -180px 0 0 -180px; background: radial-gradient(circle at 28% 42%, rgba(255, 150, 60, 0.6), transparent 24%), radial-gradient(circle at 72% 58%, rgba(70, 140, 255, 0.6), transparent 24%), radial-gradient(circle at 52% 24%, rgba(190, 90, 235, 0.55), transparent 20%), radial-gradient(circle at 46% 78%, rgba(240, 110, 190, 0.45), transparent 20%); animation: blobs 13s linear infinite; }
-	@keyframes plasma { to { transform: translateX(-50%); } }
-	@keyframes blobs { to { transform: rotate(360deg); } }
-	.createbtn:hover { filter: none; }
-	.createbtn:disabled::before, .createbtn:disabled::after { animation-play-state: paused; }
-	@media (prefers-reduced-motion: reduce) { .createbtn::before, .createbtn::after { animation: none; } }
 
 	/* ------------------------------------------------------------------------- lobby */
 	.s-lobby { padding: 0 28px; }

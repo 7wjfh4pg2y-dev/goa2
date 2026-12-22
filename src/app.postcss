@@ -42,3 +42,18 @@ body { font-family: 'Modesto Poster', serif; font-synthesis: none; }
 .taptip span { color: #b8c3d2; }
 .taptip i { font-style: normal; }
 @keyframes taptip { from { opacity: 0; transform: translateY(4px); } }
+
+/* Every orange → blue button (tide's .btn-duo: Create game, Begin, Begin the battle, Join, Flip for your team…, and
+   .lava: the landing's Play) glows like a lava lamp (2026-12-22, the user): orange → purple → blue → purple → orange
+   sliding under the label, soft colour blobs turning over it. Transform-only animations on the button's own layers.
+   :where() keeps `position` at zero specificity, so a button placed absolute / fixed by its component stays put. */
+:where(.lava, .tide .btn-duo) { position: relative; }
+.lava, .tide .btn-duo { overflow: hidden; isolation: isolate; background: #7b5aa8; }
+.lava::before, .lava::after, .tide .btn-duo::before, .tide .btn-duo::after { content: ''; position: absolute; z-index: -1; pointer-events: none; }
+.lava::before, .tide .btn-duo::before { top: 0; bottom: 0; left: 0; width: 400%; background: linear-gradient(90deg, #f08a2c, #9b4fc4, #2f7fe6, #9b4fc4, #f08a2c, #9b4fc4, #2f7fe6, #9b4fc4, #f08a2c); animation: lava-slide 9s linear infinite; }
+.lava::after, .tide .btn-duo::after { left: 50%; top: 50%; width: 360px; height: 360px; margin: -180px 0 0 -180px; background: radial-gradient(circle at 28% 42%, rgba(255, 150, 60, 0.6), transparent 24%), radial-gradient(circle at 72% 58%, rgba(70, 140, 255, 0.6), transparent 24%), radial-gradient(circle at 52% 24%, rgba(190, 90, 235, 0.55), transparent 20%), radial-gradient(circle at 46% 78%, rgba(240, 110, 190, 0.45), transparent 20%); animation: lava-turn 13s linear infinite; }
+@keyframes lava-slide { to { transform: translateX(-50%); } }
+@keyframes lava-turn { to { transform: rotate(360deg); } }
+.lava:hover, .tide .btn-duo:hover { filter: none; }
+.lava:disabled::before, .lava:disabled::after, .tide .btn-duo:disabled::before, .tide .btn-duo:disabled::after { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .lava::before, .lava::after, .tide .btn-duo::before, .tide .btn-duo::after { animation: none; } }
