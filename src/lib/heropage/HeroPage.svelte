@@ -51,11 +51,11 @@
 	/** the BETA page (/heroes-beta, GMs): the logo top right, no minion tags, strengths / weaknesses on the right of
 	 *  the painting, our own records only (no Local | Global switch), wins / losses as counts, matchups with their W–L */
 	export let beta = false;
-	// which hero-class medals show their name (tap toggles); reset when the hero changes
+	// which hero-class medal shows its name (tap toggles; opening one closes the other); reset when the hero changes
 	let clsOpen = new Set<string>();
 	let clsFor = '';
 	$: if (h && h.id !== clsFor) { clsFor = h.id; clsOpen = new Set(); }
-	function toggleCls(c: string) { const n = new Set(clsOpen); if (n.has(c)) n.delete(c); else n.add(c); clsOpen = n; }
+	function toggleCls(c: string) { clsOpen = clsOpen.has(c) ? new Set() : new Set([c]); } // one name open at a time (two wrapped on phones)
 	// ONE switch for the stats panel and Matchups: Local (our games, else the guide's lists) | Global (globalstats.ts)
 	let srcPick: 'local' | 'global' | '' = '';
 	$: gl = globalOf(h.id);
@@ -294,9 +294,9 @@
 			{/if}
 			{#if beta}
 				<!-- top right: the hero's two classes (classes.ts; GMs only while on the beta page) as medals — a tap slides the name out, another tucks it back — then the complexity stars -->
-				<div class="corner">
+				<div class="corner" class:named={clsOpen.size > 0}>
 					<!-- row-reverse: the stars are first so they stay on the top row; medals wrap below on a narrow phone -->
-					<span class="stars" title="Complexity {h.stars}">{#each Array(h.stars) as _, k (k)}<img src={starIcon()} alt="★" />{/each}</span>
+					<span class="stars" title="Complexity {h.stars}">{#each Array(h.stars) as _, k (k)}<img src={starIcon()} alt="★" />{/each}<i class="sn">{h.stars}</i></span>
 					{#each [...classesOf(h.id)].reverse() as c (c)}{@const k = CLASSES[c]}
 						<button type="button" class="hcl" class:open={clsOpen.has(c)} style="--cc:{k.color}" aria-expanded={clsOpen.has(c)}
 							aria-label={k.name} title="{k.name} — {k.blurb} ({CLASS_CREDIT})" on:click={() => toggleCls(c)}>
@@ -474,6 +474,7 @@
 	.corner { position: absolute; top: 12px; right: 22px; z-index: 2; display: flex; flex-direction: row-reverse; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 8px; max-width: calc(100% - 140px); }
 	.corner .stars { gap: 4px; padding: 6px 10px; border-radius: 999px; background: rgba(3, 10, 20, 0.6); border: 1px solid var(--hair); }
 	.corner .stars img { width: 22px; height: 22px; }
+	.corner .sn { display: none; font-style: normal; font-size: 15px; color: var(--brass-hi, #f3d48a); line-height: 1; }
 	/* a class = its painted medal; open = the name slides out of it on a plate in the class colour */
 	.hcl { display: inline-flex; align-items: center; height: 46px; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
 	.hmed { position: relative; z-index: 1; height: 46px; width: auto; max-width: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6)); }
@@ -487,7 +488,9 @@
 	@media (hover: hover) { .hcl:hover .hmed { transform: scale(1.06); } }
 	@media (prefers-reduced-motion: reduce) { .hnm { transition: none; } }
 	@media (max-width: 760px) { .corner { top: 10px; right: 54px; gap: 4px; max-width: calc(100% - 110px); } .corner .stars { padding: 4px 8px; } .corner .stars img { width: 18px; height: 18px; }
-		.hcl, .hmed { height: 38px; } .hnm { height: 26px; } .hcl.open .hnm { margin-left: -13px; } .hnm b { font-size: 13px; padding: 0 9px 0 18px; } }
+		.hcl, .hmed { height: 38px; } .hnm { height: 26px; } .hcl.open .hnm { margin-left: -13px; } .hnm b { font-size: 13px; padding: 0 9px 0 18px; }
+		/* a name open on a phone: the stars shrink to one star + the count, so the row never wraps */
+		.corner.named .stars img:not(:first-child) { display: none; } .corner.named .sn { display: inline; margin-left: 2px; } }
 	.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 22px; margin-top: 6px; max-width: 520px; }
 	.st { display: grid; grid-template-columns: 22px 86px 1fr; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-2); }
 	.st img { width: 20px; height: 20px; }
