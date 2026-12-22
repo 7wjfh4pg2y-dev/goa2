@@ -364,9 +364,13 @@
 	$: takenColors = new Set($players.filter((p) => p.id !== session?.clientId && p.color !== 'spectator').map((p) => p.color));
 	// first colour not taken by someone else (called on demand, not reactive, to
 	// avoid a freeColor↔color reactive cycle)
+	// the order colours are handed out in: the first 14 (the brightest, easiest to tell apart)
+	// before the seven added on 2026-12-22 (maroon / chocolate / forest are dark, so last)
+	const LATE_COLORS = new Set(['olive', 'mint', 'lavender', 'indigo', 'forest', 'chocolate', 'maroon']);
+	const DEAL_COLORS = [...PLAYER_COLORS.filter((c) => !LATE_COLORS.has(c.id)), ...[...LATE_COLORS].map((id) => PLAYER_COLORS.find((c) => c.id === id)!)];
 	function firstFreeColor(): string {
-		return PLAYER_COLORS.find((c) => !takenColors.has(c.id) && c.id !== color)?.id
-			?? PLAYER_COLORS.find((c) => !takenColors.has(c.id))?.id ?? PLAYER_COLORS[0].id;
+		return DEAL_COLORS.find((c) => !takenColors.has(c.id) && c.id !== color)?.id
+			?? DEAL_COLORS.find((c) => !takenColors.has(c.id))?.id ?? DEAL_COLORS[0].id;
 	}
 	// Two players sitting down together can both take the first free colour (each picked
 	// before the other's presence arrived). Settle it the same way on every client
@@ -375,7 +379,7 @@
 	// the game: by then the hero pieces carry their colours.
 	$: if (session && me && !$state.started && color !== 'spectator' && me.color === color) settleColor($players);
 	function settleColor(list: Player[]) {
-		const to = colorMoves(list, PLAYER_COLORS.map((c) => c.id))[session!.clientId];
+		const to = colorMoves(list, DEAL_COLORS.map((c) => c.id))[session!.clientId];
 		if (!to) return;
 		color = to;
 		session!.setSelf({ color: to });
@@ -1529,8 +1533,9 @@
 	.pre.land .scol { flex-direction: row; align-items: center; gap: 16px; }
 	.pre.land .scol .lblrow { flex: none; }
 	.pre.land .lblrow .hint { display: none; }
-	.pre.land .scol .swatches { flex: 1; min-width: 0; min-height: 40px; }
-	.pre.land .scol .swatches .swatch { flex: 0 1 40px; width: 40px; min-width: 0; max-width: 40px; height: auto; aspect-ratio: 1; }
+	/* 21 colours (2026-12-22): two rows of 11 — one row squeezed them to 12 px on a sideways phone */
+	.pre.land .scol .swatches { flex: 0 1 auto; min-width: 0; min-height: 0; display: grid; grid-template-columns: repeat(11, 38px); gap: 6px 8px; }
+	.pre.land .scol .swatches .swatch { width: 38px; min-width: 0; max-width: 38px; height: auto; aspect-ratio: 1; }
 	.pre.land .specs { flex: 1; min-width: 0; height: auto; justify-content: flex-end; }
 	.pre.land .lbox .lactions { padding: 8px 12px; }
 	.pre.land .lhead { gap: 14px; }

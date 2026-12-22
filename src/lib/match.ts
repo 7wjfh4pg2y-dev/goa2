@@ -901,15 +901,23 @@ export interface PlayerColorDef { id: string; label: string; hex: string }
 // blue and orange team colours to tell apart on the board.
 // warm → cool. Warm hues steer clear of the Atlantean orange (#ef7d22) and the Titan blue.
 export const PLAYER_COLORS: PlayerColorDef[] = [
+	// warm → cool, then the neutrals; 21 = three rows of 7 on a phone (7 added 2026-12-22, the user's picks)
 	{ id: 'crimson', label: 'Crimson', hex: '#dc2626' },
+	{ id: 'maroon', label: 'Maroon', hex: '#7a1f2b' },
 	{ id: 'rose', label: 'Rose', hex: '#fb7185' },
 	{ id: 'pink', label: 'Pink', hex: '#f472b6' },
 	{ id: 'sienna', label: 'Sienna', hex: '#a0522d' },
+	{ id: 'chocolate', label: 'Chocolate', hex: '#5b3a29' },
 	{ id: 'yellow', label: 'Yellow', hex: '#eab308' },
+	{ id: 'olive', label: 'Olive', hex: '#7a7a1f' },
 	{ id: 'lime', label: 'Lime', hex: '#84cc16' },
 	{ id: 'green', label: 'Green', hex: '#22c55e' },
+	{ id: 'forest', label: 'Forest', hex: '#1f6b3a' },
+	{ id: 'mint', label: 'Mint', hex: '#7fe0b8' },
 	{ id: 'teal', label: 'Teal', hex: '#14b8a6' },
 	{ id: 'cyan', label: 'Cyan', hex: '#22d3ee' },
+	{ id: 'indigo', label: 'Indigo', hex: '#5a4fd0' },
+	{ id: 'lavender', label: 'Lavender', hex: '#b9a4f5' },
 	{ id: 'purple', label: 'Purple', hex: '#a855f7' },
 	{ id: 'magenta', label: 'Magenta', hex: '#d946ef' },
 	{ id: 'white', label: 'White', hex: '#f8fafc' },
