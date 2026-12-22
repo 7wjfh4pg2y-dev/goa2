@@ -849,7 +849,8 @@
 		.stepbadge b, .stepbadge em { white-space: nowrap; }
 		.build { font-size: 0; padding: 7px; }
 		.stage { grid-row: 2; }
-		.side { grid-column: 1; grid-row: 3; min-height: 280px; }
+		/* phones (2026-12-22, the user): the hero, then the details (strip), then the card viewer */
+		.side { grid-column: 1; grid-row: 4; min-height: 280px; }
 		/* the picked card large enough to read: as wide as the panel (never taller than the screen), the panel fits it */
 		.side:not(:has(.opcard)) { min-height: max-content; }
 		.prev { position: relative; inset: auto; padding: 14px; }
@@ -863,7 +864,7 @@
 		.opt .opcard .opinfo { overflow: visible; }
 		/* the page scrolls: the strip is as tall as what it holds (an overflow-hidden grid item in an auto row was
 		   squeezed to its min-height and cut off Matchups and the Record) */
-		.strip { grid-row: 4; min-height: max-content; overflow: visible; }
+		.strip { grid-row: 3; min-height: max-content; overflow: visible; }
 		.gcells { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 		.gleg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
 		/* the whole starting hand in view: three cards a row, as wide as the panel allows */
