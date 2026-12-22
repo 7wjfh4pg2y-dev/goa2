@@ -21,7 +21,6 @@
 	import { onSide, turnCards, CARD_HEX, LANES, SIZES, MINION_PREFS, GUIDE_TAGS, type Opening, type HeroGuide, type Side } from '$lib/openings';
 	import { guideFor } from './guide';
 	import { CLASSES, CLASS_CREDIT, classesOf } from './classes';
-	import { tapTip } from '$lib/landing/tapTip';
 	const CLASS_ART: Record<string, string> = Object.fromEntries(Object.entries(import.meta.glob('$lib/images/classes/*.webp', { eager: true, import: 'default' }) as Record<string, string>).map(([f, u]) => [f.split('/').pop()!.replace('.webp', ''), u]));
 	import StatToken from '$lib/landing/StatToken.svelte';
 	import type { HeroMatchups, Matchup } from '$lib/hallstats';
@@ -52,6 +51,11 @@
 	/** the BETA page (/heroes-beta, GMs): the logo top right, no minion tags, strengths / weaknesses on the right of
 	 *  the painting, our own records only (no Local | Global switch), wins / losses as counts, matchups with their W–L */
 	export let beta = false;
+	// which hero-class medals show their name (tap toggles); reset when the hero changes
+	let clsOpen = new Set<string>();
+	let clsFor = '';
+	$: if (h && h.id !== clsFor) { clsFor = h.id; clsOpen = new Set(); }
+	function toggleCls(c: string) { const n = new Set(clsOpen); if (n.has(c)) n.delete(c); else n.add(c); clsOpen = n; }
 	// ONE switch for the stats panel and Matchups: Local (our games, else the guide's lists) | Global (globalstats.ts)
 	let srcPick: 'local' | 'global' | '' = '';
 	$: gl = globalOf(h.id);
@@ -288,21 +292,22 @@
 				<button class="hnav l" on:click={() => stepHero(-1)} aria-label="Previous hero: {prevHero.name}" title="{prevHero.name} (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
 				<button class="hnav r" on:click={() => stepHero(1)} aria-label="Next hero: {nextHero.name}" title="{nextHero.name} (→)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
 			{/if}
-			{#if beta}<span class="stars corner" title="Complexity {h.stars}">{#each Array(h.stars) as _, k (k)}<img src={starIcon()} alt="★" />{/each}</span>{/if}
+			{#if beta}
+				<!-- top right: the hero's two classes (classes.ts; GMs only while on the beta page) as medals — a tap slides the name out, another tucks it back — then the complexity stars -->
+				<div class="corner">
+					<!-- row-reverse: the stars are first so they stay on the top row; medals wrap below on a narrow phone -->
+					<span class="stars" title="Complexity {h.stars}">{#each Array(h.stars) as _, k (k)}<img src={starIcon()} alt="★" />{/each}</span>
+					{#each [...classesOf(h.id)].reverse() as c (c)}{@const k = CLASSES[c]}
+						<button type="button" class="hcl" class:open={clsOpen.has(c)} style="--cc:{k.color}" aria-expanded={clsOpen.has(c)}
+							aria-label={k.name} title="{k.name} — {k.blurb} ({CLASS_CREDIT})" on:click={() => toggleCls(c)}>
+							<img class="hmed" src={CLASS_ART[c]} alt="" /><span class="hnm"><span><b>{k.name}</b></span></span>
+						</button>
+					{/each}
+				</div>
+			{/if}
 			<div class="id" use:alignGuide={{ on: beta, key: h.id }}>
 				<div class="nmrow"><img class="logo" src={heroLogo(h.id)} alt="" />
 				<h1 class="name">{h.name} <span>{h.title}</span></h1></div>
-				{#if beta && classesOf(h.id).length}
-					<!-- hero classes (classes.ts; GMs only while on the beta page): tap / hover = what the class does -->
-					<div class="hclass" aria-label="Hero classes">
-						{#each classesOf(h.id) as c (c)}{@const k = CLASSES[c]}
-							<button type="button" class="hcl" style="--cc:{k.color}" aria-label="{k.name}: {k.blurb}"
-								use:tapTip={{ title: [{ t: k.name, c: k.color }], text: [{ t: k.blurb }, { t: ' · ' + CLASS_CREDIT, c: '#9aa7b8' }] }}>
-								<img class="hmed" src={CLASS_ART[c]} alt="" />{k.name}
-							</button>
-						{/each}
-					</div>
-				{/if}
 				<div class="meta" use:oneLine={{ on: beta, key: h.id }}>
 					{#if !beta}<span class="stars" title="Complexity {h.stars}">{#each Array(h.stars) as _, k (k)}<img src={starIcon()} alt="★" />{/each}</span>
 					<span class="sep"></span>{/if}
@@ -455,14 +460,6 @@
 	.name { margin: 0; font-size: clamp(40px, 5.4vw, 76px); line-height: 0.95; font-weight: inherit; color: #fff; text-shadow: 0 6px 30px rgba(0, 0, 0, 0.6); }
 	.name span { display: block; margin-top: 0.06em; font-size: 0.42em; line-height: 1; color: var(--brass-hi); letter-spacing: 0.04em; white-space: nowrap; }
 	.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-	/* hero classes: bolder than the card-role chips (a job, not a trait) — the class colour on a dark plate */
-	.hclass { display: flex; gap: 14px; flex-wrap: wrap; padding-block: 6px; }
-	.hcl { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 13px 0 30px; position: relative; margin-left: 8px; border-radius: 8px; font: inherit; font-size: 15px; letter-spacing: .04em; text-transform: uppercase;
-		color: var(--cc); background: linear-gradient(180deg, rgba(8, 18, 32, .9), rgba(4, 12, 24, .84)); border: 1px solid color-mix(in srgb, var(--cc) 55%, transparent); cursor: help; }
-	/* the painted medal hangs off the badge's left end, a little taller than it */
-	.hmed { position: absolute; left: -12px; top: 50%; height: 44px; width: auto; max-width: none; transform: translateY(-50%); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6)); pointer-events: none; }
-	@media (hover: hover) { .hcl:hover { background: color-mix(in srgb, var(--cc) 16%, rgba(4, 12, 24, .9)); } }
-	@media (max-width: 760px) { .hcl { font-size: 13px; height: 26px; padding: 0 10px 0 26px; } .hmed { height: 38px; left: -10px; } }
 	.stars { display: flex; gap: 2px; }
 	.stars img { width: 18px; height: 18px; }
 	.sep { width: 1px; height: 18px; background: var(--brass-line); margin: 0 3px; }
@@ -474,9 +471,23 @@
 	.beta .id .meta .stars { flex: none; }
 	.beta .id .meta { width: max-content; max-width: 100%; }
 	/* the complexity stars in the painting's top right corner */
-	.stars.corner { position: absolute; top: 18px; right: 22px; z-index: 2; gap: 4px; padding: 6px 10px; border-radius: 999px; background: rgba(3, 10, 20, 0.6); border: 1px solid var(--hair); }
-	.stars.corner img { width: 22px; height: 22px; }
-	@media (max-width: 760px) { .stars.corner { top: 14px; right: 58px; padding: 4px 8px; } .stars.corner img { width: 18px; height: 18px; } }
+	.corner { position: absolute; top: 12px; right: 22px; z-index: 2; display: flex; flex-direction: row-reverse; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 8px; max-width: calc(100% - 140px); }
+	.corner .stars { gap: 4px; padding: 6px 10px; border-radius: 999px; background: rgba(3, 10, 20, 0.6); border: 1px solid var(--hair); }
+	.corner .stars img { width: 22px; height: 22px; }
+	/* a class = its painted medal; open = the name slides out of it on a plate in the class colour */
+	.hcl { display: inline-flex; align-items: center; height: 46px; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+	.hmed { position: relative; z-index: 1; height: 46px; width: auto; max-width: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6)); }
+	.hnm { display: grid; grid-template-columns: 0fr; margin-left: 0; height: 30px; border-radius: 0 8px 8px 0; opacity: 0;
+		background: linear-gradient(180deg, rgba(8, 18, 32, .92), rgba(4, 12, 24, .86)); border: 1px solid color-mix(in srgb, var(--cc) 55%, transparent); border-left: 0;
+		transition: grid-template-columns .25s ease, margin-left .25s ease, opacity .2s ease; }
+	.hnm > span { overflow: hidden; min-width: 0; display: flex; align-items: center; }
+	.hnm b { font-weight: normal; white-space: nowrap; padding: 0 12px 0 22px; font-size: 15px; letter-spacing: .04em; text-transform: uppercase; color: var(--cc); }
+	.hcl.open .hnm { grid-template-columns: 1fr; margin-left: -16px; opacity: 1; }
+	.hcl:not(.open) .hnm { border-width: 0; }
+	@media (hover: hover) { .hcl:hover .hmed { transform: scale(1.06); } }
+	@media (prefers-reduced-motion: reduce) { .hnm { transition: none; } }
+	@media (max-width: 760px) { .corner { top: 10px; right: 54px; gap: 4px; max-width: calc(100% - 110px); } .corner .stars { padding: 4px 8px; } .corner .stars img { width: 18px; height: 18px; }
+		.hcl, .hmed { height: 38px; } .hnm { height: 26px; } .hcl.open .hnm { margin-left: -13px; } .hnm b { font-size: 13px; padding: 0 9px 0 18px; } }
 	.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 22px; margin-top: 6px; max-width: 520px; }
 	.st { display: grid; grid-template-columns: 22px 86px 1fr; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-2); }
 	.st img { width: 20px; height: 20px; }
