@@ -682,7 +682,9 @@
 	.bigcard { width: min(400px, 82vw, calc(78vh * 1192 / 1664)); }
 
 	/* phones: the tally on top (two teams side by side), the turn's cards as a row above the line */
-	.phone .score { left: auto; right: calc(10px + env(safe-area-inset-right, 0px)); transform: none; top: calc(10px + env(safe-area-inset-top, 0px)); gap: 8px; padding: 5px 10px; font-size: 13px; }
+	/* centred on the screen when there's room beside ← Back, else just right of it (the strip is ~320 px wide) */
+	.phone .score { left: max(calc(50px + env(safe-area-inset-left, 0px)), calc(50% - 160px)); right: auto; transform: none; top: calc(10px + env(safe-area-inset-top, 0px)); gap: 8px; padding: 5px 10px; font-size: 13px; }
+	@media (max-width: 389px) { .phone .score { gap: 5px; padding: 5px 7px; font-size: 12px; } }
 	.phone .score .zone { display: none; }
 	.phone .pips i { min-width: 0; width: 20px; padding: 0; height: 18px; font-size: 9px; }
 	.phone .score .mid { gap: 6px; }
