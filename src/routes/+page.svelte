@@ -220,8 +220,12 @@
 		replaysIn = true;
 	}
 	const paintLanding = (cv: HTMLCanvasElement, w: number, h: number) => (sea ? sea.paintPicture(cv, w, h, { t: 0, r: 0, b: 0, l: 0 }, 0.5) : Promise.resolve(false));
+	// Play on the landing opens Create game straight away (2026-12-22, the user); its Back returns to the landing
+	let fromLanding = false;
+	$: if (mode === 'menu' || mode === 'adminhub') fromLanding = false;
 	function landTo(m: 'create' | 'join', code = '') {
 		goPlayer();
+		fromLanding = true;
 		if (m === 'join') { room = code; joinError = ''; }
 		mode = m;
 	}
@@ -234,7 +238,7 @@
 	let homeReady = false;
 	let keptAt = '';
 	// leaving the landing for the menus / GM tools is a history step of its own, so the browser's Back comes back to it
-	$: if (homeReady && mode !== keptAt && (mode === 'landing' || mode === 'admin' || mode === 'adminhub' || mode === 'menu')) {
+	$: if (homeReady && mode !== keptAt && (mode === 'landing' || mode === 'admin' || mode === 'adminhub' || mode === 'menu' || ((mode === 'create' || mode === 'join') && fromLanding))) {
 		const push = keptAt === 'landing' && mode !== 'landing';
 		keptAt = mode;
 		try { (push ? pushState : replaceState)(base + '/', { home: mode }); } catch { /* router not ready */ }
@@ -962,7 +966,7 @@
 <div class="uiscale tide pre" class:land={land && mode === 'lobby'} style="--ui:{mode === 'lobby' ? uiL : ui}">
 	{#if mode === 'landing'}
 		<Landing items={feed} ready={feedReady} logo={logoImage} paint={paintLanding} gate={!doorsOpen} mobile={mobile || portrait} gm={$role === 'admin' || gmActive()} rejoining={joining ? room : ''}
-			onPlay={goPlayer} onJoin={(c) => landTo('join', c ?? '')} onLearn={goLearn}
+			onPlay={() => landTo('create')} onJoin={(c) => landTo('join', c ?? '')} onLearn={goLearn}
 			onGM={() => (mode = gmActive() ? 'adminhub' : 'admin')} onReplay={(id) => goto(`${base}/replay?game=${encodeURIComponent(id)}`)} onOpened={doorsOpened} onMatches={() => (matchesOpen = true)} />
 		{#if matchesOpen}<Matches onClose={() => (matchesOpen = false)} onReplay={(id) => goto(`${base}/replay?game=${encodeURIComponent(id)}`)} />{/if}
 	{:else if family}
@@ -1060,7 +1064,7 @@
 								<label class="fld"><span class="t-label">Room code</span><input class="field field--code up" class:is-error={!!joinError} bind:value={room} on:input={() => (joinError = '')} maxlength="8" placeholder="Code" /></label>
 								<p class="msg-error err slot">{joinError}</p>
 								<div class="row">
-									<button class="btn btn-ghost" on:click={() => (mode = 'menu')}><Icon name="back" /> Back</button>
+									<button class="btn btn-ghost" on:click={() => (fromLanding ? goHome() : (mode = 'menu'))}><Icon name="back" /> Back</button>
 									<button class="btn btn-duo" on:click={joinGame} disabled={!room.trim() || !name.trim() || joining}>{joining ? 'Joining…' : 'Join game'}</button>
 								</div>
 							</section>
@@ -1189,7 +1193,7 @@
 						</div>
 					</div>
 					<footer class="cfoot">
-						<button class="btn btn-ghost" on:click={() => (editing ? cancelSettings() : (mode = 'menu'))}><Icon name="back" /> {editing ? 'Cancel' : 'Back'}</button>
+						<button class="btn btn-ghost" on:click={() => (editing ? cancelSettings() : fromLanding ? goHome() : (mode = 'menu'))}><Icon name="back" /> {editing ? 'Cancel' : 'Back'}</button>
 						<div class="csum">{@render counts()}<span class="pill">{playerCount} seats</span><span class="pill" class:pill--bad={poolShort} title={poolShort ? `Only ${eligibleCount} heroes — ${DRAFT_LABELS[draftSystem]} with ${playerCount} players needs ${poolNeed}` : 'Heroes in the pool'}>{eligibleCount}{poolShort ? ` / ${poolNeed}` : ''} heroes</span></div>
 						{#if editing}
 							<button class="btn btn-duo createbtn" on:click={applySettings} disabled={poolShort}>Apply</button>
