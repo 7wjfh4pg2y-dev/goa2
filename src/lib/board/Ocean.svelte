@@ -20,6 +20,7 @@
 	// without OffscreenCanvas draw it here, on a 20-a-second timer, as before.
 	import { onMount } from 'svelte';
 	import { paintSea, seaPatterns, type SeaCache } from './seaPaint';
+	import { softwareGpu } from '../softGpu';
 
 	/** the board svg's viewBox */
 	export let bounds = { a: 0, b: 0, w: 100, h: 100 };
@@ -68,7 +69,7 @@
 		try {
 			const w = new Worker(new URL('./sea.worker.ts', import.meta.url), { type: 'module' });
 			const off = canvas.transferControlToOffscreen();
-			w.postMessage({ canvas: off, W, H, dpr, view, bounds, coast, size, still: still || reduce }, [off]);
+			w.postMessage({ canvas: off, W, H, dpr, view, bounds, coast, size, still: still || reduce, origin: performance.timeOrigin, every: softwareGpu() ? 2 : 1 }, [off]);
 			return w;
 		} catch {
 			return null;
@@ -106,7 +107,7 @@
 			t += Math.min(0.1, (now - last) / 1000);
 			last = now;
 			draw();
-		}, 50);
+		}, 1000 / 12); // 12 a second, like the worker
 		return () => { if (timer) clearInterval(timer); ro.disconnect(); document.removeEventListener('visibilitychange', vis); if (queued) cancelAnimationFrame(queued); worker?.terminate(); worker = null; };
 	});
 </script>

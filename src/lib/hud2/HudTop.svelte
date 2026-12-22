@@ -155,7 +155,7 @@
 		<circle cx={BX0} cy={BY} r="5" fill={cA} class="src" /><circle cx={BX1} cy={BY} r="5" fill={cB} class="src" />
 	</svg>
 	{#if fx && BL}{#each lanes as ln, i (i)}<span class="lane" style="left:{ln.x.toFixed(1)}px; top:{BY - 1.5}px; width:{ln.w.toFixed(1)}px"><i class:back={ln.back}></i></span>{/each}{/if}
-	{#if fx && BL}<span class="clash" style="left:{clash.x}px; top:{clash.y}px"><i class="fl"></i>{#each SPARKS as k (k)}<i class="sp" style="--a:{196 + ((k * 61) % 150)}deg; --d:{(k * 0.13) % 0.6}s; --t:{0.42 + (k % 3) * 0.09}s; --l:{9 + (k % 4) * 3}px"></i>{/each}</span>{/if}
+	{#if fx && BL}<span class="clash" style="left:{clash.x}px; top:{clash.y}px"><i class="fl"></i>{#each SPARKS as k (k)}<i class="sp" style="--a:{196 + ((k * 61) % 150)}deg; --d:{((k * 2) % 7) / 12}s; --t:{(6 + (k % 3)) / 12}s; --n:{6 + (k % 3)}; --l:{9 + (k % 4) * 3}px"></i>{/each}</span>{/if}
 	<button class="tiecoin" class:flip={tieFlip} style="left:{CX}px; top:{CY}px" on:click={onTie} title="Tie-breaker — the {TEAMNAME[tieBreaker]} win ties (click to flip)"><img src={tieArt(tieBreaker)} alt="Tie-breaker" /></button>
 </div>
 
@@ -210,16 +210,16 @@
 	.beam .src { stroke: #fff; stroke-width: 2; }
 	.lane { position: absolute; z-index: 2; height: 3px; overflow: hidden; pointer-events: none; opacity: 0.85; }
 	.lane i { position: absolute; top: 0; bottom: 0; left: -52px; right: -52px; border-radius: 1.5px;
-		background: repeating-linear-gradient(90deg, #fff 0 11px, transparent 11px 52px); will-change: transform; animation: lane 1.2s linear infinite; }
+		background: repeating-linear-gradient(90deg, #fff 0 11px, transparent 11px 52px); will-change: transform; animation: lane 1.25s steps(15) infinite; } /* 12 steps a second: see BoardCanvas svg.zone */
 	.lane i.back { animation-direction: reverse; }
 	@keyframes lane { from { transform: translateX(0); } to { transform: translateX(52px); } }
 	.clash { position: absolute; z-index: 3; width: 0; height: 0; pointer-events: none; }
 	.clash i { position: absolute; left: 0; top: 0; border-radius: 50%; }
 	/* a welding spark: a small white-hot point that flickers, and short bright streaks spitting out of it */
-	.fl { width: 16px; height: 16px; margin: -8px 0 0 -8px; background: radial-gradient(circle, #fff 0 22%, #fff4c8 34%, rgba(255, 186, 90, 0.75) 52%, transparent 72%); animation: weld 0.5s steps(5) infinite; }
+	.fl { width: 16px; height: 16px; margin: -8px 0 0 -8px; background: radial-gradient(circle, #fff 0 22%, #fff4c8 34%, rgba(255, 186, 90, 0.75) 52%, transparent 72%); animation: weld 0.5s step-end infinite; } /* six looks, one every 1/12 s (the ambient grid) */
 	.sp { width: var(--l); height: 1.6px; margin: -0.8px 0 0 0; border-radius: 1px; background: linear-gradient(90deg, transparent, #ffd27a 40%, #fff); transform-origin: 0 50%; opacity: 0;
-		animation: spark var(--t) ease-out var(--d) infinite; }
-	@keyframes weld { 0% { opacity: 1; transform: scale(1); } 20% { opacity: 0.7; transform: scale(0.8); } 40% { opacity: 1; transform: scale(1.15); } 60% { opacity: 0.85; transform: scale(0.9); } 80% { opacity: 1; transform: scale(1.05); } 100% { opacity: 0.9; transform: scale(1); } }
-	@keyframes spark { 0% { transform: rotate(var(--a)) translateX(2px) scaleX(0.4); opacity: 1; } 70% { opacity: 1; } 100% { transform: rotate(var(--a)) translateX(16px) scaleX(1); opacity: 0; } }
+		animation: spark var(--t) steps(var(--n)) var(--d) infinite; }
+	@keyframes weld { 0% { opacity: 1; transform: scale(1); } 16.667% { opacity: 0.7; transform: scale(0.8); } 33.333% { opacity: 1; transform: scale(1.15); } 50% { opacity: 0.85; transform: scale(0.9); } 66.667% { opacity: 1; transform: scale(1.05); } 83.333% { opacity: 0.9; transform: scale(1); } 100% { opacity: 1; transform: scale(1); } }
+	@keyframes spark { 0% { transform: rotate(var(--a)) translateX(2px) scaleX(0.4); opacity: 1.6; } 100% { transform: rotate(var(--a)) translateX(16px) scaleX(1); opacity: 0; } } /* one segment, so steps(n) = n ticks of 1/12 s; opacity from 1.6 holds full for the first part */
 	@media (prefers-reduced-motion: reduce) { .fl, .sp, .lane i { animation: none; } }
 </style>

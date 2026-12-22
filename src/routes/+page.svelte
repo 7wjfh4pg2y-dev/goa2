@@ -970,7 +970,7 @@
 	{#if mode === 'landing'}
 		<Landing items={feed} ready={feedReady} logo={logoImage} paint={paintLanding} gate={!doorsOpen} mobile={mobile || portrait} gm={$role === 'admin' || gmActive()} rejoining={joining ? room : ''}
 			onPlay={() => landTo('create')} onJoin={(c) => landTo('join', c ?? '')} onLearn={goLearn}
-			onGM={() => (mode = gmActive() ? 'adminhub' : 'admin')} onReplay={(id) => goto(`${base}/replay?game=${encodeURIComponent(id)}`)} onOpened={doorsOpened} onMatches={() => (matchesOpen = true)} />
+			onGM={() => (mode = gmActive() ? 'adminhub' : 'admin')} onReplay={(id) => goto(`${base}/replay?game=${encodeURIComponent(id)}`)} onOpened={doorsOpened} onMatches={() => (matchesOpen = true)} covered={matchesOpen} />
 		{#if matchesOpen}<Matches onClose={() => (matchesOpen = false)} onReplay={(id) => goto(`${base}/replay?game=${encodeURIComponent(id)}`)} />{/if}
 	{:else if family}
 		<!-- role · admin · menu · join: the crest and one column of steps beside the island -->

@@ -443,10 +443,10 @@
 	.gob.next .gin small { color: #fff; text-shadow: 0 1px 3px #000; }
 	.lava { position: absolute; inset: 0; z-index: -1; border-radius: 50%; overflow: hidden; }
 	.lava i { position: absolute; left: 0; top: 0; width: 78%; height: 78%; border-radius: 50%; will-change: transform; }
-	.lava .lb { background: radial-gradient(circle, #4d9bff 0, rgba(47, 127, 230, 0.85) 30%, rgba(47, 127, 230, 0) 68%); animation: lavaA 7s ease-in-out infinite alternate; }
-	.lava .lo { background: radial-gradient(circle, #ffad5c 0, rgba(239, 125, 34, 0.85) 30%, rgba(239, 125, 34, 0) 68%); animation: lavaB 8.5s ease-in-out infinite alternate; }
-	.lava .lb2 { width: 55%; height: 55%; background: radial-gradient(circle, rgba(120, 180, 255, 0.9), rgba(47, 127, 230, 0) 68%); animation: lavaC 6s ease-in-out infinite alternate; }
-	.lava .lo2 { width: 55%; height: 55%; background: radial-gradient(circle, rgba(255, 170, 90, 0.9), rgba(239, 125, 34, 0) 68%); animation: lavaD 9s ease-in-out infinite alternate; }
+	.lava .lb { background: radial-gradient(circle, #4d9bff 0, rgba(47, 127, 230, 0.85) 30%, rgba(47, 127, 230, 0) 68%); animation: lavaA 7s steps(84, jump-none) infinite alternate; }
+	.lava .lo { background: radial-gradient(circle, #ffad5c 0, rgba(239, 125, 34, 0.85) 30%, rgba(239, 125, 34, 0) 68%); animation: lavaB 8.5s steps(102, jump-none) infinite alternate; }
+	.lava .lb2 { width: 55%; height: 55%; background: radial-gradient(circle, rgba(120, 180, 255, 0.9), rgba(47, 127, 230, 0) 68%); animation: lavaC 6s steps(72, jump-none) infinite alternate; }
+	.lava .lo2 { width: 55%; height: 55%; background: radial-gradient(circle, rgba(255, 170, 90, 0.9), rgba(239, 125, 34, 0) 68%); animation: lavaD 9s steps(108, jump-none) infinite alternate; }
 	@keyframes lavaA { 0% { transform: translate(-18%, 30%) scale(1); } 50% { transform: translate(30%, -10%) scale(1.25); } 100% { transform: translate(-5%, -25%) scale(0.9); } }
 	@keyframes lavaB { 0% { transform: translate(40%, -15%) scale(1.1); } 50% { transform: translate(-10%, 35%) scale(0.85); } 100% { transform: translate(35%, 40%) scale(1.2); } }
 	@keyframes lavaC { 0% { transform: translate(70%, 70%); } 100% { transform: translate(10%, 5%); } }

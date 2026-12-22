@@ -299,7 +299,17 @@
 	$: coast = isle ? loopsPath(outlineLoops(Object.keys(cells), size), 0.9) : '';
 	$: zoneNames = isle || activeZone ? zoneTable(mapG as Parameters<typeof zoneTable>[0]) : NONE;
 	// the battle zone's outline hugs the ground you can stand on (rocks belong to the zone but aren't lit)
-	$: zoneGlow = isle && glowZone ? loopsPath(outlineLoops(Object.keys(cells).filter((id) => zoneNames[id] === glowZone && cells[id] !== 'terrain'), size), 0.45) : '';
+	$: zoneHexes = isle && glowZone ? Object.keys(cells).filter((id) => zoneNames[id] === glowZone && cells[id] !== 'terrain') : [];
+	$: zoneGlow = zoneHexes.length ? loopsPath(outlineLoops(zoneHexes, size), 0.45) : '';
+	// the zone outline's own box (board units, with room for its widest stroke): its svg covers only that, not the
+	// whole board — its pulse redraws a layer that size (2026-12-22 speed pass: ~3× fewer pixels on Forgotten Island)
+	$: zoneBox = (() => {
+		if (!zoneHexes.length) return null;
+		let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+		for (const id of zoneHexes) { const c = centerOf(id); x0 = Math.min(x0, c.x); y0 = Math.min(y0, c.y); x1 = Math.max(x1, c.x); y1 = Math.max(y1, c.y); }
+		const pad = size * 1.4;
+		return { x: x0 - pad, y: y0 - pad, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad };
+	})();
 	// The island is thousands of shapes, so it lives in its OWN svg and the view is applied to
 	// that element as a CSS transform: panning / zooming slides one finished layer about on the
 	// GPU instead of re-processing every shape (measured: 4–5× slower the other way). The same
@@ -346,16 +356,40 @@
 	// the board moved: the bubble would point at the wrong place
 	$: { scale; panX; panY; spin; calcOn = null; }
 	const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+	// ── screen ↔ board maths WITHOUT asking the browser (2026-12-22, speed pass): `getScreenCTM()` forces a full style +
+	// layout of the page whenever anything changed since the last frame — on the game screen (~3.7k elements) that was
+	// 30–45 ms a call, and the piece pills asked for it every frame (28 forced layouts on one click, 53 in one drag).
+	// The svgs fill `.board-wrap` exactly, so the matrix is: the wrapper's place on screen · the viewBox fit · the view.
+	// The wrapper's rect is cached and refreshed when it resizes, the window resizes / scrolls, or a press starts.
+	let wrapRect: DOMRect | null = null;
+	function rectNow(): DOMRect | null {
+		if (!wrapEl) return null;
+		if (!wrapRect) wrapRect = wrapEl.getBoundingClientRect();
+		return wrapRect;
+	}
+	const dropRect = () => { wrapRect = null; };
+	/** the current view (pan / zoom / turn) as a matrix — fresh, not the reactive `viewM`, which updates a tick later */
+	function viewNow(): DOMMatrix { return new DOMMatrix().translateSelf(panX, panY).multiplySelf(baseM()); }
+	/** SVG user coords → client px (`child` = through the view transform too), like getScreenCTM() */
+	function screenM(child: boolean): DOMMatrix | null {
+		const r = rectNow();
+		if (!r || !wrapW || !wrapH) return null;
+		const s = Math.min(wrapW / bounds.w, wrapH / bounds.h);
+		const ox = (wrapW - s * bounds.w) / 2 - s * bounds.a, oy = (wrapH - s * bounds.h) / 2 - s * bounds.b;
+		const k = r.width / wrapW; // a zoomed ancestor (How to play's tour) scales the box
+		const m = new DOMMatrix([k * s, 0, 0, k * s, r.left + k * ox, r.top + k * oy]);
+		return child ? m.multiplySelf(viewNow()) : m;
+	}
 	// client px → SVG user coords (root; independent of the view transform)
 	function toUser(clientX: number, clientY: number) {
-		const m = svgEl?.getScreenCTM();
+		const m = screenM(false);
 		if (!m) return { x: 0, y: 0 };
 		const p = new DOMPoint(clientX, clientY).matrixTransform(m.inverse());
 		return { x: p.x, y: p.y };
 	}
 	// client px → board (child) coords, honouring pan/zoom/rotate
 	function toChild(clientX: number, clientY: number) {
-		const m = viewG?.getScreenCTM();
+		const m = screenM(true);
 		if (!m) return { x: 0, y: 0 };
 		const p = new DOMPoint(clientX, clientY).matrixTransform(m.inverse());
 		return { x: p.x, y: p.y };
@@ -408,7 +442,7 @@
 	/** Where a piece sits on screen (client px), for anchoring UI next to it. */
 	export function clientPos(id: string): { x: number; y: number; r: number } | null {
 		const p = pieces.find((q) => q.id === id);
-		const m = viewG?.getScreenCTM();
+		const m = screenM(true);
 		if (!p || !m) return null;
 		const c = centerOf(p.hex);
 		const pt = new DOMPoint(c.x, c.y).matrixTransform(m);
@@ -416,7 +450,7 @@
 	}
 	/** Where a space sits on screen (client px) and a token's radius there — for effects over a space a piece has left. */
 	export function hexClient(hex: string): { x: number; y: number; r: number } | null {
-		const m = viewG?.getScreenCTM();
+		const m = screenM(true);
 		if (!m || !hex) return null;
 		const c = centerOf(hex);
 		const pt = new DOMPoint(c.x, c.y).matrixTransform(m);
@@ -497,7 +531,7 @@
 		if (e.ctrlKey || e.metaKey) {
 			zoomAt(scale * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX, e.clientY);
 		} else {
-			const m = svgEl?.getScreenCTM();
+			const m = screenM(false);
 			if (!m) return;
 			panX -= e.deltaX / m.a;
 			panY -= e.deltaY / m.d;
@@ -542,6 +576,7 @@
 	let longPressed = false;
 	const clearLongPress = () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } };
 	function down(e: PointerEvent) {
+		wrapRect = null; // a press starts: take the box's place afresh (the layout is settled between frames)
 		if (!interactive) return;
 		e.preventDefault(); // stop native text/element selection + image drag
 		activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -680,7 +715,16 @@
 		}
 	}
 
-	onMount(() => { if (interactive) wrapEl?.addEventListener('wheel', onWheel, { passive: false }); });
+	onMount(() => {
+		if (interactive) wrapEl?.addEventListener('wheel', onWheel, { passive: false });
+		// the cached wrapper rect (screenM): read again after the box resizes (inside the observer, layout is clean),
+		// and lazily after the window resizes or anything scrolls (the board can sit in a scrolling page)
+		const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { wrapRect = wrapEl?.getBoundingClientRect() ?? null; }) : null;
+		if (wrapEl) ro?.observe(wrapEl);
+		window.addEventListener('resize', dropRect);
+		window.addEventListener('scroll', dropRect, { capture: true, passive: true });
+		return () => { ro?.disconnect(); window.removeEventListener('resize', dropRect); window.removeEventListener('scroll', dropRect, { capture: true }); };
+	});
 	// Esc puts a picked-up piece back down
 	function onKey(e: KeyboardEvent) { if (e.key === 'Escape' && (selected || dragId)) release(); }
 	onDestroy(() => { if (shufT) clearTimeout(shufT); wrapEl?.removeEventListener('wheel', onWheel); clearLongPress(); if (movingT) clearTimeout(movingT); });
@@ -802,8 +846,6 @@
 	class:ink
 	class:doodle
 	class:rimstill={!rims}
-	class:holding={!!ghostPiece}
-	class:pinging={pingArmed}
 	role="img"
 	aria-label={map.name ? `Game board: ${map.name}` : 'Game board'}
 >
@@ -826,12 +868,15 @@
 	{#if isle && viewM}
 		<!-- the battle zone's outline is its own svg so that its pulse is an opacity animation on a whole element
 		     (GPU work); pulsing a path inside the land svg re-styled and repainted that layer every frame -->
-		{#if zoneGlow}
-			<svg class="land zone" class:moving viewBox={vb} preserveAspectRatio="xMidYMid meet" style:transform={landTf} aria-hidden="true">
+		{#if zoneGlow && zoneBox && fit}
+			<div class="zonebox" class:moving style:transform={landTf} aria-hidden="true">
+			<svg class="land zone" viewBox="{zoneBox.x} {zoneBox.y} {zoneBox.w} {zoneBox.h}" preserveAspectRatio="none"
+				style:left="{zoneBox.x * fit.s + fit.ox}px" style:top="{zoneBox.y * fit.s + fit.oy}px" style:width="{zoneBox.w * fit.s}px" style:height="{zoneBox.h * fit.s}px">
 				<path d={zoneGlow} fill="none" stroke="#ffc93a" stroke-opacity=".34" stroke-width={size * 0.5} stroke-linejoin="round" />
 				<path d={zoneGlow} fill="none" stroke="#5a3608" stroke-opacity=".6" stroke-width={size * 0.2} stroke-linejoin="round" />
 				<path d={zoneGlow} fill="none" stroke="#ffd95e" stroke-width={size * 0.11} stroke-linejoin="round" />
 			</svg>
+			</div>
 		{/if}
 	{/if}
 	{#if fit && viewM}
@@ -861,7 +906,7 @@
 			{/each}
 		</div>
 	{/if}
-	<svg class="pieces" viewBox={vb} preserveAspectRatio="xMidYMid meet" bind:this={svgEl}>
+	<svg class="pieces" class:holding={!!ghostPiece} class:pinging={pingArmed} viewBox={vb} preserveAspectRatio="xMidYMid meet" bind:this={svgEl}>
 		<defs>
 			<!-- only a board that can show pieces needs their drawings (the pre-game pictures don't): two copies of
 			     the same ids on one page make the browser re-resolve every <use> whenever a board mounts or goes -->
@@ -1044,23 +1089,30 @@
 	.board-wrap.doodle { background: #6f9ab3; } /* the doodle retheme's flat sea, past what its layer draws */
 	.board-wrap.ink { background: #cdb68f; } /* the paper's darkened edge, past the sheet the ink layer draws */
 	.board-wrap :global(image) { -webkit-user-drag: none; user-select: none; }
-	.board-wrap.interactive { cursor: grab; }
-	.board-wrap.interactive:active { cursor: grabbing; }
+	/* the cursor lives on the PIECES layer, not the wrapper: cursor is inherited, so changing it on .board-wrap (the
+	   :active press, holding, pinging) restyled every shape of the island under it — ~5,700 elements, 40–85 ms a click
+	   (2026-12-22 speed pass). The island layers ignore the pointer, so the pieces svg on top is all that shows it. */
+	.board-wrap.interactive > svg.pieces { cursor: grab; }
+	.board-wrap.interactive > svg.pieces:active { cursor: grabbing; }
 	svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 	svg.land { transform-origin: 0 0; pointer-events: none; overflow: visible; }
 	svg.land.moving { will-change: transform; }
-	svg.zone { animation: zonepulse 1.6s ease-in-out infinite alternate; }
+	/* ~12 steps a second, not 60 (2026-12-22 speed pass): the compositor redraws only when a value changes, and on a PC
+	   without GPU compositing each redraw of the board is milliseconds — a smooth 60 fps loop here cost up to a whole core.
+	   Every ambient loop steps on the SAME 1/12 s grid (duration ÷ steps = 83.3 ms; `ambient.ts` snaps their starts),
+	   so together they still make only 12 frames a second. Keep that ratio when adding one. */
+	svg.zone { animation: zonepulse 1.5s steps(18, jump-none) infinite alternate; }
 	@keyframes zonepulse { from { opacity: .68; } to { opacity: 1; } }
 	@media (prefers-reduced-motion: reduce) { svg.zone { animation: none; } }
 	.piece.selectable { cursor: pointer; }
 	/* holding something: the closed hand everywhere over the board, and the picked-up
 	   piece dims while its ghost rides the cursor */
-	.board-wrap.holding, .board-wrap.holding :global(*) { cursor: grabbing !important; }
+	svg.pieces.holding, svg.pieces.holding :global(*) { cursor: grabbing !important; }
 	.piece.lifted { opacity: .7; }
 	.piece.faded, .rim.faded { opacity: .28; }
 	.piece.hidden { opacity: 0; } /* a double about to poof in: shown once the cloud covers it */
 	.piece.selected circle { filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6)); }
-	.board-wrap.pinging, .board-wrap.pinging :global(*) { cursor: crosshair !important; }
+	svg.pieces.pinging, svg.pieces.pinging :global(*) { cursor: crosshair !important; }
 	.ping .pring { fill: none; stroke: var(--pc); transform-box: fill-box; transform-origin: center; animation: pring 1.1s ease-out 3; opacity: 0; }
 	.ping .pring.late { animation-delay: .4s; }
 	.ping .pdot { fill: var(--pc); stroke: #fff; stroke-width: 1.5; animation: pdot 3.5s ease forwards; }
@@ -1069,13 +1121,16 @@
 	.selring { transform-box: fill-box; transform-origin: center; }
 	/* minion rims (see `rimPieces`): drawn three times too big and scaled down, so they stay sharp when the board is zoomed in */
 	.rims { position: absolute; inset: 0; transform-origin: 0 0; pointer-events: none; }
+	.zonebox { position: absolute; inset: 0; transform-origin: 0 0; pointer-events: none; }
+	.zonebox.moving { will-change: transform; }
+	.zonebox > svg.zone { inset: auto; transform: none; }
 	.rim { position: absolute; }
 	.rim.lifted { opacity: .7; }
 	.rim .sh { position: absolute; inset: 1.4%; border-radius: 50%; background: rgba(0, 0, 0, .34); }
 	/* the turn is a `transform` animation on an HTML element — that is what the browser hands to the GPU. Measured
 	   dead ends: animating the `rotate` property (ran on the main thread: 720 ms of work per second, idle), and
 	   spinning a <g> inside the pieces svg (re-processed that svg on every step) */
-	.rim .turn { position: absolute; inset: 0; animation: rimturn 18s linear infinite; }
+	.rim .turn { position: absolute; inset: 0; animation: rimturn 18s steps(216) infinite; } /* 12 steps a second (see svg.zone) */
 	.rim .turn.ccw { animation-direction: reverse; }
 	.rim .turn svg { position: absolute; inset: -100%; width: 300%; height: 300%; scale: 0.33333; }
 	@keyframes rimturn { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
@@ -1125,11 +1180,11 @@
 	@media (prefers-reduced-motion: reduce) { .bdg, .bfloat { animation: none !important; } }
 	.shine { position: absolute; overflow: hidden; clip-path: polygon(50% 0, 100% 13.5%, 100% 45%, 96% 63%, 83% 83%, 50% 100%, 17% 83%, 4% 63%, 0 45%, 0 13.5%); }
 	.shine i { position: absolute; top: -20%; bottom: -20%; left: 0; width: 45%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.85) 50%, transparent); transform: translateX(-120%) skewX(-12deg);
-		animation: shieldglint 3.4s ease-in-out infinite; }
-	@keyframes shieldglint { 0%, 55% { transform: translateX(-120%) skewX(-12deg); } 85%, 100% { transform: translateX(260%) skewX(-12deg); } }
+		animation: shieldglint 3.5s steps(13) infinite; } /* on the 1/12 s grid: the sweep = 13 steps */
+	@keyframes shieldglint { 0%, 54.762% { transform: translateX(-120%) skewX(-12deg); } 85.714%, 100% { transform: translateX(260%) skewX(-12deg); } }
 	@media (prefers-reduced-motion: reduce) { .shine i { animation: none; opacity: 0; } }
-	.mk.base { animation: markpulse 1.8s ease-in-out infinite; }
-	.mk.spin { animation: rimturn 4.5s linear infinite; }
+	.mk.base { animation: markpulse 1.75s steps(21, jump-none) infinite; }
+	.mk.spin { animation: rimturn 4.5s steps(54) infinite; }
 	.mk.spin.rev { animation-duration: 7s; animation-direction: reverse; }
 	@keyframes markpulse { 0%, 100% { opacity: 0.65; } 50% { opacity: 1; } }
 	@media (prefers-reduced-motion: reduce) { .mk.base, .mk.spin { animation: none; } }

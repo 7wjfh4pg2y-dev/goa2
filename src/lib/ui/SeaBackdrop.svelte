@@ -65,11 +65,11 @@
 			radial-gradient(closest-side, rgba(255, 255, 255, .34), rgba(255, 255, 255, 0) 100%) 0% 55% / 62% 70% no-repeat,
 			radial-gradient(closest-side, rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 100%) 58% 30% / 56% 62% no-repeat,
 			radial-gradient(closest-side, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 100%) 100% 70% / 50% 56% no-repeat;
-		animation: drift linear infinite; }
-	.c1 { top: 8%; animation-duration: 150s; animation-delay: -40s; }
-	.c2 { top: 46%; width: 34vmax; height: 10vmax; opacity: .38; animation-duration: 190s; animation-delay: -120s; }
-	.c3 { top: 70%; width: 52vmax; height: 12vmax; opacity: .42; animation-duration: 170s; animation-delay: -95s; }
-	.c4 { top: 26%; width: 28vmax; height: 8vmax; opacity: .34; animation-duration: 210s; animation-delay: -10s; }
+		animation: drift steps(var(--n)) infinite; } /* 12 steps a second (see BoardCanvas svg.zone) */
+	.c1 { top: 8%; --n: 1800; animation-duration: 150s; animation-delay: -40s; }
+	.c2 { top: 46%; width: 34vmax; height: 10vmax; opacity: .38; --n: 2280; animation-duration: 190s; animation-delay: -120s; }
+	.c3 { top: 70%; width: 52vmax; height: 12vmax; opacity: .42; --n: 2040; animation-duration: 170s; animation-delay: -95s; }
+	.c4 { top: 26%; width: 28vmax; height: 8vmax; opacity: .34; --n: 2520; animation-duration: 210s; animation-delay: -10s; }
 	@keyframes drift { from { transform: translate3d(-60vmax, 0, 0); } to { transform: translate3d(110vw, 0, 0); } }
 	.clouds.still .c { animation-play-state: paused; }
 	@media (prefers-reduced-motion: reduce) { .c { animation-play-state: paused; } }
