@@ -66,10 +66,10 @@
 			let x0 = k * (w + 4), x1 = x0 + w
 			if (k === 0) x0 = -off - 4; else x0 -= 2.5 // inner edges overlap: no seam ever shows
 			if (k === n - 1) x1 = W + off + 4; else x1 += 2.5
-			// each door is only as wide as its own slanted strip (a full-screen layer per door ran phones out of GPU
-			// memory: the doors tore into blocks while they slid); the picture inside is shifted back into place
-			const left = Math.floor(x0 - off), right = Math.ceil(x1 + off)
-			return { left, width: right - left, clip: `polygon(${x0 + off - left}px 0, ${x1 + off - left}px 0, ${x1 - off - left}px ${H}px, ${x0 - off - left}px ${H}px)` }
+			// each door is a plain strip SKEWED into its slant (overflow hidden), the picture inside skewed back and
+			// shifted into place. Not a clip-path: Android's GPU dropped the clip while the doors slid, so they showed
+			// as rectangles (2026-12-22, a tester's video); a skewed box with overflow hidden clips on any GPU
+			return { left: x0, width: x1 - x0 }
 		})
 	}
 	// the island picture the doors carry: painted at the stage size (repainted when the size settles)
@@ -318,7 +318,7 @@
 	{#if phase !== 'done'}
 		<div class="gate" class:glowing={phase !== 'closed'} class:opening={phase === 'open'} role="button" tabindex="0" aria-label="Enter Guards of Atlantis II" on:click={open} on:keydown={onKey}>
 			{#each doors as clip, k}
-				<div class="door part" style:--d="{doorDelay(k)}ms" style:--dir={k % 2 ? -1 : 1} style:--od="{OPEN}ms" style:left="{clip.left}px" style:width="{clip.width}px" style:clip-path={clip.clip}>
+				<div class="door part" style:--d="{doorDelay(k)}ms" style:--dir={k % 2 ? -1 : 1} style:--od="{OPEN}ms" style:left="{clip.left}px" style:width="{clip.width}px" style:--dsk="{-ang}rad">
 					<div class="face" style:left="{-clip.left}px" style:width="{W}px">
 						{@render face()}
 					</div>
@@ -466,7 +466,8 @@
 	/* the doors */
 	.gate { position: absolute; inset: 0; z-index: 30; cursor: pointer; outline: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 	.door { position: absolute; inset: 0; }
-	.door.part { right: auto; overflow: hidden; }
+	.door.part { right: auto; overflow: hidden; transform: skewX(var(--dsk)); }
+	.door.part > .face { transform: skewX(calc(-1 * var(--dsk))); }
 	/* lay the doors' layers down while the crest gathers light, so nothing is still being drawn when they slide */
 	.glowing .door.part { will-change: transform; }
 	.face { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(60% 60% at 50% 46%, #123456 0%, #061526 55%, #02070e 100%); }
@@ -497,7 +498,7 @@
 	/* 2 · a glint runs across, the doors part (the middle ones first) */
 	.opening .shine { animation: shine 0.52s ease-in-out; }
 	@keyframes shine { 30% { opacity: 1; } to { opacity: 0; transform: translateX(60%); } }
-	.opening .door { transition: transform var(--od) cubic-bezier(0.65, 0, 0.3, 1) var(--d); transform: translateY(calc(var(--dir) * 104%)); }
+	.opening .door { transition: transform var(--od) cubic-bezier(0.65, 0, 0.3, 1) var(--d); transform: translateY(calc(var(--dir) * 104%)) skewX(var(--dsk, 0rad)); }
 	.door.whole { transform: none !important; }
 
 	@media (max-width: 760px), (max-height: 520px) and (orientation: landscape) {
