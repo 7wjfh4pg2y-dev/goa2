@@ -231,6 +231,9 @@
 	];
 	// the draft-mode splash: one ceremony per draft system
 	let dsSys: DraftSystem = 'single-draft', dsSeats = 4, dsRun = 0, dsCoin: Team = 'orange';
+	// All Pick's pool size: heroes up to this many stars (1★ 7 · 2★ 15 · 3★ 25 · 4★ 32)
+	let dsStars = 4;
+	$: dsPool = HEROES.filter((h) => h.stars <= dsStars).map((h) => h.id);
 	let dsOffer: string[] = [];
 	function playDraft() { dsOffer = [...HEROES].sort(() => Math.random() - 0.5).slice(0, 3).map((h) => h.id); dsRun++; }
 	let stats: GameStatsData = REPORTS[2].stats;
@@ -258,6 +261,7 @@
 			<button class:off={dsCoin !== 'blue'} on:click={() => { dsCoin = 'blue'; playDraft(); }}>Titans hold the coin</button>
 			<button class:off={dsSeats !== 4} on:click={() => { dsSeats = 4; playDraft(); }}>2 v 2</button>
 			<button class:off={dsSeats !== 6} on:click={() => { dsSeats = 6; playDraft(); }}>3 v 3</button>
+			{#each [1, 2, 3, 4] as st (st)}<button class:off={dsStars !== st} on:click={() => { dsStars = st; dsSys = 'all-pick'; playDraft(); }}>Pool ≤ {st}★ ({HEROES.filter((h) => h.stars <= st).length})</button>{/each}
 		</div>
 	</section>
 	<section>
@@ -506,7 +510,7 @@
 <DefeatSplash news={kill} {cards} names={(i) => names[i] ?? i} {lifeArt} {mobile} myTeam={side} />
 <TurnSplash bind:this={turnSplash} {mobile} />
 <YourTurn bind:this={cue} look={cueLook} {mobile} />
-{#if dsRun}{#key dsRun}<DraftSplash system={dsSys} seats={dsSeats} coin={dsCoin} myTeam={me} {mobile} offer={dsOffer} />{/key}{/if}
+{#if dsRun}{#key dsRun}<DraftSplash system={dsSys} seats={dsSeats} coin={dsCoin} myTeam={me} {mobile} offer={dsOffer} pool={dsPool} />{/key}{/if}
 {#if revealShow}{#key revealShow}<RevealCurtain {...revealShow} me={revealShow.entries.find((e) => e.team === (me ?? 'blue'))?.pid ?? null} turn={revealTurn} {mobile} myTeam={me ?? 'blue'} onClose={() => (revealShow = null)} />{/key}{/if}
 <LevelSplash bind:this={levelSplash} {mobile} />
 <NebkherSplash bind:this={nkSplash} phone={mobile} />

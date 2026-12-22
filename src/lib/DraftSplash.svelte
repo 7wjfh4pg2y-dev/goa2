@@ -1,4 +1,5 @@
 <script lang="ts" context="module">
+	import { combRows } from './draftComb';
 	import type { DraftSystem, Team } from '$lib/match';
 	// The hero-draft splash: ONE ceremony per draft system, made from the game's own art (2026-10-22, second
 	// round — the first three looks were generic emblems + chips):
@@ -45,20 +46,31 @@
 	const face = (id: string) => { const [x, y] = splashFace(id); return `${(x * 100).toFixed(1)}% ${(y * 100).toFixed(1)}%`; };
 	const nm = (id: string) => heroById(id)?.name ?? '';
 
-	// ── All Pick: the honeycomb (pointy-top hexes, rows alternate long / short, the last row centred) ──
-	const HW = ph ? 100 : 88, HH = HW * 1.1547, HG = 6;
+	// ── All Pick: the honeycomb — a symmetric shape per pool size (draftComb.ts: the flower for 7, the crystal for 15,
+	// the gem for 25, the round shield for 32, …), every row centred on the honeycomb; the hexes shrink to fit a
+	// big shape. They land in rings from the middle out, so mirrored hexes land together. ──
+	const HG = 6;
+	const shape = system === 'all-pick' ? combRows(mixed.length, ph) : [];
+	const HW = (() => {
+		if (!shape.length) return 88;
+		const wide = Math.max(...shape), rows = shape.length;
+		const maxW = ph ? 660 : 960, maxH = ph ? 1000 : 520; // design px the shape may take
+		// width: wide × (hw + gap) ≤ maxW · height: (rows − 1) × (0.866 hw + gap) + 1.155 hw ≤ maxH
+		const byW = maxW / wide - HG, byH = (maxH - (rows - 1) * HG) / ((rows - 1) * 0.866 + 1.155);
+		return Math.min(ph ? 104 : 92, byW, byH);
+	})();
+	const HH = HW * 1.1547;
 	const tiles = (() => {
 		if (system !== 'all-pick') return [];
-		const cols = ph ? 6 : 9, rows: string[][] = [];
-		for (let i = 0; i < mixed.length; ) { const n = rows.length % 2 ? cols - 1 : cols; rows.push(mixed.slice(i, i + n)); i += n; }
-		const pitchY = HH * 0.75 + HG;
-		// every tile sits on the row's own lattice (a short last row is centred as near as the lattice allows — centring it
-		// exactly put its hexes straight under the row above when its count was odd / even the wrong way)
-		return rows.flatMap((row, r) => row.map((id, c) => {
-			const slots = r % 2 ? cols - 1 : cols, at = c + Math.floor((slots - row.length) / 2);
-			const x = (at - (slots - 1) / 2) * (HW + HG), y = (r - (rows.length - 1) / 2) * pitchY;
-			return { id, x, y, d: Math.hypot(x, y) / (HW + HG) };
-		}));
+		const pitchY = HH * 0.75 + HG, out: { id: string; x: number; y: number; d: number }[] = [];
+		let i = 0;
+		shape.forEach((n, r) => {
+			for (let c = 0; c < n; c++, i++) {
+				const x = (c - (n - 1) / 2) * (HW + HG), y = (r - (shape.length - 1) / 2) * pitchY;
+				out.push({ id: mixed[i], x, y, d: Math.round(Math.hypot(x, y) / (HW + HG) * 2) / 2 });
+			}
+		});
+		return out;
 	})();
 	const combH = tiles.length ? Math.max(...tiles.map((t) => t.y)) * 2 + HH : 0;
 
