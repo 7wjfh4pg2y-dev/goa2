@@ -20,6 +20,8 @@
 	import { preloadCardArt, prewarm } from '$lib/cards/render';
 	import { onSide, turnCards, CARD_HEX, LANES, SIZES, MINION_PREFS, GUIDE_TAGS, type Opening, type HeroGuide, type Side } from '$lib/openings';
 	import { guideFor } from './guide';
+	import { CLASSES, CLASS_CREDIT, classesOf } from './classes';
+	import { tapTip } from '$lib/landing/tapTip';
 	import StatToken from '$lib/landing/StatToken.svelte';
 	import type { HeroMatchups, Matchup } from '$lib/hallstats';
 	import type { HeroAgg } from '$lib/league';
@@ -289,6 +291,17 @@
 			<div class="id" use:alignGuide={{ on: beta, key: h.id }}>
 				<div class="nmrow"><img class="logo" src={heroLogo(h.id)} alt="" />
 				<h1 class="name">{h.name} <span>{h.title}</span></h1></div>
+				{#if beta && classesOf(h.id).length}
+					<!-- hero classes (classes.ts; GMs only while on the beta page): tap / hover = what the class does -->
+					<div class="hclass" aria-label="Hero classes">
+						{#each classesOf(h.id) as c (c)}{@const k = CLASSES[c]}
+							<button type="button" class="hcl" style="--cc:{k.color}" aria-label="{k.name}: {k.blurb}"
+								use:tapTip={{ title: [{ t: k.name, c: k.color }], text: [{ t: k.blurb }, { t: ' · ' + CLASS_CREDIT, c: '#9aa7b8' }] }}>
+								<svg viewBox="0 0 24 24" aria-hidden="true"><path d={k.icon} /></svg>{k.name}
+							</button>
+						{/each}
+					</div>
+				{/if}
 				<div class="meta" use:oneLine={{ on: beta, key: h.id }}>
 					{#if !beta}<span class="stars" title="Complexity {h.stars}">{#each Array(h.stars) as _, k (k)}<img src={starIcon()} alt="★" />{/each}</span>
 					<span class="sep"></span>{/if}
@@ -441,6 +454,14 @@
 	.name { margin: 0; font-size: clamp(40px, 5.4vw, 76px); line-height: 0.95; font-weight: inherit; color: #fff; text-shadow: 0 6px 30px rgba(0, 0, 0, 0.6); }
 	.name span { display: block; margin-top: 0.06em; font-size: 0.42em; line-height: 1; color: var(--brass-hi); letter-spacing: 0.04em; white-space: nowrap; }
 	.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+	/* hero classes: bolder than the card-role chips (a job, not a trait) — the class colour on a dark plate */
+	.hclass { display: flex; gap: 8px; flex-wrap: wrap; }
+	.hcl { display: inline-flex; align-items: center; gap: 7px; padding: 4px 13px 4px 6px; border-radius: 8px; font: inherit; font-size: 15px; letter-spacing: .04em; text-transform: uppercase;
+		color: var(--cc); background: linear-gradient(180deg, rgba(8, 18, 32, .88), rgba(4, 12, 24, .82)); border: 1px solid color-mix(in srgb, var(--cc) 55%, transparent);
+		box-shadow: inset 3px 0 0 var(--cc); cursor: help; }
+	.hcl svg { width: 20px; height: 20px; fill: none; stroke: var(--cc); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+	@media (hover: hover) { .hcl:hover { background: color-mix(in srgb, var(--cc) 16%, rgba(4, 12, 24, .9)); } }
+	@media (max-width: 760px) { .hcl { font-size: 13px; padding: 3px 10px 3px 5px; } .hcl svg { width: 17px; height: 17px; } }
 	.stars { display: flex; gap: 2px; }
 	.stars img { width: 18px; height: 18px; }
 	.sep { width: 1px; height: 18px; background: var(--brass-line); margin: 0 3px; }
