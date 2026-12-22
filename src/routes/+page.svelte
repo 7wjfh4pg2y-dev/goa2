@@ -1429,6 +1429,17 @@
 	.pbtn:hover:not(:disabled) { border-color: var(--brass); }
 	.pbtn:disabled { opacity: 0.35; cursor: default; }
 	.createbtn { min-width: 220px; flex: none; }
+	/* Create game glows like a lava lamp (2026-12-22, the user): orange → purple → blue → purple → orange sliding under it,
+	   with soft blobs turning over it. Transform-only animations on the button's own layers (nothing repaints). */
+	.createbtn { position: relative; overflow: hidden; isolation: isolate; background: #7b5aa8; }
+	.createbtn::before, .createbtn::after { content: ''; position: absolute; z-index: -1; pointer-events: none; }
+	.createbtn::before { top: 0; bottom: 0; left: 0; width: 400%; background: linear-gradient(90deg, #f08a2c, #9b4fc4, #2f7fe6, #9b4fc4, #f08a2c, #9b4fc4, #2f7fe6, #9b4fc4, #f08a2c); animation: plasma 9s linear infinite; }
+	.createbtn::after { left: 50%; top: 50%; width: 360px; height: 360px; margin: -180px 0 0 -180px; background: radial-gradient(circle at 28% 42%, rgba(255, 150, 60, 0.6), transparent 24%), radial-gradient(circle at 72% 58%, rgba(70, 140, 255, 0.6), transparent 24%), radial-gradient(circle at 52% 24%, rgba(190, 90, 235, 0.55), transparent 20%), radial-gradient(circle at 46% 78%, rgba(240, 110, 190, 0.45), transparent 20%); animation: blobs 13s linear infinite; }
+	@keyframes plasma { to { transform: translateX(-50%); } }
+	@keyframes blobs { to { transform: rotate(360deg); } }
+	.createbtn:hover { filter: none; }
+	.createbtn:disabled::before, .createbtn:disabled::after { animation-play-state: paused; }
+	@media (prefers-reduced-motion: reduce) { .createbtn::before, .createbtn::after { animation: none; } }
 
 	/* ------------------------------------------------------------------------- lobby */
 	.s-lobby { padding: 0 28px; }
@@ -1571,6 +1582,9 @@
 		.chead { flex: none; flex-direction: row; gap: 12px; margin: 0; padding: 12px 12px 8px; }
 		.chead .home { width: 46px; }
 		.cbody { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 12px 14px; }
+		/* the form sits in the middle of the room between the title and the buttons (2026-12-22, the user: centre it on every phone) */
+		.cbody { display: flex; flex-direction: column; }
+		.cform { margin-block: auto; flex: none; }
 		.cform { gap: 12px; padding: 14px; border-radius: var(--r-lg); border: 1px solid var(--brass-line); background: var(--glass); box-shadow: var(--sh-2), inset 0 1px 0 rgba(255, 255, 255, 0.07); }
 		.cgrid, .ccol { display: contents; }
 		.cform .vrule, .crule { display: none; }
@@ -1654,7 +1668,7 @@
 		.s-create, .s-lobby { --h-btn: clamp(38px, 6.2dvh, 50px); --h-btn-lg: clamp(42px, 7dvh, 56px); }
 		.chead { padding: clamp(6px, 1.2dvh, 12px) 12px clamp(4px, 0.9dvh, 8px); }
 		.chead .home { width: clamp(34px, 6dvh, 46px); }
-		.cbody { overflow: hidden; padding: 2px 12px clamp(6px, 1.2dvh, 14px); }
+		.cbody { overflow: hidden; padding: clamp(6px, 1.2dvh, 14px) 12px; }
 		.cform { gap: clamp(5px, 1.1dvh, 12px); padding: clamp(9px, 1.6dvh, 14px); }
 		.cform :global(.fld) { gap: clamp(3px, 0.7dvh, 8px); }
 		.cform :global(.seg-opt.has-sub), .cform :global(.seg-opt) { min-height: clamp(32px, 5.3dvh, 46px); }
