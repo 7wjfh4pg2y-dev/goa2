@@ -19,6 +19,7 @@
 	import { availableMaps, setPublished, type MapChoice, type GameMap } from '$lib/maps';
 	import { loadPublished } from '$lib/mapstore';
 	import { announceRoom, browseRooms, type RoomInfo, type SeatInfo } from '$lib/lobby';
+	import { cameBack } from '$lib/nav';
 	import { claimIdentity, tabClientId, writeTicket, clearTicket, type ResumeTicket } from '$lib/identity';
 	import { colorMoves } from '$lib/seatcolor';
 	import {
@@ -269,7 +270,7 @@
 		// shareable link ?room=CODE → jump straight to Join, prefilled
 		const q = new URLSearchParams(location.search).get('room');
 		// coming BACK from a GM / learn page: reopen the screen we left (kept in this history entry, or ?at=)
-		const at = ($page.state as { home?: string })?.home ?? new URLSearchParams(location.search).get('at');
+		const at = (cameBack() ? ($page.state as { home?: string })?.home : undefined) ?? new URLSearchParams(location.search).get('at');
 		if (!q && (at === 'adminhub' || at === 'menu') && (at !== 'adminhub' || gmActive())) {
 			enterAsPlayer(); mode = at;
 			ensureLoaded();
