@@ -146,8 +146,8 @@
 		<span class="line">
 			{#if line === 'pool'}<span class="nb">Every hero in the pool</span> <i>·</i> <span class="nb">everyone picks at once</span>
 			{:else if line === 'swap'}<span class="nb">One hero dealt to each</span> <i>·</i> <span class="nb">teammates may trade</span>
-			{:else if line === 'mine'}{watcher ? 'Three heroes for each player' : 'Dealt to you alone'} <i>·</i> <b class="t-{other}">the {teamName(other)}</b> pick first
-			{:else}Each team bans one hero <i>·</i> <b class="t-{other}">the {teamName(other)}</b> ban first <i>·</i> then the picks{/if}
+			{:else if line === 'mine'}<span class="nb">{watcher ? 'Three heroes for each player' : 'Dealt to you alone'}</span> <i>·</i> <span class="nb"><b class="t-{other}">the {teamName(other)}</b> pick first</span>
+			{:else}<span class="nb">Each team bans one hero</span> <i>·</i> <span class="nb"><b class="t-{other}">the {teamName(other)}</b> ban first</span> <i>·</i> <span class="nb">then the picks</span>{/if}
 		</span>
 	</div>
 {/snippet}
@@ -285,13 +285,17 @@
 	/* ── the heading: a small kicker, the name in brass, a rule drawing out, one line of plain facts ── */
 	.head { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 8); text-align: center; }
 	.kick { font-size: calc(var(--u) * 15); letter-spacing: .42em; padding-left: .42em; text-transform: uppercase; color: var(--brass); opacity: 0; }
-	.ttl { font-size: calc(var(--u) * 86); line-height: .95; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; opacity: 0;
+	.ttl { font-size: calc(var(--u) * 86); line-height: .95; letter-spacing: .04em; padding-left: .04em; /* balances the spacing after the last letter */ text-transform: uppercase; white-space: nowrap; opacity: 0;
 		background: linear-gradient(180deg, #fff8e4 0%, #f4dfa8 45%, #b88a3e 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
 		filter: drop-shadow(0 calc(var(--u) * 4) calc(var(--u) * 10) rgba(0, 0, 0, .75)); }
 	.ph .ttl { font-size: calc(var(--u) * 82); }
 	.drule { width: calc(var(--u) * 420); height: calc(var(--u) * 2); background: linear-gradient(90deg, transparent, var(--brass) 20%, var(--brass-hi) 50%, var(--brass) 80%, transparent); transform: scaleX(0); }
-	.line { font-size: calc(var(--u) * 22); letter-spacing: .04em; color: #cfd8e3; opacity: 0; white-space: nowrap; }
-	.ph .line { font-size: calc(var(--u) * 28); white-space: normal; text-wrap: balance; max-width: min(92vw, calc(var(--u) * 700)); line-height: 1.35; }
+	.line { font-size: calc(var(--u) * 22); letter-spacing: .04em; padding-left: .04em; text-align: center; color: #cfd8e3; opacity: 0; white-space: nowrap; }
+	/* phones: each phrase on its own centred line, no dots (a wrapped line used to leave a '·' hanging at its end);
+	   room for three lines always, so the title above never moves */
+	.ph .line { font-size: calc(var(--u) * 28); line-height: 1.35; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+		min-height: calc(var(--u) * 28 * 1.35 * 3); max-width: min(92vw, calc(var(--u) * 700)); }
+	.ph .line i { display: none; }
 	.line .nb { white-space: nowrap; }
 	.line i { font-style: normal; color: var(--brass); padding: 0 .3em; }
 	.line b { font-weight: normal; color: var(--th); }
