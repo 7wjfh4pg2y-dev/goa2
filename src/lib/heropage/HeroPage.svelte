@@ -20,6 +20,7 @@
 	import { preloadCardArt, prewarm } from '$lib/cards/render';
 	import { onSide, turnCards, CARD_HEX, LANES, SIZES, MINION_PREFS, GUIDE_TAGS, type Opening, type HeroGuide, type Side } from '$lib/openings';
 	import { guideFor } from './guide';
+	import { HERO_GUIDE2 } from './guides2';
 	import { CLASSES, classesOf } from './classes';
 	import { fly } from 'svelte/transition';
 	const CLASS_ART: Record<string, string> = Object.fromEntries(Object.entries(import.meta.glob('$lib/images/classes/*.webp', { eager: true, import: 'default' }) as Record<string, string>).map(([f, u]) => [f.split('/').pop()!.replace('.webp', ''), u]));
@@ -104,6 +105,11 @@
 	let selId = '';
 	let step = 0; // 0 = the whole round (the default), then turns 1–4
 	try { const s = localStorage.getItem('goa2-op-side'); if (s === 'orange' || s === 'blue') side = s; } catch { /* ignore */ }
+	// beta: compare the current overview with the new draft guide (guides2.ts) — Current | New, kept per browser
+	let gver: 'cur' | 'new' = 'new';
+	try { if (localStorage.getItem('goa2-guide-ver') === 'cur') gver = 'cur'; } catch { /* ignore */ }
+	function setGver(v: 'cur' | 'new') { gver = v; try { localStorage.setItem('goa2-guide-ver', v); } catch { /* ignore */ } }
+	$: g2 = beta && gver === 'new' ? HERO_GUIDE2[h.id] ?? null : null;
 	function setSide(s: Side) { side = s; try { localStorage.setItem('goa2-op-side', s); } catch { /* ignore */ } }
 	$: list = openings.map((o) => onSide(o, side));
 	$: if (list.length && !list.some((o) => o.id === selId)) selId = list[0].id;
@@ -243,15 +249,37 @@
 
 <svelte:window on:keydown={key} on:pointerdown={clsAway} />
 
+<!-- the new guide's play notes (beta, New): How to play · Ultimate · Watch out -->
+{#snippet playbook(x: { tips: string[]; ult: string; watch: string })}
+	<h4 class="gsub">How to play</h4>
+	<ul class="gtips">{#each x.tips as t, k (k)}<li>{t}</li>{/each}</ul>
+	<p class="gline"><b>Ultimate</b> {x.ult}</p>
+	<p class="gline warn"><b>Watch out</b> {x.watch}</p>
+{/snippet}
+
 <!-- the guide: overview, then strengths / weaknesses side by side (on the painting; on phones in the strip) -->
 {#snippet guideBlock(cls: string)}
-	<div class="guide {cls}">
-		<h3>Overview</h3>
+	<div class="guide {cls}" class:gnew={!!g2}>
+		{#if beta}
+			<div class="ghead"><h3>Overview</h3>
+				<span class="gver" role="group" aria-label="Guide version">
+					<button type="button" class:on={gver === 'cur'} on:click={() => setGver('cur')}>Current</button>
+					<button type="button" class:on={gver === 'new'} on:click={() => setGver('new')}>New</button>
+				</span>
+			</div>
+		{:else}<h3>Overview</h3>{/if}
+		{#key g2 ? 'n' + h.id : 'c' + h.id}
 		<div class="gbody" use:more>
-		<div class="over">{#each g.overview.split(/\n+/).filter(Boolean) as para, k (k)}<p class:auto={g.auto.overview}>{para}</p>{/each}</div>
-		{#if g.funFact?.trim()}<p class="fun"><b>Fun fact</b> {g.funFact}</p>{/if}
+		{#if g2}
+			<div class="over"><p>{g2.overview}</p></div>
+			<div class="g2more">{@render playbook(g2)}</div>
+		{:else}
+			<div class="over">{#each g.overview.split(/\n+/).filter(Boolean) as para, k (k)}<p class:auto={g.auto.overview}>{para}</p>{/each}</div>
+			{#if g.funFact?.trim()}<p class="fun"><b>Fun fact</b> {g.funFact}</p>{/if}
+		{/if}
 		</div>
-		<div class="sw">
+		{/key}
+		<div class="sw" class:hide={!!g2}>
 			<div><h3>Strengths</h3><ul>{#each g.strengths as x, k (k)}<li class="good">{x}</li>{/each}</ul></div>
 			<div><h3>Weaknesses</h3><ul>{#each g.weaknesses as x, k (k)}<li class="bad">{x}</li>{/each}</ul></div>
 		</div>
@@ -353,9 +381,12 @@
 				{@render guideBlock('onart')}
 			</div>
 			{#if beta && (g.strengths.length || g.weaknesses.length)}
-				<div class="swart">
+				<div class="swart" class:play={!!g2}>
+					{#if g2}{#key h.id}<div class="pb">{@render playbook(g2)}</div>{/key}
+					{:else}
 					<div><h3>Strengths</h3><ul>{#each g.strengths as x, k (k)}<li class="good">{x}</li>{/each}</ul></div>
 					<div><h3>Weaknesses</h3><ul>{#each g.weaknesses as x, k (k)}<li class="bad">{x}</li>{/each}</ul></div>
+					{/if}
 				</div>
 			{/if}
 		{:else if op}
@@ -607,6 +638,27 @@
 	.opinfo h2 { margin: 0; font-weight: 400; font-size: calc(26px * var(--fk, 1)); color: #fff; line-height: 1.1; text-wrap: balance; }
 	.ochips { display: flex; gap: 6px; }
 	.ochips span { padding: 0.15em 0.85em; border-radius: 999px; font-size: calc(12px * var(--fk, 1)); color: var(--brass-hi); border: 1px solid var(--brass-line); }
+	/* Current | New guide switch (beta) + the new guide's parts */
+	.ghead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+	.gver { display: inline-flex; flex: none; border: 1px solid var(--hair); border-radius: 999px; overflow: hidden; }
+	.gver button { padding: 3px 11px; border: 0; background: rgba(3, 10, 20, .5); font: inherit; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); cursor: pointer; }
+	.gver button.on { background: linear-gradient(180deg, var(--brass-hi), var(--brass)); color: var(--ink-dark, #1a1206); }
+	.gsub { margin: 8px 0 2px; font-size: 12px; font-weight: 400; letter-spacing: .14em; text-transform: uppercase; color: var(--brass-hi); }
+	.gtips { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; }
+	.gtips li { position: relative; padding-left: 14px; font-size: 14px; line-height: 1.45; color: var(--ink); }
+	.gtips li::before { content: ''; position: absolute; left: 1px; top: .55em; width: 6px; height: 6px; transform: rotate(45deg); background: var(--brass); }
+	.gline { margin: 6px 0 0; font-size: 14px; line-height: 1.45; color: var(--ink); }
+	.gline b { font-weight: 400; margin-right: 6px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #c9a3ff; }
+	.gline.warn b { color: #ff9a7a; }
+	/* the new guide is longer: on the painting its box takes all the free height above it instead of the fixed --dh */
+	.sw.hide { display: none !important; }
+	.beta .swart.play { gap: 0; }
+	.beta .swart.play .gsub { margin-top: 0; }
+	.beta .swart.play .gtips li, .beta .swart.play .gline { font-size: 14px; line-height: 1.42; }
+	/* on the painting at desktop widths the play notes live in .swart; elsewhere (≤ 1100 wide, phones' strip) under the overview */
+	@media (min-width: 1101px) { .beta .guide.onart .g2more { display: none; } }
+	/* the new overview is a single paragraph: its box fits the text instead of the fixed height */
+	@media (min-width: 1101px) { .beta .guide.onart.gnew, .beta .guide.onart.gnew .gbody { flex: 0 0 auto; } }
 	.fun { margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
 	.fun b { font-weight: 400; color: var(--brass-hi); margin-right: 4px; }
 	.oprunes { display: flex; align-items: center; gap: 8px; font-size: calc(11px * var(--fk, 1)); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); }
