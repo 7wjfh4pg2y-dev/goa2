@@ -492,8 +492,9 @@
 	function bail(msg: string) {
 		closeSession();
 		clearActive();
+		leaveRole(); // leaving a room = back to the landing (2026-12-22, the user); a GM unlock stays
 		notice = msg;
-		mode = 'menu';
+		mode = 'landing';
 	}
 
 	// host keeps the directory entry in sync with the room
@@ -755,9 +756,7 @@
 		bindSession(false);
 	}
 	function leaveRoom() {
-		closeSession();
-		clearActive();
-		mode = 'menu';
+		goHome(); // back to the landing (2026-12-22, the user)
 		randomRoom();
 	}
 	function joinFromList(r: RoomInfo) {
