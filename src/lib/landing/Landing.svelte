@@ -57,20 +57,102 @@
 	// ---- the doors -----------------------------------------------------------------------------------
 	$: n = phase === 'closed' ? panelCount(list) : frozenN || panelCount(list)
 	$: ang = (mobile ? 3 : 10) * Math.PI / 180
-	$: doors = W && H ? doorClips(n, W, H, ang) : []
 	// the outer strips reach past the screen edges by their slant, so no corner is ever left empty
 	$: ext = H ? Math.ceil((H / 2) * Math.tan(ang)) + 6 : 40
-	function doorClips(n: number, W: number, H: number, a: number) {
-		const off = (H / 2) * Math.tan(a), w = (W - 4 * (n - 1)) / n
-		return Array.from({ length: n }, (_, k) => {
-			let x0 = k * (w + 4), x1 = x0 + w
-			if (k === 0) x0 = -off - 4; else x0 -= 2.5 // inner edges overlap: no seam ever shows
-			if (k === n - 1) x1 = W + off + 4; else x1 += 2.5
-			// each door is a plain strip SKEWED into its slant (overflow hidden), the picture inside skewed back and
-			// shifted into place. Not a clip-path: Android's GPU dropped the clip while the doors slid, so they showed
-			// as rectangles (2026-12-22, a tester's video); a skewed box with overflow hidden clips on any GPU
-			return { left: x0, width: x1 - x0 }
+	// The doors OPEN on one canvas (2026-12-22, two Android testers' videos): as DOM layers — clip-path strips, then
+	// skewed boxes — the phone's GPU drew each sliding door in tiles that lagged, so strips broke into blocks and
+	// lost their slant. The canvas is painted by the page, frame by frame: what it shows is what we drew.
+	let doorCv: HTMLCanvasElement | null = null
+	let doorRaf = 0
+	/** the face as it looks when the glow peaks (isle, shade, the gathered light, the lit crest) */
+	async function faceShot(w: number, h: number, dpr: number): Promise<HTMLCanvasElement> {
+		const cv = document.createElement('canvas')
+		cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr)
+		const g = cv.getContext('2d')!
+		g.scale(dpr, dpr)
+		const load = (src: string) => new Promise<HTMLImageElement | null>((res) => {
+			if (!src) return res(null)
+			const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src
 		})
+		const [isl, lg] = await Promise.all([load(isle), load(logo)])
+		const cx = w / 2, cy = h * 0.46
+		// an elliptical radial gradient = a circular one under a scale
+		const ell = (rx: number, ry: number, stops: [number, string][]) => {
+			g.save(); g.translate(cx, cy); g.scale(1, ry / rx)
+			const gr = g.createRadialGradient(0, 0, 0, 0, 0, rx)
+			for (const [o, c] of stops) gr.addColorStop(o, c)
+			g.fillStyle = gr; g.fillRect(-w * 2, -h * 2 * (rx / ry), w * 4, h * 4 * (rx / ry)); g.restore()
+		}
+		ell(0.6 * w, 0.6 * h, [[0, '#123456'], [0.55, '#061526'], [1, '#02070e']])
+		if (isl) g.drawImage(isl, 0, 0, w, h)
+		ell(0.7 * w, 0.7 * h, [[0, 'rgba(2,7,14,0.12)'], [0.7, 'rgba(2,7,14,0.5)'], [1, 'rgba(2,7,14,0.82)']])
+		const gw = Math.min(620, w) * 1.15 / 2
+		const gl = g.createRadialGradient(cx, cy, 0, cx, cy, gw)
+		gl.addColorStop(0, 'rgba(255,236,190,0.75)'); gl.addColorStop(0.35, 'rgba(244,200,110,0.35)'); gl.addColorStop(0.66, 'rgba(244,200,110,0)')
+		g.fillStyle = gl; g.fillRect(0, 0, w, h)
+		if (lg) {
+			const cw = Math.min(380, w * 0.62) * 1.07, ch = cw * (lg.naturalHeight / lg.naturalWidth)
+			const x = cx - cw / 2, y = cy - ch / 2
+			g.save(); g.shadowColor = 'rgba(0,0,0,0.7)'; g.shadowBlur = 30 * dpr; g.shadowOffsetY = 18 * dpr
+			g.drawImage(lg, x, y, cw, ch); g.restore()
+			g.save()
+			if (typeof (g as { filter?: unknown }).filter === 'string') { g.filter = 'brightness(1.45) drop-shadow(0 0 30px rgba(255,220,150,0.95))'; g.drawImage(lg, x, y, cw, ch) }
+			else { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.35; g.drawImage(lg, x, y, cw, ch) }
+			g.restore()
+		}
+		return cv
+	}
+	// cubic-bezier(0.65, 0, 0.3, 1), as the CSS doors had
+	function ease(t: number) {
+		const x1 = 0.65, x2 = 0.3
+		const bx = (u: number) => 3 * x1 * u * (1 - u) ** 2 + 3 * x2 * u * u * (1 - u) + u ** 3
+		let lo = 0, hi = 1, u = t
+		for (let i = 0; i < 20; i++) { u = (lo + hi) / 2; if (bx(u) < t) lo = u; else hi = u }
+		return 3 * u * u * (1 - u) + u ** 3 // y1 = 0, y2 = 1
+	}
+	let shot: HTMLCanvasElement | null = null
+	/** paint the doors at ms since they began to part (0 = shut) */
+	function drawDoors(ms: number) {
+		const cv = doorCv
+		if (!cv || !shot) return
+		const dpr = shot.width / W
+		if (cv.width !== shot.width || cv.height !== shot.height) { cv.width = shot.width; cv.height = shot.height }
+		const g = cv.getContext('2d')!
+		g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height)
+		g.setTransform(dpr, 0, 0, dpr, 0, 0)
+		const off = (H / 2) * Math.tan(ang), w = (W - 4 * (n - 1)) / n
+		// the glint across the face for the first 0.52 s
+		const sh = ms < 520 ? ms / 520 : -1
+		for (let k = 0; k < n; k++) {
+			const t = Math.min(1, Math.max(0, (ms - doorDelay(k)) / OPEN))
+			const dy = (k % 2 ? -1 : 1) * 1.04 * H * ease(t)
+			if (Math.abs(dy) >= H * 1.04 - 0.5) continue
+			let x0 = k * (w + 4), x1 = x0 + w
+			if (k === 0) x0 = -off - 4; else x0 -= 2.5
+			if (k === n - 1) x1 = W + off + 4; else x1 += 2.5
+			g.save()
+			g.translate(0, dy)
+			g.beginPath(); g.moveTo(x0 + off, 0); g.lineTo(x1 + off, 0); g.lineTo(x1 - off, H); g.lineTo(x0 - off, H); g.closePath(); g.clip()
+			g.drawImage(shot, 0, 0, W, H)
+			if (sh >= 0) {
+				const a = sh < 0.3 ? sh / 0.3 : 1 - (sh - 0.3) / 0.7
+				const tx = W * (-0.6 + 1.2 * sh)
+				const lin = g.createLinearGradient(tx + W * 0.4, H / 2 - W * 0.02, tx + W * 0.6, H / 2 + W * 0.02)
+				lin.addColorStop(0, 'rgba(255,236,190,0)'); lin.addColorStop(0.5, `rgba(255,236,190,${0.35 * a})`); lin.addColorStop(1, 'rgba(255,236,190,0)')
+				g.fillStyle = lin; g.fillRect(0, 0, W, H)
+			}
+			g.restore()
+		}
+	}
+	function runDoors() {
+		const t0 = performance.now()
+		const step = () => {
+			const ms = performance.now() - t0
+			drawDoors(ms)
+			if (ms < OPEN + STAG * n + 200) doorRaf = requestAnimationFrame(step)
+		}
+		drawDoors(0)
+		doorRaf = requestAnimationFrame(step)
 	}
 	// the island picture the doors carry: painted at the stage size (repainted when the size settles)
 	let paintT: ReturnType<typeof setTimeout> | null = null
@@ -93,7 +175,13 @@
 		c = 0
 		if (reduce) { finish(); return }
 		phase = 'glow'
-		timers.push(setTimeout(() => (phase = 'open'), GLOW))
+		const dpr = Math.min(2, window.devicePixelRatio || 1)
+		const shotP = faceShot(W, H, dpr).then((c) => (shot = c)).catch(() => null)
+		timers.push(setTimeout(async () => {
+			await shotP
+			runDoors() // the canvas shows the shut doors before the whole face goes
+			phase = 'open'
+		}, GLOW))
 		timers.push(setTimeout(() => (cardIn = true), GLOW + 1500))
 		timers.push(setTimeout(finish, GLOW + OPEN + STAG * n))
 	}
@@ -198,7 +286,7 @@
 
 	function onKey(e: KeyboardEvent) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open() } }
 	onMount(() => { if (!gate) restart() })
-	onDestroy(() => { timers.forEach(clearTimeout); if (rot) clearInterval(rot); if (paintT) clearTimeout(paintT) })
+	onDestroy(() => { timers.forEach(clearTimeout); if (doorRaf) cancelAnimationFrame(doorRaf); if (rot) clearInterval(rot); if (paintT) clearTimeout(paintT) })
 </script>
 
 <div class="landing" class:mobile bind:clientWidth={W} bind:clientHeight={H}>
@@ -317,13 +405,7 @@
 	<!-- START: the doors -->
 	{#if phase !== 'done'}
 		<div class="gate" class:glowing={phase !== 'closed'} class:opening={phase === 'open'} role="button" tabindex="0" aria-label="Enter Guards of Atlantis II" on:click={open} on:keydown={onKey}>
-			{#each doors as clip, k}
-				<div class="door part" style:--d="{doorDelay(k)}ms" style:--dir={k % 2 ? -1 : 1} style:--od="{OPEN}ms" style:left="{clip.left}px" style:width="{clip.width}px" style:--dsk="{-ang}rad">
-					<div class="face" style:left="{-clip.left}px" style:width="{W}px">
-						{@render face()}
-					</div>
-				</div>
-			{/each}
+			<canvas class="doorcv" bind:this={doorCv}></canvas>
 			{#if phase === 'closed' || phase === 'glow'}<div class="door whole"><div class="face">{@render face()}</div></div>{/if}
 			<div class="hint" class:gone={phase !== 'closed'}><span class="dk">Click</span><span class="ph">Tap</span> the crest</div>
 		</div>
@@ -466,10 +548,7 @@
 	/* the doors */
 	.gate { position: absolute; inset: 0; z-index: 30; cursor: pointer; outline: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 	.door { position: absolute; inset: 0; }
-	.door.part { right: auto; overflow: hidden; transform: skewX(var(--dsk)); }
-	.door.part > .face { transform: skewX(calc(-1 * var(--dsk))); }
-	/* lay the doors' layers down while the crest gathers light, so nothing is still being drawn when they slide */
-	.glowing .door.part { will-change: transform; }
+	.doorcv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 	.face { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(60% 60% at 50% 46%, #123456 0%, #061526 55%, #02070e 100%); }
 	.isle { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
 	.shade { position: absolute; inset: 0; background: radial-gradient(70% 70% at 50% 46%, rgba(2, 7, 14, 0.12), rgba(2, 7, 14, 0.5) 70%, rgba(2, 7, 14, 0.82)); }
@@ -496,10 +575,7 @@
 	@keyframes swell { to { transform: translate(-50%, -50%) scale(1.07); } }
 	@keyframes lit { to { opacity: 1; } }
 	/* 2 · a glint runs across, the doors part (the middle ones first) */
-	.opening .shine { animation: shine 0.52s ease-in-out; }
-	@keyframes shine { 30% { opacity: 1; } to { opacity: 0; transform: translateX(60%); } }
-	.opening .door { transition: transform var(--od) cubic-bezier(0.65, 0, 0.3, 1) var(--d); transform: translateY(calc(var(--dir) * 104%)) skewX(var(--dsk, 0rad)); }
-	.door.whole { transform: none !important; }
+	/* (the doors part on the canvas, .doorcv — drawDoors) */
 
 	@media (max-width: 760px), (max-height: 520px) and (orientation: landscape) {
 		.corner { left: 16px; top: 14px; width: 84px; }
