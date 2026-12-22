@@ -20,7 +20,8 @@
 	import { preloadCardArt, prewarm } from '$lib/cards/render';
 	import { onSide, turnCards, CARD_HEX, LANES, SIZES, MINION_PREFS, GUIDE_TAGS, type Opening, type HeroGuide, type Side } from '$lib/openings';
 	import { guideFor } from './guide';
-	import { CLASSES, CLASS_CREDIT, classesOf } from './classes';
+	import { CLASSES, classesOf } from './classes';
+	import { fly } from 'svelte/transition';
 	const CLASS_ART: Record<string, string> = Object.fromEntries(Object.entries(import.meta.glob('$lib/images/classes/*.webp', { eager: true, import: 'default' }) as Record<string, string>).map(([f, u]) => [f.split('/').pop()!.replace('.webp', ''), u]));
 	import StatToken from '$lib/landing/StatToken.svelte';
 	import type { HeroMatchups, Matchup } from '$lib/hallstats';
@@ -179,7 +180,12 @@
 	$: prevHero = HEROES_ALPHA[(HEROES_ALPHA.findIndex((x) => x.id === h.id) + HEROES_ALPHA.length - 1) % HEROES_ALPHA.length];
 	$: nextHero = HEROES_ALPHA[(HEROES_ALPHA.findIndex((x) => x.id === h.id) + 1) % HEROES_ALPHA.length];
 	$: warmSplashes([nextHero.id, prevHero.id]) // the ‹ › neighbours are ready before they're asked for
+	// an open class description closes on a tap anywhere else, or Esc
+	function clsAway(e: PointerEvent) {
+		if (clsOpen.size && !(e.target as HTMLElement)?.closest?.('.hcl, .cdesc')) clsOpen = new Set();
+	}
 	function key(e: KeyboardEvent) {
+		if (e.key === 'Escape' && clsOpen.size) { clsOpen = new Set(); return; }
 		if (beta && tab === 'overview' && !(e.target as HTMLElement)?.closest?.('input, textarea, select')) {
 			if (e.key === 'ArrowRight') stepHero(1);
 			else if (e.key === 'ArrowLeft') stepHero(-1);
@@ -219,7 +225,7 @@
 	}
 </script>
 
-<svelte:window on:keydown={key} />
+<svelte:window on:keydown={key} on:pointerdown={clsAway} />
 
 <!-- the guide: overview, then strengths / weaknesses side by side (on the painting; on phones in the strip) -->
 {#snippet guideBlock(cls: string)}
@@ -299,11 +305,15 @@
 					<span class="stars" title="Complexity {h.stars}">{#each Array(h.stars) as _, k (k)}<img src={starIcon()} alt="★" />{/each}<i class="sn">{h.stars}</i></span>
 					{#each [...classesOf(h.id)].reverse() as c (c)}{@const k = CLASSES[c]}
 						<button type="button" class="hcl" class:open={clsOpen.has(c)} style="--cc:{k.color}" aria-expanded={clsOpen.has(c)}
-							aria-label={k.name} title="{k.name} — {k.blurb} ({CLASS_CREDIT})" on:click={() => toggleCls(c)}>
+							aria-label={k.name} on:click={() => toggleCls(c)}>
 							<img class="hmed" src={CLASS_ART[c]} alt="" /><span class="hnm"><span><b>{k.name}</b></span></span>
 						</button>
 					{/each}
 				</div>
+				<!-- the open class's description, dropped under the corner row; goes with the name -->
+				{#each [...clsOpen] as c (c)}{@const k = CLASSES[c as keyof typeof CLASSES]}
+					<p class="cdesc" style="--cc:{k.color}" in:fly={{ y: -6, duration: 180 }} out:fly={{ y: -6, duration: 140 }}>{k.blurb}</p>
+				{/each}
 			{/if}
 			<div class="id" use:alignGuide={{ on: beta, key: h.id }}>
 				<div class="nmrow"><img class="logo" src={heroLogo(h.id)} alt="" />
@@ -472,6 +482,9 @@
 	.beta .id .meta { width: max-content; max-width: 100%; }
 	/* the complexity stars in the painting's top right corner */
 	.corner { position: absolute; top: 12px; right: 22px; z-index: 2; display: flex; flex-direction: row-reverse; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 8px; max-width: calc(100% - 140px); }
+	.cdesc { position: absolute; top: 72px; right: 22px; z-index: 2; width: min(320px, calc(100% - 44px)); margin: 0; padding: 10px 14px; border-radius: 10px;
+		font-size: 15px; line-height: 1.4; color: var(--ink, #eef2f8); background: rgba(4, 12, 24, .9); border: 1px solid color-mix(in srgb, var(--cc) 45%, transparent);
+		box-shadow: inset 3px 0 0 var(--cc), 0 6px 18px rgba(0, 0, 0, .45); }
 	.corner .stars { gap: 4px; padding: 6px 10px; border-radius: 999px; background: rgba(3, 10, 20, 0.6); border: 1px solid var(--hair); }
 	.corner .stars img { width: 22px; height: 22px; }
 	.corner .sn { display: none; font-style: normal; font-size: 15px; color: var(--brass-hi, #f3d48a); line-height: 1; }
@@ -487,7 +500,8 @@
 	.hcl:not(.open) .hnm { border-width: 0; }
 	@media (hover: hover) { .hcl:hover .hmed { transform: scale(1.06); } }
 	@media (prefers-reduced-motion: reduce) { .hnm { transition: none; } }
-	@media (max-width: 760px) { .corner { top: 10px; right: 54px; gap: 4px; max-width: calc(100% - 110px); } .corner .stars { padding: 4px 8px; } .corner .stars img { width: 18px; height: 18px; }
+	@media (max-width: 760px) { .cdesc { top: 56px; right: 10px; width: min(300px, calc(100% - 20px)); font-size: 13.5px; padding: 8px 12px; }
+		.corner { top: 10px; right: 54px; gap: 4px; max-width: calc(100% - 110px); } .corner .stars { padding: 4px 8px; } .corner .stars img { width: 18px; height: 18px; }
 		.hcl, .hmed { height: 38px; } .hnm { height: 26px; } .hcl.open .hnm { margin-left: -13px; } .hnm b { font-size: 13px; padding: 0 9px 0 18px; }
 		/* a name open on a phone: the stars shrink to one star + the count, so the row never wraps */
 		.corner.named .stars img:not(:first-child) { display: none; } .corner.named .sn { display: inline; margin-left: 2px; } }

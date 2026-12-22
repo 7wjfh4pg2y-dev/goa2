@@ -1,10 +1,8 @@
-// Hero classes (2026-12-22, the user's ask): a community player's take on what JOB each hero does on a team — "Hero
-// Classes" by Mad_Mike. Seven classes; every hero gets two. The class names and the hero assignments are his (credited
-// on screen); each class has a painted medal (src/lib/images/classes/<id>.webp, the user's art); the one-line descriptions are written here in our own words. Shown on /heroes-beta only (GMs) for now.
+// Hero classes (2026-12-22, the user's ask): what JOB each hero does on a team. Seven classes; every hero gets two.
+// Each class has a painted medal (src/lib/images/classes/<id>.webp, the user's art) and a one-line description.
+// Shown on /heroes-beta only (GMs) for now.
 
 export type HeroClass = 'zoner' | 'initiator' | 'finisher' | 'support' | 'pusher' | 'disruptor' | 'wildcard';
-
-export const CLASS_CREDIT = 'Hero classes by Mad_Mike';
 
 export const CLASSES: Record<HeroClass, { name: string; blurb: string; color: string }> = {
 	zoner: {
@@ -37,7 +35,7 @@ export const CLASSES: Record<HeroClass, { name: string; blurb: string; color: st
 	}
 };
 
-/** each hero's two classes, in the order Mad_Mike listed them */
+/** each hero's two classes, main one first */
 export const HERO_CLASSES: Record<string, [HeroClass, HeroClass]> = {
 	arien: ['initiator', 'disruptor'],
 	brogan: ['zoner', 'pusher'],
