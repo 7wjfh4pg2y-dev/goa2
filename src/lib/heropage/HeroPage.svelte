@@ -226,6 +226,14 @@
 		const w = 100 / c.length;
 		return `linear-gradient(90deg, ${c.map((x, i) => `${CARD_HEX[x as keyof typeof CARD_HEX]} ${(i * w).toFixed(1)}% ${((i + 1) * w).toFixed(1)}%`).join(', ')})`;
 	};
+	// phones (≤ 760 wide): the card viewer lives in the Starting hand box (2026-12-22, the user)
+	let phone = false;
+	onMount(() => {
+		const mq = matchMedia('(max-width: 760px)');
+		const on = () => (phone = mq.matches);
+		on(); mq.addEventListener('change', on);
+		return () => mq.removeEventListener('change', on);
+	});
 	onMount(() => {
 		void tick();
 		// 2026-11-21 (the user): load every hero's painting and starting hand up front, nearest heroes first, so
@@ -418,9 +426,9 @@
 	<!-- ───── side (the card / the turns) ───── -->
 	<aside class="side">
 		{#if tab === 'overview'}
-			<div class="prev">
+			{#if !phone}<div class="prev">
 				{#if shownCard != null && cards[shownCard]}<div class="pcard"><Card heroId={h.id} card={cards[shownCard]} noNumbers /></div>{/if}
-			</div>
+			</div>{/if}
 		{:else if op}
 			<!-- one opening at a time: ‹ › on the panel's sides; title · details · the cards turn by turn (the big board on the left shows the plan) -->
 			<div class="opcard">
@@ -463,6 +471,7 @@
 				<div class="col gph">{@render guideBlock('instrip')}</div>
 				<div class="col hand">
 					<h3>Starting hand</h3>
+					{#if phone && shownCard != null && cards[shownCard]}<div class="phcard"><div class="pcard"><Card heroId={h.id} card={cards[shownCard]} noNumbers /></div></div>{/if}
 					<div class="spread">
 						{#each hand as i (i)}<button class="hc" class:on={shownCard === i} on:click={() => (preview = i)} aria-label={cards[i]?.name}><Card heroId={h.id} card={cards[i]} noNumbers /></button>{/each}
 					</div>
@@ -875,5 +884,14 @@
 		.id { left: 16px; top: 16px; width: calc(100% - 32px); }
 		.guide.onart { display: none; }
 		.col.gph { display: flex; }
+		/* phones (2026-12-22, the user): every part its own box — main (the art) · overview · card + hand · matchups · record;
+		   the card viewer sits in the hand box (above the hand), so the side panel is hidden on the overview tab */
+		.hpage:not(.opt) .side { display: none; }
+		.strip { border: 0; background: none; border-radius: 0; }
+		.strip .ov { padding: 0; gap: 12px; }
+		.strip .ov > .col { padding: 14px 16px; border-radius: 16px; border: 1px solid var(--hair); background: var(--glass); overflow: visible; }
+		.beta .col.gcol .gbox { border: 0; background: none; padding: 0; }
+		.phcard { display: flex; justify-content: center; padding: 4px 0 10px; }
+		.phcard .pcard { height: auto; width: min(calc(100vw - 70px), 380px, calc(70dvh * 1192 / 1664)); }
 	}
 </style>
