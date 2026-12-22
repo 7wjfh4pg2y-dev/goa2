@@ -10,7 +10,7 @@ export type CombShape = number[];
 const PICKS: Record<number, { desk: CombShape; phone: CombShape }> = {
 	7: { desk: [2, 3, 2], phone: [2, 3, 2] },                                     // the flower: a hexagon
 	15: { desk: [1, 4, 5, 4, 1], phone: [1, 4, 5, 4, 1] },                       // the crystal
-	25: { desk: [3, 6, 7, 6, 3], phone: [1, 2, 3, 4, 5, 4, 3, 2, 1] },           // the gem / the diamond
+	25: { desk: [1, 2, 3, 4, 5, 4, 3, 2, 1], phone: [1, 2, 3, 4, 5, 4, 3, 2, 1] }, // the diamond (smooth 60° edges)
 	32: { desk: [1, 4, 7, 8, 7, 4, 1], phone: [1, 4, 7, 8, 7, 4, 1] }            // the round shield
 };
 

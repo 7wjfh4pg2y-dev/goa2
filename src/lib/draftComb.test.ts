@@ -14,7 +14,7 @@ describe('All Pick honeycomb shapes', () => {
 	it('the usual pools use their picked shapes', () => {
 		expect(combRows(7)).toEqual([2, 3, 2]);
 		expect(combRows(15)).toEqual([1, 4, 5, 4, 1]);
-		expect(combRows(25)).toEqual([3, 6, 7, 6, 3]);
+		expect(combRows(25)).toEqual([1, 2, 3, 4, 5, 4, 3, 2, 1]);
 		expect(combRows(25, true)).toEqual([1, 2, 3, 4, 5, 4, 3, 2, 1]);
 		expect(combRows(32)).toEqual([1, 4, 7, 8, 7, 4, 1]);
 	});

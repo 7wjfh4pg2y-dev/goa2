@@ -47,14 +47,17 @@
 	const nm = (id: string) => heroById(id)?.name ?? '';
 
 	// ── All Pick: the honeycomb — a symmetric shape per pool size (draftComb.ts: the flower for 7, the crystal for 15,
-	// the gem for 25, the round shield for 32, …), every row centred on the honeycomb; the hexes shrink to fit a
+	// the diamond for 25, the round shield for 32, …), every row centred on the honeycomb; the hexes shrink to fit a
 	// big shape. They land in rings from the middle out, so mirrored hexes land together. ──
 	const HG = 6;
+	// every system draws its picture in a box of ONE fixed height with the heading right under it, so the title sits in
+	// the same place whatever the system or pool size (2026-12-22, the user)
+	const ART = ph ? 1040 : 500;
 	const shape = system === 'all-pick' ? combRows(mixed.length, ph) : [];
 	const HW = (() => {
 		if (!shape.length) return 88;
 		const wide = Math.max(...shape), rows = shape.length;
-		const maxW = ph ? 660 : 960, maxH = ph ? 1000 : 520; // design px the shape may take
+		const maxW = ph ? 660 : 960, maxH = ART - 10; // design px the shape may take
 		// width: wide × (hw + gap) ≤ maxW · height: (rows − 1) × (0.866 hw + gap) + 1.155 hw ≤ maxH
 		const byW = maxW / wide - HG, byH = (maxH - (rows - 1) * HG) / ((rows - 1) * 0.866 + 1.155);
 		return Math.min(ph ? 104 : 92, byW, byH);
@@ -157,6 +160,7 @@
 
 		{#if system === 'all-pick'}
 			<div class="stage">
+				<div class="art" style="height:calc(var(--u) * {ART})">
 				<div class="comb" style="--hw:{HW}; --hh:{HH}; height:calc(var(--u) * {combH})">
 					<span class="ripple"></span>
 					{#each tiles as t (t.id)}
@@ -168,12 +172,13 @@
 						</span>
 					{/each}
 				</div>
+				</div>
 				{@render heading('pool')}
 			</div>
 
 		{:else if system === 'all-random'}
 			<div class="stage">
-				{@render heading('swap')}
+				<div class="art" style="height:calc(var(--u) * {ART})">
 				<div class="table" style="height:calc(var(--u) * {ph ? CH * 2 + 300 : CH + 90})">
 					<div class="deck" style="--x:{deck.x}; --y:{deck.y}; width:calc(var(--u) * {deckW})">
 						<span class="dk">
@@ -198,11 +203,13 @@
 						<span class="tname t-{t}" style="--tx:{ph ? 0 : (t === left ? -1 : 1) * (MID + teamW(t) / 2)}; --ty:{ph ? (t === left ? -1 : 1) * (CH + 134) : CH / 2 + 34}">{teamName(t)}</span>
 					{/each}
 				</div>
+				</div>
+				{@render heading('swap')}
 			</div>
 
 		{:else if system === 'single-draft'}
 			<div class="stage">
-				{@render heading('mine')}
+				<div class="art" style="height:calc(var(--u) * {ART})">
 				<div class="hand" style="height:calc(var(--u) * {FH + 40})">
 					{#each fan as c (c.k)}
 						<div class="fc" style="--x:{c.x}; --y:{c.y}; --r:{c.r}; --k:{c.k}; width:calc(var(--u) * {FW})">
@@ -219,10 +226,13 @@
 						</div>
 					{/each}
 				</div>
+				</div>
+				{@render heading('mine')}
 			</div>
 
 		{:else}
 			<div class="stage">
+				<div class="art" style="height:calc(var(--u) * {ART})">
 				<div class="frieze" style="height:calc(var(--u) * {SH + 90})">
 					{#each slices as s (s.id)}
 						{@const t = cut(s.i)}
@@ -239,6 +249,7 @@
 							</span>
 						</div>
 					{/each}
+				</div>
 				</div>
 				{@render heading('first')}
 			</div>
@@ -267,6 +278,7 @@
 	@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
 
 	.stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 34); }
+	.art { position: relative; display: flex; align-items: center; justify-content: center; flex: none; }
 	.t-orange { --tc: var(--orange); --th: var(--orange-hi); }
 	.t-blue { --tc: var(--blue); --th: var(--blue-hi); }
 
