@@ -131,13 +131,15 @@
 		const sh = ms < 520 ? ms / 520 : -1
 		for (let k = 0; k < n; k++) {
 			const t = Math.min(1, Math.max(0, (ms - doorDelay(k)) / OPEN))
-			const dy = (k % 2 ? -1 : 1) * 1.04 * H * ease(t)
+			// each door slides ALONG its own cut (2026-12-22, the user): the edges run from x + off at the top to x − off at the
+			// foot, so going down by dy also shifts it left by dy · tan(ang)
+			const dy = (k % 2 ? -1 : 1) * 1.04 * H * ease(t), dx = -dy * Math.tan(ang)
 			if (Math.abs(dy) >= H * 1.04 - 0.5) continue
 			let x0 = k * (w + 4), x1 = x0 + w
 			if (k === 0) x0 = -off - 4; else x0 -= 2.5
 			if (k === n - 1) x1 = W + off + 4; else x1 += 2.5
 			g.save()
-			g.translate(0, dy)
+			g.translate(dx, dy)
 			g.beginPath(); g.moveTo(x0 + off, 0); g.lineTo(x1 + off, 0); g.lineTo(x1 - off, H); g.lineTo(x0 - off, H); g.closePath(); g.clip()
 			// only this door's own strip of the picture (not the whole shot n times: 2026-12-22 speed pass)
 			const bx = Math.max(0, x0 - off), bx1 = Math.min(W, x1 + off)
