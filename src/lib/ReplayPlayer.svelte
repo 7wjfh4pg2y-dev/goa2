@@ -37,6 +37,15 @@
 
 	export let w: Watch;
 	export let onLeave: () => void = () => {};
+	// whose side the board is seen from: the Titans' by default (their base at the bottom), or flipped to the
+	// Atlanteans'. Remembered per browser.
+	let side: 'blue' | 'orange' = 'blue';
+	let tallyH = 0; // portrait phones: the flip button sits under the players' tally, at the board's top right
+	try { if (typeof localStorage !== 'undefined' && localStorage.getItem('goa2-replay-side') === 'orange') side = 'orange'; } catch { /* default */ }
+	function flipSide() {
+		side = side === 'blue' ? 'orange' : 'blue';
+		try { localStorage.setItem('goa2-replay-side', side); } catch { /* not kept */ }
+	}
 	/** the step to open on */
 	export let start = 0;
 
@@ -320,13 +329,17 @@
 
 <div class="rpw" class:phone class:land>
 	<ReplayIcons />
-	<GameView {session} ms={session.state} players={session.players} clientId={VIEWER} room="" {onLeave} noCurtain bare bareInset={inset}>
+	<GameView {session} ms={session.state} players={session.players} clientId={VIEWER} room="" {onLeave} noCurtain bare bareInset={inset} viewAs={side}>
 		{#snippet boardOver(c)}
 			<ActLayer {step} {pre} at={c.at} size={c.size} rot={c.rot} {colorOf} {kindOf} />
 		{/snippet}
 	</GameView>
 
 	<button class="back" on:click={onLeave} aria-label="Leave the replay" title="Leave">←</button>
+	<button class="flip" class:o={side === 'orange'} on:click={flipSide} style:top={phone && !land && tallyH ? `calc(${60 + tallyH}px + env(safe-area-inset-top, 0px))` : null} aria-label="Flip the board"
+		title={side === 'blue' ? 'Watching from the Titan side · tap for the Atlantean side' : 'Watching from the Atlantean side · tap for the Titan side'}>
+		<img src={emblemUrl(side)} alt="" /><span>⇅</span>
+	</button>
 
 	<div class="score" aria-label="Score">
 		<span class="t"><img class="em" src={emblemUrl('orange')} alt="Atlanteans" /><span class="hrt">♥</span>{step.score.life.orange}</span>
@@ -366,7 +379,7 @@
 		{/key}
 	{/if}
 
-	<div class="tally">
+	<div class="tally" bind:clientHeight={tallyH}>
 		{#each [['orange', 'Atlanteans'], ['blue', 'Titans']] as [tm, label] (tm)}
 			<div class="tm" style:--tc={tm === 'blue' ? '#2f7fe6' : '#ef7d22'}>
 				<div class="hd"><span></span><b>{label}</b><span></span><span>Lv</span><span>K/D</span><span>Min</span><span>Gold</span></div>
@@ -674,6 +687,13 @@
 	.phone .pips i { min-width: 0; width: 20px; padding: 0; height: 18px; font-size: 9px; }
 	.phone .score .mid { gap: 6px; }
 	.phone .cue { max-width: calc(100vw - 20px); padding: 5px 12px; } .phone .cue b { font-size: 15px; } .phone .cue span { white-space: normal; text-align: center; }
+	.flip { position: fixed; z-index: 55; top: calc(12px + env(safe-area-inset-top, 0px)); left: calc(56px + env(safe-area-inset-left, 0px)); height: 36px; padding: 0 10px 0 6px; border-radius: 18px; border: 1px solid var(--line); background: var(--glass); color: var(--brass2); font: inherit; font-size: 15px; cursor: pointer; display: flex; align-items: center; gap: 4px; }
+	.flip img { width: 24px; height: 24px; display: block; }
+	.flip.o { border-color: rgba(239, 125, 34, 0.6); }
+	.flip.o span { color: #ff9a45; }
+	.flip:not(.o) span { color: #5ea6ff; }
+	.phone .flip { left: auto; right: calc(10px + env(safe-area-inset-right, 0px)); height: 32px; }
+	.land .flip { top: 6px; left: 46px; right: auto; height: 30px; }
 	.phone .back { top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); width: 32px; height: 32px; }
 	.phone .tally { left: 8px; right: 8px; top: calc(52px + env(safe-area-inset-top, 0px)); width: auto; grid-template-columns: 1fr 1fr; gap: 6px; }
 	.phone .tm { padding: 4px 5px 3px; border-radius: 10px; }

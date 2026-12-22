@@ -69,6 +69,8 @@
 	/** a replay: the board, the sea and the big moments' splashes only — no HUD of any kind; the caller lays its own
 	 *  controls over it and says how much room they take (`bareInset`, px) */
 	export let bare = false;
+	/** watch from this team's side (the replay's flip): its base at the bottom, the splashes drawn from its side */
+	export let viewAs: Team | null = null;
 	export let bareInset = { t: 60, b: 80, l: 0, r: 0 };
 	export let boardOver: import('svelte').Snippet<[{ at: (hex: string) => { x: number; y: number }; size: number; rot: number }]> | undefined = undefined;
 	// quietly journal the game; a full game (first turn → win) is filed away when it ends
@@ -154,7 +156,7 @@
 	// orient the board so the local player's base sits at the bottom
 	$: mySeat = $players.find((p) => p.id === clientId)?.seat ?? -1;
 	$: myTeam = teamForSeat(mySeat, $ms.seats);
-	$: orientation = myTeam === 'orange' ? 180 : 0;
+	$: orientation = (viewAs ?? myTeam) === 'orange' ? 180 : 0;
 	// splashes are drawn from your side: your team on the right (spectators watch as blue)
 	// forfeit vote (match.ts applyForfeit): only the voting team sees it
 	$: seatedMe = mySeat >= 0 && mySeat < $ms.seats;
@@ -168,7 +170,7 @@
 	$: ffAway = iAmHost && !$ms.wonBy ? Object.fromEntries(seatRows.filter((r) => r.id && !r.present && r.team && (!$ms.forfeit || $ms.forfeit.team === r.team))
 		.map((r) => [r.id, $ms.forfeit?.votes.includes(r.id) ? 'yes' : 'can'])) as Record<string, 'can' | 'yes'> : {};
 	const forfeitFor = (id: string) => session.cardAction({ kind: 'forfeit', pid: clientId, yes: true, for: id });
-	$: viewTeam = (mySeat >= 0 && mySeat < $ms.seats ? myTeam : 'blue') as Team;
+	$: viewTeam = (viewAs ?? (mySeat >= 0 && mySeat < $ms.seats ? myTeam : 'blue')) as Team;
 	$: iAmHost = $ms.host === clientId;
 	// a WATCHER (no seat, not the host) only watches: they can look around the board, read cards and the log, and ask
 	// for a seat — but never move, remove, spawn or ping anything. A host without a seat keeps every host power.
