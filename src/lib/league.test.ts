@@ -363,7 +363,13 @@ describe('match moments: the rest', () => {
 		expect(d(...twice, cl('B', 'A', 1, 3, 'died', 'force'), h('B', 'A', 1, 3))).toBe(0)
 		// that enemy makes them discard, then a teammate finishes them
 		expect(d(...twice, cl('B', 'A', 1, 3, 'defended', 'force'), h('C', 'A', 1, 4))).toBe(0)
-		// a defeat that enemy had no part in, one before the discard, or one in the next round
+		// the teammate forces the discard (then either of them finishes it), or it was the teammate's discard or die
+		expect(d(...twice, cl('C', 'A', 1, 3, 'defended', 'force'), h('C', 'A', 1, 4))).toBe(0)
+		expect(d(...twice, cl('C', 'A', 1, 3, 'died', 'force'), h('C', 'A', 1, 3))).toBe(0)
+		expect(d(...twice, h('C', 'A', 1, 3), cl('C', 'A', 1, 3, 'died', 'force'))).toBe(0)
+		// forced to discard but still standing at the end of the round
+		expect(d(...twice, cl('C', 'A', 1, 3, 'defended', 'force'))).toBe(1)
+		// a teammate's plain attack, a defeat before the discard, or one in the next round
 		expect(d(...twice, h('C', 'A', 1, 3))).toBe(1)
 		expect(d(h('C', 'A', 1, 1), cl('B', 'A', 1, 3), cl('B', 'A', 1, 4, 'defended', 'force'))).toBe(1)
 		expect(d(...twice, h('B', 'A', 2, 1))).toBe(1)

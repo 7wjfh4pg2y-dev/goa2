@@ -98,7 +98,7 @@ export type Extras = {
 	savior: number | null // defeated an enemy who had attacked a teammate this turn or the turn before, same round, that teammate still standing
 	punisher: number // defeated the hero who defeated a teammate, in the same turn or the next, same round
 	coup: number // the defeat that took the enemy team's last Life (a Life win)
-	denied: number | null // defended 2+ attacks / forced discards from ONE enemy in a round, without that enemy bringing them down in it
+	denied: number | null // defended 2+ attacks / forced discards from ONE enemy in a round; lost if that enemy, or any forced discard, brought them down in it
 	breakwater: number | null // rounds survived after defending attacks / forced discards from 2+ different enemy heroes
 	lastStand: number | null // rounds survived after defending an attack while their team was on its last Life
 	sweep: number // turns with 3+ enemy minions defeated or removed
@@ -326,10 +326,11 @@ function moments(ev: GameEvent[], H: { e: Extract<GameEvent, { k: 'hero' }>; i: 
 		for (const [k, bys] of Object.entries(held)) {
 			const [v, r] = k.split('|'), n: Record<string, number> = {}
 			for (const b of bys) n[b] = (n[b] ?? 0) + 1
-			// Denied is about THAT enemy: lost if they defeated this hero in the round by any means, or if they made the
-			// hero discard and a teammate of theirs then finished it. A defeat they had no part in doesn't take it away.
+			// Denied is lost if that enemy defeated this hero in the round by any means, or if ANY enemy's forced discard
+			// (or discard or die) led to the defeat. Falling to someone else's plain attack doesn't take it away.
 			const beaten = (b: string) => H.some((h) => h.e.v === v && String(h.e.r) === r && (h.e.by === b
-				|| (mates(h.e.by, b) && C.some((c) => c.i < h.i && c.e.kind === 'force' && c.e.out === 'defended' && c.e.by === b && c.e.v === v && c.e.r === h.e.r))))
+				|| C.some((c) => c.e.kind === 'force' && c.e.v === v && c.e.r === h.e.r && !mates(c.e.by, v)
+					&& (c.e.out === 'died' || (c.e.out === 'defended' && c.i < h.i)))))
 			out[v].denied! += Object.keys(n).filter((b) => n[b] >= 2 && !beaten(b)).length
 			if (fell.has(k)) continue
 			if (Object.keys(n).length >= 2) out[v].breakwater!++
