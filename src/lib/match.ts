@@ -66,6 +66,7 @@ export type CardReq =
 	| { kind: 'retrievePlayed'; pid: string; idx: number } // an effect returns a card already played to the hand
 	| { kind: 'coins'; pid: string; delta: number }
 	| { kind: 'cardmove'; pid: string; idx: number; to: CardZone } // move a card between hand/deck/upgrade/removed
+	| { kind: 'hostCoins'; pid: string; target: string; delta: number } // host only: a quiet coin fix on target's purse — never written to the log
 	| { kind: 'hostMove'; pid: string; target: string; idx: number; to: CardZone } // host only: a free deck edit on target's cards (level them up / down, no coins)
 	| { kind: 'ult'; pid: string; on: boolean } // unlock / relock the ultimate (level 8)
 	| { kind: 'take'; pid: string; idx: number } // level-up pick (level-up phase only, pays coins): card → hand, twin → item, older card → removed
@@ -337,6 +338,13 @@ function applyCardReqBase(s: MatchState, req: Exclude<CardReq, PowerReq>): Parti
 		// the losing team's players (or the host) choose
 		if (!s.battle?.loser || (req.pid !== s.host && teamOf(s, req.pid) !== s.battle.loser)) return {}
 		return req.kind === 'battleAuto' ? battleAuto(s) : battleRemove(s, req.piece)
+	}
+
+	if (req.kind === 'hostCoins') {
+		const cs = cards[req.target]
+		if (req.pid !== s.host || !cs) return {}
+		const next = addCoins(cs, req.delta)
+		return next.coins === cs.coins ? {} : { cards: { ...cards, [req.target]: next } }
 	}
 
 	if (req.kind === 'hostMove') {
@@ -1841,6 +1849,11 @@ export function joinMatch(
 			id: globalThis.crypto?.randomUUID?.() ?? `l_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
 			by: nameOf(pid), text, at: Date.now()
 		})
+		if (req.kind === 'hostCoins') {
+			// no log entry, so no undo step of its own: write it into the older steps too, or undoing an earlier move would drop it
+			const t = req.target, d = (patch.cards?.[t]?.coins ?? 0) - (local.cards?.[t]?.coins ?? 0)
+			undoStack = undoStack.map((snap) => (snap.cards?.[t] ? { ...snap, cards: { ...snap.cards, [t]: addCoins(snap.cards[t], d) } } : snap))
+		}
 		if (req.kind === 'coins') {
 			const coins = patch.cards?.[req.pid]?.coins ?? 0
 			note(req.pid, `money ${req.delta > 0 ? '+' : '−'}${Math.abs(req.delta)} → ${coins}`)

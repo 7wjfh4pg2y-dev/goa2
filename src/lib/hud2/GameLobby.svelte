@@ -29,6 +29,10 @@
 	$: givingName = watchers.find((w) => w.id === giving)?.name ?? '';
 	/** the host: open a seated player's deck for a free edit (level them up / down) */
 	export let onDeck: ((id: string) => void) | null = null;
+	/** the host: every player's coins, to fix quietly (nothing goes in the log); a tap on the purse turns the row into − n + */
+	export let purses: Record<string, number> = {};
+	export let onCoins: (id: string, d: number) => void = () => {};
+	let purse = '';
 	export let onRunes: ((id: string) => void) | null = null; // Snorri's runes (host fix)
 	export let onGold: ((id: string) => void) | null = null; // Takahide's gold (host fix)
 	export let onBook: ((id: string) => void) | null = null; // Gydion's spellbook (host fix)
@@ -88,6 +92,10 @@
 						<span class="gp" class:away={!s.present}>
 							<span class="gface" class:blank={!s.hero} style="--pc:{s.id ? colorOf(s.id) : '#555'}; {s.hero ? portraitCss(s.hero) : ''}"></span>
 							<span class="gn"><b>{s.hero ? heroById(s.hero)?.name ?? '' : 'Open seat'}</b><em>{s.name || '—'}{s.id === clientId ? ' · you' : !s.present && s.name ? ' · away' : ''}{s.id && s.id === hostId ? ' · host' : ''}</em></span>
+							{#if host && s.id && purse === s.id && purses[s.id] != null}
+								<span class="gpurse"><button on:click={() => onCoins(s.id, -1)} disabled={purses[s.id] <= 0} aria-label="Take a coin from {s.name}">−</button><i></i><b>{purses[s.id]}</b><button on:click={() => onCoins(s.id, 1)} aria-label="Give {s.name} a coin">+</button></span><button class="gok" on:click={() => (purse = '')}>Done</button>
+							{:else}
+							{#if host && s.id && purses[s.id] != null}<button class="gok deck gcoin" on:click={() => (purse = s.id)} title="Change {s.name || 'their'}'s coins — not logged" aria-label="Change {s.name}'s coins"><i></i>{purses[s.id]}</button>{/if}
 							{#if host && onDeck && s.id && s.hero}<button class="gok deck" on:click={() => { onDeck?.(s.id); onClose(); }} title="Edit {s.name || 'their'}'s deck — level up / down, free">Deck</button>{/if}{#if host && onRunes && s.id && s.hero === 'snorri'}<button class="gok deck" on:click={() => { onRunes?.(s.id); onClose(); }} title="Set {s.name || 'their'}'s runes">Runes</button>{/if}{#if host && onGold && s.id && s.hero === 'takahide'}<button class="gok deck" on:click={() => { onGold?.(s.id); onClose(); }} title="Swap {s.name || 'their'}'s gold card">Gold</button>{/if}{#if host && onBook && s.id && s.hero === 'gydion'}<button class="gok deck" on:click={() => { onBook?.(s.id); onClose(); }} title="Fix {s.name || 'their'}'s spellbook">Book</button>{/if}
 							{#if host && onHost && s.present && s.id && s.id !== clientId}<button class="gok hostb" class:arm={hostArm === s.id} on:click={() => hostTap(s.id)} title="Make {s.name} the host">{hostArm === s.id ? 'Sure?' : 'Host'}</button>{/if}
 							{#if host && !s.present && s.id && ffAway[s.id]}{#if ffAway[s.id] === 'yes'}<span class="greq">Forfeit ✓</span>{:else}<button class="gok ffb" class:arm={ffFor === s.id} on:click={() => ffForTap(s.id)} title="Forfeit for {s.name} (away) — their team must still all agree">{ffFor === s.id ? 'Sure?' : 'Forfeit'}</button>{/if}{/if}
@@ -96,6 +104,7 @@
 							{:else if mySeat < 0 && !s.present}
 								{#if myRequest === s.seat}<span class="greq">Requested…</span>
 								{:else}<button class="gok" on:click={() => onSit(s.seat)} disabled={myRequest >= 0}>Take seat</button>{/if}
+							{/if}
 							{/if}
 						</span>
 					{/each}
@@ -134,7 +143,7 @@
 
 <style>
 	.scrim { position: fixed; inset: 0; z-index: 46; display: grid; place-items: center; background: rgba(3, 8, 16, 0.5); }
-	.glob { --brass: #d8b36a; --brass-hi: #f4dfa8; --line: rgba(216, 179, 106, 0.4); zoom: var(--uis, 1); width: 760px; max-width: calc(96vw / var(--uis, 1)); max-height: calc(92vh / var(--uis, 1)); max-height: calc(92dvh / var(--uis, 1)); box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 0 18px 18px; border-radius: 18px; color: #f5f1e8;
+	.glob { --brass: #d8b36a; --brass-hi: #f4dfa8; --line: rgba(216, 179, 106, 0.4); zoom: var(--uis, 1); width: 860px; max-width: calc(96vw / var(--uis, 1)); max-height: calc(92vh / var(--uis, 1)); max-height: calc(92dvh / var(--uis, 1)); box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 0 18px 18px; border-radius: 18px; color: #f5f1e8;
 		background: linear-gradient(180deg, rgba(16, 44, 72, 0.98), rgba(6, 21, 38, 0.98)); border: 1px solid var(--line); border-top: 3px solid var(--brass); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.7); }
 	button { font: inherit; }
 	.ghead { display: flex; align-items: center; gap: 12px; margin: 0 -18px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
@@ -167,6 +176,13 @@
 	.gok.hostb { color: #e9cf8e; border-color: rgba(216, 179, 106, 0.6); }
 	.gok.hostb.arm { color: #2a1c06; border-color: #f9ebc6; background: linear-gradient(180deg, #f6e2ad, #d8b36a); }
 	.gok.deck { color: #e9cf8e; border-color: rgba(216, 179, 106, 0.6); }
+	.gcoin { display: inline-flex; align-items: center; gap: 4px; padding: 0 7px 0 4px; }
+	.gcoin i, .gpurse i { width: 16px; height: 16px; flex: none; background: var(--coin-img) center / contain no-repeat; }
+	.gpurse { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+	.gpurse b { min-width: 18px; text-align: center; font-weight: 400; font-size: 15px; color: #f4dfa8; }
+	.gpurse button { width: 30px; height: 24px; padding: 0; border-radius: 999px; font-size: 16px; line-height: 1; cursor: pointer; color: #e9cf8e; background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(216, 179, 106, 0.6); }
+	.gpurse button:disabled { opacity: 0.4; cursor: default; }
+	.phone .gpurse button { width: 36px; height: 26px; }
 	.gok.on, .gok.give { color: #2a1c06; border-color: #f9ebc6; background: linear-gradient(180deg, #f6e2ad, #d8b36a); }
 	.greq { font-size: 11px; color: #8a9fb3; }
 	.gspec { display: flex; flex-direction: column; gap: 8px; }
@@ -175,8 +191,8 @@
 	.gopth { flex: 1; min-width: 0; font-size: 12px; opacity: 0.75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	/* phone: the whole screen */
 	.scrim.phone { place-items: stretch; }
-	.phone .glob { zoom: 1; width: auto; max-height: none; height: 100dvh; border-radius: 0; padding: 0 14px calc(14px + env(safe-area-inset-bottom)); box-sizing: border-box; }
-	.phone .ghead { flex-wrap: wrap; row-gap: 4px; }
+	.phone .glob { zoom: 1; width: auto; max-width: none; max-height: none; height: 100dvh; border-radius: 0; padding: 0 14px calc(14px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+	.phone .ghead { flex-wrap: wrap; row-gap: 4px; margin: 0 -14px; padding: 10px 14px; }
 	.phone .gteams { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 	.phone .glob { gap: 10px; }
 	.phone .gteam { gap: 4px; padding: 8px 10px; }

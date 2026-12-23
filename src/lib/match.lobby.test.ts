@@ -498,6 +498,29 @@ describe('coming back in the middle of a turn', () => {
 		return { host, a, q, leave, back, play };
 	}
 
+	it("the host's quiet coin fix reaches everyone, is never logged, survives Undo, and is the host's alone", async () => {
+		const { host, a, q } = await table('PURSE');
+		const coins = (s: any) => get(s.state as typeof host.state).cards![a.clientId].coins;
+		const lines = (s: any) => get(s.state as typeof host.state).log.map((e) => e.text);
+		host.cardAction({ kind: 'coins', pid: q.clientId, delta: 2 }); // an ordinary, logged move
+		await vi.advanceTimersByTimeAsync(500);
+		const start = coins(host), before = lines(host);
+		host.cardAction({ kind: 'hostCoins', pid: host.clientId, target: a.clientId, delta: 3 });
+		host.cardAction({ kind: 'hostCoins', pid: host.clientId, target: a.clientId, delta: -1 });
+		await vi.advanceTimersByTimeAsync(500);
+		for (const s of [host, a, q]) { expect(coins(s)).toBe(start + 2); expect(lines(s)).toEqual(before); }
+		host.undo(); // takes back the logged move, not the fix
+		await vi.advanceTimersByTimeAsync(500);
+		expect(get(host.state).cards![q.clientId].coins).toBe(0);
+		expect(coins(a)).toBe(start + 2);
+		a.cardAction({ kind: 'hostCoins', pid: a.clientId, target: a.clientId, delta: 5 });
+		host.cardAction({ kind: 'hostCoins', pid: host.clientId, target: a.clientId, delta: -99 }); // never below 0
+		await vi.advanceTimersByTimeAsync(500);
+		expect(coins(host)).toBe(0);
+		expect(lines(host).length).toBeLessThan(before.length + 1);
+		for (const s of [host, a, q]) s.leave();
+	});
+
 	it('a live effect, a Time Warp on them and their forfeit vote follow the player who comes back', async () => {
 		const { host, a, q, leave, back } = await table('FOLLOW');
 		host.update({

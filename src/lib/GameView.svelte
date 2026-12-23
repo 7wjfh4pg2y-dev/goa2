@@ -200,6 +200,9 @@
 		if (hostArm !== id) { hostArm = id; if (hostArmT) clearTimeout(hostArmT); hostArmT = setTimeout(() => (hostArm = ''), 3000); return; }
 		hostArm = ''; passHost(id);
 	}
+	// the host's quiet coin fix (☰ Game lobby): not logged, see match.ts hostCoins
+	function hostCoins(id: string, d: number) { if (iAmHost && id) session.cardAction({ kind: 'hostCoins', pid: clientId, target: id, delta: d }); }
+	$: purses = iAmHost ? Object.fromEntries(Object.entries($ms.cards ?? {}).map(([id, c]) => [id, c.coins])) : {};
 	function openDeckFor(id: string) { if (iAmHost && id) cardLayer?.openDeckFor(id); }
 	function openRunesFor(id: string) { if (iAmHost && id) cardLayer?.openRunesFor(id); }
 	function openGoldFor(id: string) { if (iAmHost && id) cardLayer?.openGoldFor(id); }
@@ -1693,7 +1696,7 @@
 		{#if lobbyOpen}
 			<GameLobby {room} conn={connLabel($status)} connClass={$status} seats={seatRows} watchers={spectators} requests={seatRequests} host={iAmHost} {clientId} {mySeat} myRequest={myRequestSeat}
 				colorOf={(id) => colorHex($players.find((p) => p.id === id)?.color ?? '')}
-				onKick={kickSeat} onSit={requestSeat} onResolve={resolveSeat} onGive={giveSeat} hostId={$ms.host} onHost={passHost} onDeck={mobile ? null : openDeckFor} onRunes={openRunesFor} onGold={openGoldFor} onBook={openBookFor} touchDrag={!!$ms.touchDrag} onTouchDrag={setTouchDrag} onLeave={() => { lobbyOpen = false; askLeave(); }} forfeit={ffLobby} {ffAway} onForfeitFor={forfeitFor} onForfeit={() => { lobbyOpen = false; forfeitVote(true); }} onEnd={endGame} onClose={() => (lobbyOpen = false)} />
+				onKick={kickSeat} onSit={requestSeat} onResolve={resolveSeat} onGive={giveSeat} hostId={$ms.host} onHost={passHost} {purses} onCoins={hostCoins} onDeck={mobile ? null : openDeckFor} onRunes={openRunesFor} onGold={openGoldFor} onBook={openBookFor} touchDrag={!!$ms.touchDrag} onTouchDrag={setTouchDrag} onLeave={() => { lobbyOpen = false; askLeave(); }} forfeit={ffLobby} {ffAway} onForfeitFor={forfeitFor} onForfeit={() => { lobbyOpen = false; forfeitVote(true); }} onEnd={endGame} onClose={() => (lobbyOpen = false)} />
 		{/if}
 	{/if}
 
@@ -1835,7 +1838,7 @@
 		{#if lobbyOpen}
 			<GameLobby phone {room} conn={connLabel($status)} connClass={$status} seats={seatRows} watchers={spectators} requests={seatRequests} host={iAmHost} {clientId} {mySeat} myRequest={myRequestSeat}
 				colorOf={(id) => colorHex($players.find((p) => p.id === id)?.color ?? '')} {log} canUndo={$canUndo} onUndo={() => session.undo()}
-				onKick={kickSeat} onSit={requestSeat} onResolve={resolveSeat} onGive={giveSeat} hostId={$ms.host} onHost={passHost} onDeck={mobile ? null : openDeckFor} onRunes={openRunesFor} onGold={openGoldFor} onBook={openBookFor} touchDrag={!!$ms.touchDrag} onTouchDrag={setTouchDrag} onLeave={() => { lobbyOpen = false; askLeave(); }} forfeit={ffLobby} {ffAway} onForfeitFor={forfeitFor} onForfeit={() => { lobbyOpen = false; forfeitVote(true); }} onEnd={endGame} onClose={() => (lobbyOpen = false)} />
+				onKick={kickSeat} onSit={requestSeat} onResolve={resolveSeat} onGive={giveSeat} hostId={$ms.host} onHost={passHost} {purses} onCoins={hostCoins} onDeck={mobile ? null : openDeckFor} onRunes={openRunesFor} onGold={openGoldFor} onBook={openBookFor} touchDrag={!!$ms.touchDrag} onTouchDrag={setTouchDrag} onLeave={() => { lobbyOpen = false; askLeave(); }} forfeit={ffLobby} {ffAway} onForfeitFor={forfeitFor} onForfeit={() => { lobbyOpen = false; forfeitVote(true); }} onEnd={endGame} onClose={() => (lobbyOpen = false)} />
 		{/if}
 	{/if}
 	{#if mobile}
