@@ -765,63 +765,56 @@ export function buildSeatMap(players: Player[], seats: number): Record<string, {
 	return m
 }
 
+/** What a seat hand-over leaves alone: who has sent which request (`reqAck`) and who asks for a seat belong to the
+ *  CONNECTION, not the seat (moving an ack could make the host drop the new id's next move); the creator role is the
+ *  caller's choice; the map, the log and the notes hold no player ids. */
+export const SEAT_KEEPS: ReadonlySet<string> = new Set(['reqAck', 'seatRequests', 'creator', 'updatedBy', 'map', 'log', 'notes', 'seatMap'])
+
+/** `v` with every id `from` (a whole string, or a key) replaced by `to`; the same object when there is none in it. */
+function swapIds<T>(v: T, from: string, to: string): T {
+	if (v === (from as unknown)) return to as unknown as T
+	if (!v || typeof v !== 'object') return v
+	if (Array.isArray(v)) {
+		const n = v.map((x) => swapIds(x, from, to))
+		return n.some((x, i) => x !== v[i]) ? (n as unknown as T) : v
+	}
+	const o = v as Record<string, unknown>
+	const n: Record<string, unknown> = {}
+	let changed = false
+	for (const k of Object.keys(o)) {
+		if (k === to && from in o) continue // the seat's own entry wins over a leftover of the new id
+		const x = swapIds(o[k], from, to)
+		if (k === from || x !== o[k]) changed = true
+		n[k === from ? to : k] = x
+	}
+	return changed ? (n as T) : v
+}
+
 /**
- * Hand a seat's hero (board piece, card state, draft pick, ownership) from one
- * clientId to another — used when a spectator takes over a dropped player. Pure;
- * returns the state patch. Tokens owned by the old player transfer too.
+ * Hand a seat from one clientId to another (a player back under a new id, or someone taking over). Pure; returns the
+ * state patch. The WHOLE state is walked, so anything kept per player follows by itself: hero, cards, tokens, effects,
+ * powers, votes… — a new field needs no line here. Ids are random and unique, so a match can only be the player.
  */
 export function transferSeat(s: MatchState, from: string, to: string, toName: string, seat: number): Partial<MatchState> {
-	const cards = { ...(s.cards ?? {}) }
-	if (cards[from]) { cards[to] = { ...cards[from] }; delete cards[from] }
-	const pieces: Record<string, Piece> = {}
-	for (const id in s.pieces) {
-		const pc = s.pieces[id]
-		if (id === from) pieces[to] = { ...pc, id: to, owner: to } // the hero token
-		else if (pc.owner === from) pieces[id] = { ...pc, owner: to, ...(pc.attachedTo === from ? { attachedTo: to } : {}) } // their placed tokens
-		else pieces[id] = pc.attachedTo === from ? { ...pc, attachedTo: to } : pc
+	const patch: Record<string, unknown> = {}
+	for (const [k, v] of Object.entries(s)) {
+		if (SEAT_KEEPS.has(k)) continue
+		const n = swapIds(v, from, to)
+		if (n !== v) patch[k] = n
 	}
-	let draft = s.draft
-	if (draft) {
-		// the draft follows the seat too: the pick, the turns it owns, the dealt heroes, swap offers
-		const picks = { ...draft.picks }
-		if (picks[from]) { picks[to] = picks[from]; delete picks[from] }
-		const order = draft.order.map((t) => (t.actor === from ? { ...t, actor: to } : t))
-		let offers = draft.offers
-		if (offers?.[from]) { offers = { ...offers, [to]: offers[from] }; delete offers[from] }
-		let swaps = draft.swaps
-		if (swaps) {
-			const sw: Record<string, string> = {}
-			for (const [a, b] of Object.entries(swaps)) sw[a === from ? to : a] = b === from ? to : b
-			swaps = sw
+	const out = patch as Partial<MatchState>
+	out.seatMap = { ...(s.seatMap ?? {}), [String(seat)]: { id: to, name: toName } }
+	if (out.pieces?.[to]) out.pieces[to] = { ...out.pieces[to], owner: to }
+	// teammates tied on initiative go by id: a new id must not take the turn from the card acting now
+	if (s.revealAt != null && !s.battlePhase && !s.levelPhase) {
+		const at = actingIdx(s), was = turnOrder(s).slice(0, at + 1).map((p) => (p === from ? to : p))
+		const now = turnOrder({ ...s, ...out }).slice(0, at + 1)
+		if (was.join() !== now.join()) {
+			const key = turnKey(s), acting = out.acting ?? s.acting
+			out.acting = { ...(acting?.key === key ? acting : { key, idx: at }), pin: was }
 		}
-		draft = { ...draft, picks, order, ...(offers ? { offers } : {}), ...(swaps ? { swaps } : {}) }
 	}
-	const seatMap = { ...(s.seatMap ?? {}) }; seatMap[String(seat)] = { id: to, name: toName }
-	const patch: Partial<MatchState> = { cards, pieces, seatMap }
-	// a hero still waiting to enter, or knocked out, follows its seat too
-	if (s.toSpawn?.[from]) { const t = { ...s.toSpawn, [to]: { ...s.toSpawn[from], id: to } }; delete t[from]; patch.toSpawn = t }
-	if (s.defeated?.[from]) { const d = { ...s.defeated, [to]: { ...s.defeated[from], piece: { ...s.defeated[from].piece, id: to } } }; delete d[from]; patch.defeated = d }
-	if (draft) patch.draft = draft
-	// everything else kept per player moves too: 4★ powers (Snorri's runes, Gydion's book…), immunity, Hurry up!,
-	// open attacks / forced discards, and the turn's acting order (a reconnect used to strand them on the old id)
-	const rekey = <T,>(m: Record<string, T> | null | undefined): Record<string, T> | undefined => {
-		if (!m || !(from in m)) return undefined
-		const n = { ...m, [to]: m[from] }; delete n[from]; return n
-	}
-	const swapId = (l: string[] | undefined) => l?.map((p) => (p === from ? to : p))
-	for (const k of ['power', 'immune', 'hurry', 'radii'] as const) { const n = rekey(s[k] as Record<string, unknown> | undefined); if (n) (patch as Record<string, unknown>)[k] = n }
-	const byFix = <T extends { by?: string }>(m: Record<string, T> | null | undefined) => {
-		if (!m) return undefined
-		const n: Record<string, T> = {}
-		for (const k in m) n[k === from ? to : k] = m[k].by === from ? { ...m[k], by: to } : m[k]
-		return n
-	}
-	if (s.attacks && Object.keys(s.attacks).length) patch.attacks = byFix(s.attacks as Record<string, { by?: string }>) as MatchState['attacks']
-	if (s.forced && Object.keys(s.forced).length) patch.forced = byFix(s.forced as Record<string, { by?: string }>) as MatchState['forced']
-	if (s.acting) patch.acting = { ...s.acting, ...(s.acting.done ? { done: swapId(s.acting.done) } : {}), ...(s.acting.pin ? { pin: swapId(s.acting.pin) } : {}) }
-	if (s.tieClaims) patch.tieClaims = { ...s.tieClaims, order: swapId(s.tieClaims.order)! }
-	if (s.host === from) patch.host = to // the departed player was host → hand it over too
-	return patch
+	return out
 }
 
 /** The colour a seat's hero wears (its piece on the board, knocked out or waiting to spawn), or 'spectator'. */

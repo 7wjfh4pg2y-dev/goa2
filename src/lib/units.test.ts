@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { applyCardReq, canRespawn, turnOrder, turnPlan, claimable, reclaimableSeat, transferSeat, nameKey, turnKey, actorOf, lifeTier, cardInitiative, cardResolved, clearable, minionDefense, boardLookOf, zoneGlowOf, boardFxOf, iniAdjust, keepActor, type MatchState, type Piece } from './match'
+import { applyCardReq, canRespawn, turnOrder, turnPlan, claimable, reclaimableSeat, transferSeat, nameKey, SEAT_KEEPS, turnKey, actorOf, lifeTier, cardInitiative, cardResolved, clearable, minionDefense, boardLookOf, zoneGlowOf, boardFxOf, iniAdjust, keepActor, type MatchState, type Piece } from './match'
 import { newPlayerCardState } from './cards/cardstate'
 import { heroCards as heroCardsOf } from './cards/deck'
 import { hexNeighbours as hexNeighboursOf } from './board/hexgeo'
@@ -382,6 +382,46 @@ describe('coming back to your seat under the same name (a new device, the app vs
 		expect(p.power!.A).toBeUndefined()
 		expect(p.attacks!.B.by).toBe('A2')
 		expect(p.acting!.done).toEqual(['A2'])
+	})
+	it('nothing kept per player stays on the old id, wherever it is stored', () => {
+		const me = 'id-old', now = 'id-new'
+		const g = s()
+		const st = {
+			...g, host: me, creator: me, reqAck: { [me]: 7 }, seatRequests: [{ id: me, name: 'Avery', seat: 0, at: 1 }],
+			cards: { [me]: g.cards!.A, B: g.cards!.B }, pieces: { [me]: { ...g.pieces.A, id: me }, B: g.pieces.B, [`${me}~1`]: { ...g.pieces.A, id: `${me}~1`, owner: me }, t: { id: 't', hex: '1_1', team: 'blue', kind: 'token', owner: 'B', attachedTo: me } },
+			seatMap: { '0': { id: me, name: 'Avery' }, '1': { id: 'B', name: 'Mo' } },
+			effects: [{ id: 'fx1', pid: me, hero: 'arien', idx: 1, name: 'X', dur: 'round', round: 1, turn: 1, endRound: 1, endTurn: 4 }],
+			turnStart: { key: '1-1', pos: { [me]: '2_2', B: '3_3' } }, turnDisc: { key: '1-1', by: { [me]: [3] } },
+			levelBase: { [me]: g.cards!.A }, forfeit: { team: 'orange', votes: [me], by: me, at: 1 },
+			saving: { piece: 'm', by: 'B', saver: me, card: 1, kind: 'shield' }, auto: { [me]: { gift: 'x' } },
+			immune: { B: [{ span: 'turn', key: '1-1', except: me, card: 1 }] },
+			power: { B: { warp: { key: '1-1', at: 0, target: me }, grip: { mark: 'x', target: me }, told: { key: '1-1', pids: [me, 'B'] } } },
+			forced: { [me]: { by: 'B', die: true, at: 1 } }, attacks: { B: { by: me, defending: false, at: 1, body: 'B' } }, radii: { [me]: 3 }
+		} as unknown as MatchState
+		const n = { ...st, ...transferSeat(st, me, now, 'Avery', 0) }
+		const left: string[] = []
+		const walk = (v: unknown, at: string) => {
+			if (v === me) left.push(at)
+			else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (k === me) left.push(`${at}.${k}`); walk(x, `${at}.${k}`) }
+		}
+		for (const [k, v] of Object.entries(n)) if (!SEAT_KEEPS.has(k) || k === 'seatMap') walk(v, k)
+		expect(left).toEqual([])
+		expect(n.reqAck).toEqual({ [me]: 7 }) // the connection's own book stays
+		expect(n.effects![0]).toMatchObject({ id: 'fx1', pid: now })
+		expect(n.turnDisc!.by).toEqual({ [now]: [3] })
+		expect(n.forfeit!.votes).toEqual([now])
+		expect(n.power!.B.warp!.target).toBe(now)
+		expect(n.pieces.t.attachedTo).toBe(now)
+		expect(n.pieces[`${me}~1`].owner).toBe(now) // Razzle's doubles keep their piece id, under the new owner
+		expect(n.pieces.B).toBe(st.pieces.B) // what doesn't name them isn't copied
+		expect(st.power!.B.warp!.target).toBe(me) // the old state is untouched
+	})
+	it('teammates tied on initiative: a new id never takes the turn from the card acting', () => {
+		const g = s(), cs = { ...g.cards!.A, pending: g.cards!.A.hand[0] }
+		const mk = (id: string, team: string) => ({ ...g.pieces.A, id, team })
+		const st = { ...g, revealAt: 1, cards: { m1: cs, m2: cs }, pieces: { m1: mk('m1', 'orange'), m2: mk('m2', 'orange') }, seatMap: { '0': { id: 'm1', name: 'Avery' }, '1': { id: 'm2', name: 'Sam' } } } as unknown as MatchState
+		expect(actorOf(st)).toBe('m1')
+		for (const [from, to, actor] of [['m1', 'z9', 'z9'], ['m2', 'a0', 'm1']]) expect(actorOf({ ...st, ...transferSeat(st, from, to, 'Avery', from === 'm1' ? 0 : 1) })).toBe(actor)
 	})
 })
 

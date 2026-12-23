@@ -498,6 +498,28 @@ describe('coming back in the middle of a turn', () => {
 		return { host, a, q, leave, back, play };
 	}
 
+	it('a live effect, a Time Warp on them and their forfeit vote follow the player who comes back', async () => {
+		const { host, a, q, leave, back } = await table('FOLLOW');
+		host.update({
+			effects: [{ id: 'fx1', pid: q.clientId, hero: 'wasp', idx: 0, name: 'X', dur: 'round', round: 1, turn: 1, endRound: 1, endTurn: 4 }],
+			power: { [a.clientId]: { warp: { key: '1-1', at: 0, target: q.clientId } } } as any,
+			forfeit: { team: 'blue', votes: [q.clientId], by: q.clientId, at: Date.now() }
+		});
+		await vi.advanceTimersByTimeAsync(500);
+		await leave();
+		const n = await back();
+		expect(n.clientId).not.toBe(q.clientId);
+		for (const x of [host, a, n]) {
+			const s = get(x.state);
+			expect(s.effects!.map((e) => e.pid)).toEqual([n.clientId]);
+			expect(s.power![a.clientId].warp!.target).toBe(n.clientId);
+			expect(s.forfeit).toMatchObject({ votes: [n.clientId], by: n.clientId });
+		}
+		n.cardAction({ kind: 'coins', pid: n.clientId, delta: 1 }); // …and their next move counts
+		await vi.advanceTimersByTimeAsync(500);
+		expect(get(host.state).cards![n.clientId].coins).toBe(1);
+	});
+
 	it('after the reveal the cards stay up; the player who came back sits the turn out and plays the next', async () => {
 		const { host, a, leave, back, play } = await table('UP');
 		await leave();
