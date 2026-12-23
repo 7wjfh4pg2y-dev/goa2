@@ -1,11 +1,11 @@
 // The sea, drawn off the page's main thread: Ocean.svelte hands its canvas over (an OffscreenCanvas) and posts what
 // the picture depends on — the size, the board's view, the coastline, still or moving. This worker owns the clock:
-// 12 steps a second, on the page's ambient grid (was 20 until the 2026-12-22 speed pass) while the sea moves (the water drifts well under a pixel a step), and one fresh frame whenever
+// `fps` steps a second (30; 6 without a graphics card, on the page's 1/12 s ambient grid) while the sea moves (the water drifts well under a pixel a step), and one fresh frame whenever
 // the view changes, so pan / zoom never wait for the next step.
 import { paintSea, seaPatterns, type SeaCache } from './seaPaint';
 
 type Msg = Partial<{ canvas: OffscreenCanvas; W: number; H: number; dpr: number; view: { a: number; b: number; c: number; d: number; e: number; f: number };
-	bounds: { a: number; b: number; w: number; h: number }; coast: string; size: number; still: boolean; hidden: boolean; origin: number; every: number }>;
+	bounds: { a: number; b: number; w: number; h: number }; coast: string; size: number; still: boolean; hidden: boolean; origin: number; fps: number }>;
 
 let canvas: OffscreenCanvas | null = null;
 let ctx: OffscreenCanvasRenderingContext2D | null = null;
@@ -40,18 +40,18 @@ self.onmessage = (e: MessageEvent<Msg>) => {
 	if (d.still !== undefined) still = d.still;
 	if (d.hidden !== undefined) hidden = d.hidden;
 	if (d.origin !== undefined) origin = d.origin;
-	if (d.every !== undefined) every = Math.max(1, d.every);
+	if (d.fps) fps = d.fps;
 	if (d.coast !== undefined && d.coast !== coast) { coast = d.coast; coastPath = coast ? new Path2D(coast) : null; cache.key = ''; }
 	if (resized && canvas) { canvas.width = Math.max(1, Math.round(W * dpr)); canvas.height = Math.max(1, Math.round(H * dpr)); cache.key = ''; }
 	soon();
 };
 
-// Steps on the page's ambient grid (lib/ambient.ts: 12 a second, from the page's time origin), so a sea frame lands in
+// Steps on the page's ambient grid (lib/ambient.ts, from the page's time origin), so a sea frame lands in
 // the same composited frame as the board's other ambient loops instead of adding frames of its own. The draw starts a
 // little before the tick (`LEAD`), so the finished picture is there when the page's frame for that tick is made.
-const TICK = 1000 / 12, LEAD = 14;
+const LEAD = 14;
 let origin = 0; // the page's performance.timeOrigin (absolute ms); 0 until the page says
-let every = 1; // draw on every n-th tick: 2 = 6 a second when the browser has no hardware GPU (softGpu.ts)
+let fps = 30; // 6 when the browser has no hardware GPU (softGpu.ts): two of the page's 12-a-second ambient ticks
 let last = performance.now();
 function tick() {
 	const now = performance.now();
@@ -65,7 +65,7 @@ function tick() {
 function schedule() {
 	const abs = performance.timeOrigin + performance.now() + LEAD; // absolute time, as of the next draw's finish
 	const rel = abs - origin;
-	const step = TICK * every;
+	const step = 1000 / fps;
 	const next = (Math.floor(rel / step) + 1) * step; // the next grid tick (page time)
 	setTimeout(tick, Math.max(4, next - rel));
 }

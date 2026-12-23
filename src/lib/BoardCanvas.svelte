@@ -1097,11 +1097,11 @@
 	svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 	svg.land { transform-origin: 0 0; pointer-events: none; overflow: visible; }
 	svg.land.moving { will-change: transform; }
-	/* ~12 steps a second, not 60 (2026-12-22 speed pass): the compositor redraws only when a value changes, and on a PC
-	   without GPU compositing each redraw of the board is milliseconds — a smooth 60 fps loop here cost up to a whole core.
+	/* Smooth with a graphics card; ~12 steps a second ONLY without one (html.softgpu, see app.postcss — everyone got the
+	   steps on 2026-12-22 and it looked choppy): the compositor redraws only when a value changes, and on a PC without GPU compositing each redraw of the board is milliseconds — a smooth 60 fps loop here cost up to a whole core.
 	   Every ambient loop steps on the SAME 1/12 s grid (duration ÷ steps = 83.3 ms; `ambient.ts` snaps their starts),
 	   so together they still make only 12 frames a second. Keep that ratio when adding one. */
-	svg.zone { animation: zonepulse 1.5s steps(18, jump-none) infinite alternate; }
+	svg.zone { animation: zonepulse 1.5s var(--amb-io, steps(18, jump-none)) infinite alternate; }
 	@keyframes zonepulse { from { opacity: .68; } to { opacity: 1; } }
 	@media (prefers-reduced-motion: reduce) { svg.zone { animation: none; } }
 	.piece.selectable { cursor: pointer; }
@@ -1130,7 +1130,7 @@
 	/* the turn is a `transform` animation on an HTML element — that is what the browser hands to the GPU. Measured
 	   dead ends: animating the `rotate` property (ran on the main thread: 720 ms of work per second, idle), and
 	   spinning a <g> inside the pieces svg (re-processed that svg on every step) */
-	.rim .turn { position: absolute; inset: 0; animation: rimturn 18s steps(216) infinite; } /* 12 steps a second (see svg.zone) */
+	.rim .turn { position: absolute; inset: 0; animation: rimturn 18s var(--amb-lin, steps(216)) infinite; } /* 12 steps a second (see svg.zone) */
 	.rim .turn.ccw { animation-direction: reverse; }
 	.rim .turn svg { position: absolute; inset: -100%; width: 300%; height: 300%; scale: 0.33333; }
 	@keyframes rimturn { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
@@ -1180,11 +1180,11 @@
 	@media (prefers-reduced-motion: reduce) { .bdg, .bfloat { animation: none !important; } }
 	.shine { position: absolute; overflow: hidden; clip-path: polygon(50% 0, 100% 13.5%, 100% 45%, 96% 63%, 83% 83%, 50% 100%, 17% 83%, 4% 63%, 0 45%, 0 13.5%); }
 	.shine i { position: absolute; top: -20%; bottom: -20%; left: 0; width: 45%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.85) 50%, transparent); transform: translateX(-120%) skewX(-12deg);
-		animation: shieldglint 3.5s steps(13) infinite; } /* on the 1/12 s grid: the sweep = 13 steps */
+		animation: shieldglint 3.5s var(--amb-io, steps(13)) infinite; } /* on the 1/12 s grid: the sweep = 13 steps */
 	@keyframes shieldglint { 0%, 54.762% { transform: translateX(-120%) skewX(-12deg); } 85.714%, 100% { transform: translateX(260%) skewX(-12deg); } }
 	@media (prefers-reduced-motion: reduce) { .shine i { animation: none; opacity: 0; } }
-	.mk.base { animation: markpulse 1.75s steps(21, jump-none) infinite; }
-	.mk.spin { animation: rimturn 4.5s steps(54) infinite; }
+	.mk.base { animation: markpulse 1.75s var(--amb-io, steps(21, jump-none)) infinite; }
+	.mk.spin { animation: rimturn 4.5s var(--amb-lin, steps(54)) infinite; }
 	.mk.spin.rev { animation-duration: 7s; animation-direction: reverse; }
 	@keyframes markpulse { 0%, 100% { opacity: 0.65; } 50% { opacity: 1; } }
 	@media (prefers-reduced-motion: reduce) { .mk.base, .mk.spin { animation: none; } }

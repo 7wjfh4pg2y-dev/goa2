@@ -14,6 +14,9 @@
 /* the game's gold coin (the same token as the landing's Matches cards, landing/StatToken gold): coin = with the GoA2 crest,
    for a coin shown beside a number; plain = rim, pips and gold face only, for a coin with its number printed on it */
 :root { --coin-img: url('./lib/images/hud/coin.svg'); --coin-plain: url('./lib/images/hud/coin_plain.svg'); }
+/* the always-on loops (zone glow, minion rims, beam, clouds, lava buttons …) are written `var(--amb-lin, steps(n))`: smooth
+   wherever the browser has a graphics card, and 12 steps a second only without one (`html.softgpu`, set in +layout) */
+:root:not(.softgpu) { --amb-lin: linear; --amb-io: ease-in-out; --amb-out: ease-out; }
 html { font-size: 16px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: #0c1220; color-scheme: dark; }
 body { background: #0c1220; }
 body { font-family: 'Modesto Poster', serif; font-synthesis: none; }
@@ -50,8 +53,8 @@ body { font-family: 'Modesto Poster', serif; font-synthesis: none; }
 :where(.lava, .tide .btn-duo) { position: relative; }
 .lava, .tide .btn-duo { overflow: hidden; isolation: isolate; background: #7b5aa8; }
 .lava::before, .lava::after, .tide .btn-duo::before, .tide .btn-duo::after { content: ''; position: absolute; z-index: -1; pointer-events: none; }
-.lava::before, .tide .btn-duo::before { top: 0; bottom: 0; left: 0; width: 400%; background: linear-gradient(90deg, #f08a2c, #9b4fc4, #2f7fe6, #9b4fc4, #f08a2c, #9b4fc4, #2f7fe6, #9b4fc4, #f08a2c); animation: lava-slide 9s steps(108) infinite; }
-.lava::after, .tide .btn-duo::after { left: 50%; top: 50%; width: 360px; height: 360px; margin: -180px 0 0 -180px; background: radial-gradient(circle at 28% 42%, rgba(255, 150, 60, 0.6), transparent 24%), radial-gradient(circle at 72% 58%, rgba(70, 140, 255, 0.6), transparent 24%), radial-gradient(circle at 52% 24%, rgba(190, 90, 235, 0.55), transparent 20%), radial-gradient(circle at 46% 78%, rgba(240, 110, 190, 0.45), transparent 20%); animation: lava-turn 13s steps(156) infinite; }
+.lava::before, .tide .btn-duo::before { top: 0; bottom: 0; left: 0; width: 400%; background: linear-gradient(90deg, #f08a2c, #9b4fc4, #2f7fe6, #9b4fc4, #f08a2c, #9b4fc4, #2f7fe6, #9b4fc4, #f08a2c); animation: lava-slide 9s var(--amb-lin, steps(108)) infinite; }
+.lava::after, .tide .btn-duo::after { left: 50%; top: 50%; width: 360px; height: 360px; margin: -180px 0 0 -180px; background: radial-gradient(circle at 28% 42%, rgba(255, 150, 60, 0.6), transparent 24%), radial-gradient(circle at 72% 58%, rgba(70, 140, 255, 0.6), transparent 24%), radial-gradient(circle at 52% 24%, rgba(190, 90, 235, 0.55), transparent 20%), radial-gradient(circle at 46% 78%, rgba(240, 110, 190, 0.45), transparent 20%); animation: lava-turn 13s var(--amb-lin, steps(156)) infinite; }
 @keyframes lava-slide { to { transform: translateX(-50%); } }
 @keyframes lava-turn { to { transform: rotate(360deg); } }
 .lava:hover, .tide .btn-duo:hover { filter: none; }

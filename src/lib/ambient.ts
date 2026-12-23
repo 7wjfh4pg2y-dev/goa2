@@ -1,4 +1,5 @@
-// One clock for the ambient loops (2026-12-22 speed pass).
+// One clock for the ambient loops (2026-12-22 speed pass) — ONLY on browsers without a graphics card (html.softgpu);
+// everywhere else the loops run smooth and this is never started (2026-12-23: at 12 a second they looked choppy).
 //
 // The browser's compositor only redraws when an animated value changes. A smooth looping animation changes every
 // frame (60 a second), and on a PC without GPU compositing each redraw of the game screen costs milliseconds — the

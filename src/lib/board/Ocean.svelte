@@ -13,7 +13,7 @@
 	// COST (this runs on every screen, on every PC): the canvas is kept SMALL — about 0.65
 	// megapixels whatever the window or pixel density, stretched by CSS (water is soft, it
 	// does not show) — the shelf's six wide strokes are drawn once per view into a spare
-	// canvas and copied, and the sea moves 20 times a second. And it is drawn OFF the page's
+	// canvas and copied, and the sea moves 30 times a second (6 without a graphics card). And it is drawn OFF the page's
 	// main thread: the canvas is handed to a Web Worker (`sea.worker.ts`, an OffscreenCanvas),
 	// so the page never waits on it. Measured without a GPU canvas: rasterising the sea took
 	// over half of the main thread (~540 ms of every second) — now it takes none. Browsers
@@ -69,7 +69,7 @@
 		try {
 			const w = new Worker(new URL('./sea.worker.ts', import.meta.url), { type: 'module' });
 			const off = canvas.transferControlToOffscreen();
-			w.postMessage({ canvas: off, W, H, dpr, view, bounds, coast, size, still: still || reduce, origin: performance.timeOrigin, every: softwareGpu() ? 2 : 1 }, [off]);
+			w.postMessage({ canvas: off, W, H, dpr, view, bounds, coast, size, still: still || reduce, origin: performance.timeOrigin, fps: softwareGpu() ? 6 : 30 }, [off]);
 			return w;
 		} catch {
 			return null;
@@ -107,7 +107,7 @@
 			t += Math.min(0.1, (now - last) / 1000);
 			last = now;
 			draw();
-		}, 1000 / 12); // 12 a second, like the worker
+		}, 1000 / 20);
 		return () => { if (timer) clearInterval(timer); ro.disconnect(); document.removeEventListener('visibilitychange', vis); if (queued) cancelAnimationFrame(queued); worker?.terminate(); worker = null; };
 	});
 </script>

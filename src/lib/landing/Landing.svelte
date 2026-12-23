@@ -453,7 +453,7 @@
 	/* the slow push-in: the slant stays on .kb, the zoom runs on .kz — no var() inside the keyframes (iPhone Safari froze
 	   the animation when --sk changed after it started, i.e. on portrait phones, where .mobile sets it) */
 	.kb { position: absolute; top: 0; bottom: 0; left: var(--pl, 0px); right: var(--pr, 0px); transform: skewX(var(--sk)); }
-	.kz { position: absolute; top: 0; bottom: 0; background-repeat: no-repeat; transform: scale(1.12); animation: kb 14s steps(168) forwards; } /* 12 steps a second: 6 painting-wide layers */
+	.kz { position: absolute; top: 0; bottom: 0; background-repeat: no-repeat; transform: scale(1.12); animation: kb 14s var(--amb-lin, steps(168)) forwards; } /* 12 steps a second: 6 painting-wide layers */
 	/* the paintings a little darker (an overlay: a filter on the painting cost a fresh raster every time panels changed) */
 	.kb::after { content: ''; position: absolute; top: 0; bottom: 0; left: -50vw; right: -50vw; background: rgba(0, 0, 0, 0.18); pointer-events: none; }
 	.fz { position: absolute; inset: 0; animation: fzin 0.6s ease-out; }
@@ -461,7 +461,7 @@
 	@keyframes kb { from { transform: scale(1.12); } to { transform: scale(1.02); } }
 	/* portrait phones: the strips are narrow, so the same push-in hardly showed — a deeper zoom with a slow rise (1.18 at most:
 	   the paintings are only 720 px tall, and 1.4 was soft / pixelly on a phone) */
-	.mobile .kz { transform: scale(1.18) translateY(3%); animation: kbm 12s steps(144) forwards; }
+	.mobile .kz { transform: scale(1.18) translateY(3%); animation: kbm 12s var(--amb-io, steps(144)) forwards; }
 	@keyframes kbm { from { transform: scale(1.18) translateY(3%); } to { transform: scale(1.02) translateY(-1%); } }
 		.vac { position: absolute; top: 0; bottom: 0; left: -45%; right: -45%; transform: skewX(var(--sk)); background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 30%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 26%, #061526), #03101e 75%); display: flex; align-items: center; justify-content: center; padding-bottom: 16vh; padding-left: var(--pl, 0px); padding-right: var(--pr, 0px); }
 	.vac.taken { background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 42%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 34%, #061526), #03101e 75%); }
@@ -563,7 +563,7 @@
 	.isle { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
 	.shade { position: absolute; inset: 0; background: radial-gradient(70% 70% at 50% 46%, rgba(2, 7, 14, 0.12), rgba(2, 7, 14, 0.5) 70%, rgba(2, 7, 14, 0.82)); }
 	.halo, .glw, .gc { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); }
-	.halo { width: min(560px, 90vw); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(244, 223, 168, 0.22), transparent 62%); animation: breathe 4s steps(48, jump-none) infinite; }
+	.halo { width: min(560px, 90vw); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(244, 223, 168, 0.22), transparent 62%); animation: breathe 4s var(--amb-io, steps(48, jump-none)) infinite; }
 	@keyframes breathe { 50% { opacity: 0.45; } }
 	.glw { width: min(620px, 100vw); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(255, 236, 190, 0.75), rgba(244, 200, 110, 0.35) 35%, transparent 66%); opacity: 0; }
 	.gc { width: min(380px, 62vw); }

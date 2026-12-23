@@ -210,7 +210,7 @@
 	.beam .src { stroke: #fff; stroke-width: 2; }
 	.lane { position: absolute; z-index: 2; height: 3px; overflow: hidden; pointer-events: none; opacity: 0.85; }
 	.lane i { position: absolute; top: 0; bottom: 0; left: -52px; right: -52px; border-radius: 1.5px;
-		background: repeating-linear-gradient(90deg, #fff 0 11px, transparent 11px 52px); will-change: transform; animation: lane 1.25s steps(15) infinite; } /* 12 steps a second: see BoardCanvas svg.zone */
+		background: repeating-linear-gradient(90deg, #fff 0 11px, transparent 11px 52px); will-change: transform; animation: lane 1.25s var(--amb-lin, steps(15)) infinite; } /* 12 steps a second: see BoardCanvas svg.zone */
 	.lane i.back { animation-direction: reverse; }
 	@keyframes lane { from { transform: translateX(0); } to { transform: translateX(52px); } }
 	.clash { position: absolute; z-index: 3; width: 0; height: 0; pointer-events: none; }
@@ -218,7 +218,7 @@
 	/* a welding spark: a small white-hot point that flickers, and short bright streaks spitting out of it */
 	.fl { width: 16px; height: 16px; margin: -8px 0 0 -8px; background: radial-gradient(circle, #fff 0 22%, #fff4c8 34%, rgba(255, 186, 90, 0.75) 52%, transparent 72%); animation: weld 0.5s step-end infinite; } /* six looks, one every 1/12 s (the ambient grid) */
 	.sp { width: var(--l); height: 1.6px; margin: -0.8px 0 0 0; border-radius: 1px; background: linear-gradient(90deg, transparent, #ffd27a 40%, #fff); transform-origin: 0 50%; opacity: 0;
-		animation: spark var(--t) steps(var(--n)) var(--d) infinite; }
+		animation: spark var(--t) var(--amb-out, steps(var(--n))) var(--d) infinite; }
 	@keyframes weld { 0% { opacity: 1; transform: scale(1); } 16.667% { opacity: 0.7; transform: scale(0.8); } 33.333% { opacity: 1; transform: scale(1.15); } 50% { opacity: 0.85; transform: scale(0.9); } 66.667% { opacity: 1; transform: scale(1.05); } 83.333% { opacity: 0.9; transform: scale(1); } 100% { opacity: 1; transform: scale(1); } }
 	@keyframes spark { 0% { transform: rotate(var(--a)) translateX(2px) scaleX(0.4); opacity: 1.6; } 100% { transform: rotate(var(--a)) translateX(16px) scaleX(1); opacity: 0; } } /* one segment, so steps(n) = n ticks of 1/12 s; opacity from 1.6 holds full for the first part */
 	@media (prefers-reduced-motion: reduce) { .fl, .sp, .lane i { animation: none; } }
