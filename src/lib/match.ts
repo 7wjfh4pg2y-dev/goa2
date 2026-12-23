@@ -448,6 +448,9 @@ export interface DraftAction {
 	swap?: string // all-random: `actor` and this teammate traded heroes (hero = what the actor got)
 }
 
+/** The hero select clock — OFF for now (the user, 2026-12-23): `deadline` stays 0, nobody is picked for because time ran
+ *  out. Turn-based drafts still move past a player who has DROPPED (HeroDraft's watchdog). `on: true` brings it back. */
+export const draftClock = { on: false }
 /** How long each turn-based turn (and the all-pick phase) lasts before auto-resolve. */
 export const DRAFT_TURN_MS = 80_000 // 1:20 to pick (a 10s red grace follows)
 // turn-based drafts (the user's rule, 2026-10-22): 30 s a turn (picks and bans alike), then the team's shared 30 s of overtime
@@ -1044,16 +1047,15 @@ export function buildDraft(
 		for (const id of [...rosters.orange, ...rosters.blue]) { offers[id] = rolled.slice(i, i + 3); i += 3 }
 	}
 	const offer = offers ? (offers[owned[0]?.actor ?? ''] ?? []) : []
-	// every mode gets a timer (per turn for turn-based, the whole phase for all-pick, the swaps for all-random) so the
-	// draft can never hang
+	// with the clock on, every mode gets a timer (per turn for turn-based, the whole phase for all-pick, the swaps for all-random)
 	// all-random: a clock for the swaps too — the host seals the teams when it runs out
 	const now = Date.now()
-	const deadline = now + intro + (turnBased(system) ? DRAFT_STEP_MS : DRAFT_TURN_MS)
+	const deadline = draftClock.on ? now + intro + (turnBased(system) ? DRAFT_STEP_MS : DRAFT_TURN_MS) : 0
 	return {
 		system, pool, order: owned, step: 0, picks, bans: [], offer, offered: offers ? Object.values(offers).flat() : [], deadline, lastAction: null,
 		startedAt: now, coin: startingTeam,
 		...(offers ? { offers } : {}), ...(system === 'all-random' ? { swaps: {} } : {}),
-		...(turnBased(system) ? { ot: { orange: DRAFT_OT_MS, blue: DRAFT_OT_MS } } : {})
+		...(draftClock.on && turnBased(system) ? { ot: { orange: DRAFT_OT_MS, blue: DRAFT_OT_MS } } : {})
 	}
 }
 
@@ -1100,7 +1102,7 @@ export function draftAdvance(d: DraftState, heroId: string, auto = false): Draft
 	// a turn that went past its own time spends that much of its team's overtime (an auto-pick at the very end spends it all)
 	let ot = d.ot
 	if (ot && d.deadline && now > d.deadline) ot = { ...ot, [turn.team]: Math.max(0, ot[turn.team] - (now - d.deadline)) }
-	const deadline = step < d.order.length ? now + (turnBased(d.system) ? DRAFT_STEP_MS : DRAFT_TURN_MS) : 0
+	const deadline = draftClock.on && step < d.order.length ? now + (turnBased(d.system) ? DRAFT_STEP_MS : DRAFT_TURN_MS) : 0
 	const lastAction: DraftAction = { team: turn.team, type: turn.type, actor: turn.actor, hero: heroId, at: now, auto }
 	return { ...d, picks, bans, step, offer, offered, deadline, lastAction, ...(ot ? { ot } : {}) }
 }

@@ -270,7 +270,7 @@
 			else if (actor && absentActor !== actor) { absentActor = actor; absentAt = now; }
 			const dropped = !present && !!actor && now - absentAt > 8000;
 			if (timedOut || dropped) { absentActor = ''; autoAdvance(); }
-		} else if (now >= d.deadline + GRACE_MS + 2000) {
+		} else if (d.deadline > 0 && now >= d.deadline + GRACE_MS + 2000) {
 			// safety net: after the grace window, the host fills anyone still missing
 			// (disconnected players who couldn't self-lock) with a random hero
 			fillMissing();

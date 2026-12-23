@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
-	buildDraft, draftAdvance, draftComplete, draftActor, draftTurn, draftPoolMin, draftSwap, draftSeal, pickSequence, draftTimeUp, DRAFT_STEP_MS, DRAFT_OT_MS, transferSeat, initialMatchState,
+	buildDraft, draftAdvance, draftComplete, draftActor, draftTurn, draftPoolMin, draftSwap, draftSeal, pickSequence, draftTimeUp, draftClock, DRAFT_STEP_MS, DRAFT_OT_MS, transferSeat, initialMatchState,
 	type Player, type DraftState
 } from './match';
 
@@ -19,7 +19,6 @@ describe('draft engine', () => {
 		expect(new Set(Object.values(d.picks)).size).toBe(4);
 		expect(d.order.length).toBe(0);
 		expect(draftComplete(d, ids)).toBe(false); // teammates may still swap
-		expect(d.deadline).toBeGreaterThan(Date.now());
 		expect(draftComplete(draftSeal(d), ids)).toBe(true);
 	});
 
@@ -102,8 +101,17 @@ describe('draft engine', () => {
 		expect(p.draft!.offers!.o1b).toEqual(draft.offers!.o1);
 		expect(p.draft!.offers!.o1).toBeUndefined();
 	});
-	it('turn-based: 30 s a turn, then the team\'s shared overtime runs down', () => {
+	it('the clock is off for now: no draft system sets a deadline or overtime, at the start or after a turn', () => {
+		for (const sys of ['all-pick', 'all-random', 'single-draft', 'pick-ban'] as const) {
+			const d = buildDraft(sys, pool, players4, seats4, 'orange', 5000);
+			expect(d.deadline).toBe(0);
+			expect(d.ot).toBeUndefined();
+			if (d.order.length) expect(draftAdvance(d, d.offer[0] ?? pool[0]).deadline).toBe(0);
+		}
+	});
+	it('with the clock on, turn-based: 30 s a turn, then the team\'s shared overtime runs down', () => {
 		vi.useFakeTimers({ now: 1_000_000 });
+		draftClock.on = true;
 		try {
 			let d = buildDraft('single-draft', pool, players4, seats4, 'orange'); // B O O B
 			expect(d.deadline).toBe(1_000_000 + DRAFT_STEP_MS);
@@ -121,6 +129,6 @@ describe('draft engine', () => {
 			// blue's last pick: its own 30 s + what's left of blue's pool
 			expect(d.order[d.step].team).toBe('blue');
 			expect(draftTimeUp(d)).toBe(d.deadline + DRAFT_OT_MS - 12_000);
-		} finally { vi.useRealTimers(); }
+		} finally { vi.useRealTimers(); draftClock.on = false; }
 	});
 });
