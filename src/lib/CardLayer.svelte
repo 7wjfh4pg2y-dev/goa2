@@ -1807,11 +1807,19 @@
 	<!-- the host editing another player's deck (free moves, no coins) -->
 	{#if deckFor && forCs}
 		{@const fid = deckFor}
+		{#if mobile}
+			<PhoneDeck cs={forCs} free teamStyle={teamVars(forTeam)} player={forName}
+				onClose={() => (deckFor = null)}
+				onCoins={(d) => session.cardAction({ kind: 'hostCoins', pid: clientId, target: fid, delta: d })}
+				onMove={(i, to) => session.cardAction({ kind: 'hostMove', pid: clientId, target: fid, idx: i, to })}
+				onAsk={() => {}} onRead={(i) => forCs && examineCard(forCs.hero, i)} />
+		{:else}
 		<DeckView cs={forCs} free teamStyle={teamVars(forTeam)} player={forName}
 			onClose={() => (deckFor = null)}
 			onCoins={(d) => session.cardAction({ kind: 'hostCoins', pid: clientId, target: fid, delta: d })}
 			onMove={(i, to) => session.cardAction({ kind: 'hostMove', pid: clientId, target: fid, idx: i, to })}
 			onTake={() => {}} onSwap={() => {}} onPreview={(i) => forCs && examineCard(forCs.hero, i)} />
+		{/if}
 	{/if}
 
 	<!-- ───────── phone deck view: tabs across the four zones ───────── -->

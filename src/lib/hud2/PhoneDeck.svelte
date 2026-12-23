@@ -15,7 +15,7 @@
 	import { heroSplash } from '$lib/heroes';
 	import ultGear from '$lib/images/ult_gear.png';
 	import {
-		levelOf, levelCost, ultimateIndex, tierIn, canPick, canAfford, basicsOf, swapSource, twinOf, allowedMoves,
+		levelOf, levelCost, ultimateIndex, tierIn, canPick, canAfford, basicsOf, swapSource, twinOf, allowedMoves, hostMoves,
 		type PlayerCardState, type CardZone
 	} from '$lib/cards/cardstate';
 
@@ -27,6 +27,11 @@
 	export let onMove: (idx: number, to: CardZone) => void;
 	export let onAsk: (kind: 'take' | 'swap', idx: number) => void;
 	export let onRead: (idx: number) => void;
+	/** the HOST editing another player's deck, as on the desktop (cardstate hostMoves): free moves, no Take / Swap */
+	export let free = false;
+	export let player = '';
+	/** the host's quiet coin fix (never logged, never counted as earned) */
+	export let onCoins: ((d: number) => void) | null = null;
 
 	const icons = import.meta.glob('../cards/images/*.png', { eager: true, import: 'default' }) as Record<string, string>;
 	const ic = (n: string) => icons[`../cards/images/${n}.png`] ?? '';
@@ -58,7 +63,7 @@
 	$: hot = (c: string) => [...find(c, 2), ...find(c, 3)].some((i) => canTake(i) || canSwap(i));
 	$: heldOf = (c: string) => [...heldSet].filter((i) => cards[i]?.color === c).sort((a, b) => (cards[b]?.level ?? 1) - (cards[a]?.level ?? 1))[0];
 	$: itemOf = (i: number) => cards[i]?.item ?? '';
-	$: ultReady = ult >= 0 && allowedMoves(cs, ult).includes('hand');
+	$: ultReady = !free && ult >= 0 && allowedMoves(cs, ult).includes('hand');
 	$: ultCharging = ult >= 0 && !cs.ultimate && !ultReady && tiers.every((t) => t >= 3);
 
 	// a card that has just become an item flips into place
@@ -87,7 +92,8 @@
 		return c === tab;
 	}
 	$: moves = (i: number): Array<[CardZone, string, string]> => {
-		const ok = allowedMoves(cs, i);
+		const ok = free ? hostMoves(cs, i) : allowedMoves(cs, i);
+		if (free && i === ult) return ok.includes('hand') ? [['hand', 'Unlock', 'hand']] : ok.includes('deck') ? [['deck', 'Relock', 'deck']] : [];
 		if (i === ult) return ok.includes('deck') ? [['deck', '↺ Undo', 'deck']] : [];
 		return ([['hand', 'Hand', 'hand'], ['upgrade', 'Item', 'upg'], ['deck', 'Deck', 'deck'], ['removed', 'Remove', 'rem']] as Array<[CardZone, string, string]>).filter(([to]) => ok.includes(to));
 	};
@@ -142,7 +148,9 @@
 		<span class="lvb" aria-label="Level {LV}">
 			{#each Array(8) as _, k (k)}<i class:got={k < LV || (k === 7 && cs.ultimate)} class:ul={k === 7} class:can={k === LV && cs.coins >= need}>{#if k === LV && LV < 8}<b>{need}</b>{/if}</i>{/each}
 		</span>
+		{#if free && onCoins}<button class="cpm" on:click={() => onCoins?.(-1)} disabled={cs.coins <= 0} aria-label="Take a coin">−</button>{/if}
 		<span class="money">{cs.coins}</span>
+		{#if free && onCoins}<button class="cpm" on:click={() => onCoins?.(1)} aria-label="Give a coin">+</button>{/if}
 		<button class="x" on:click={onClose} aria-label="Close">✕</button>
 	</div>
 	<div class="tabs" role="tablist">
@@ -221,7 +229,7 @@
 			<button class="hb" on:click={() => sel != null && onRead(sel)}>Read</button>
 			{#each moves(sel) as [to, lbl, cls] (to)}<button class="hb {cls}" on:click={() => { onMove(sel!, to); sel = null; }}>{lbl}</button>{/each}
 		{:else}
-			<span class="hint">Tap a card · tap again to read</span>
+			<span class="hint">{#if free}{player ? `${player}'s deck` : 'Host edit'} · tap a card to move it, free{:else}Tap a card · tap again to read{/if}</span>
 		{/if}
 	</div>
 </div>
@@ -242,6 +250,8 @@
 	.lvb b { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 18px; height: 18px; border-radius: 9px; font-weight: normal; font-size: 12px; line-height: 17px; text-align: center; color: var(--ink-3); background: #06182a; border: 1px solid var(--hair); box-sizing: border-box; }
 	.lvb .can b { color: #3a2a10; background: var(--coin-plain) center / contain no-repeat; border-color: transparent; }
 	.money { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; box-sizing: border-box; padding: 0; background: var(--coin-plain) center / contain no-repeat; color: #3a2a10; font-size: 14px; }
+	.cpm { flex: none; width: 32px; height: 32px; padding: 0; border-radius: 50%; font-size: 18px; line-height: 1; color: #e9cf8e; background: rgba(0, 0, 0, .3); border: 1px solid rgba(216, 179, 106, .6); }
+	.cpm:disabled { opacity: .4; }
 	.money.sm { width: 22px; height: 22px; font-size: 10px; }
 	.x { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .05); }
 	.tabs { flex: none; height: 46px; display: flex; gap: 5px; padding: 0 10px; align-items: center; }
