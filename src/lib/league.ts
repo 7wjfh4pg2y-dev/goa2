@@ -98,7 +98,7 @@ export type Extras = {
 	savior: number | null // defeated an enemy who had attacked a teammate this turn or the turn before, same round, that teammate still standing
 	punisher: number // defeated the hero who defeated a teammate, in the same turn or the next, same round
 	coup: number // the defeat that took the enemy team's last Life (a Life win)
-	denied: number | null // rounds survived after defending 2+ attacks / forced discards from ONE enemy hero
+	denied: number | null // defended 2+ attacks / forced discards from ONE enemy in a round, without that enemy bringing them down in it
 	breakwater: number | null // rounds survived after defending attacks / forced discards from 2+ different enemy heroes
 	lastStand: number | null // rounds survived after defending an attack while their team was on its last Life
 	sweep: number // turns with 3+ enemy minions defeated or removed
@@ -319,15 +319,19 @@ function moments(ev: GameEvent[], H: { e: Extract<GameEvent, { k: 'hero' }>; i: 
 		if (last && out[last.e.by]) out[last.e.by].coup = 1
 	}
 	if (clashes) {
-		// a round survived after defending: 2+ from one enemy = Denied (once per enemy), from 2+ enemies = Breakwater
+		// defended attacks / forced discards in a round: 2+ from one enemy = Denied (once per enemy), from 2+ enemies and never defeated that round = Breakwater
 		const fell = new Set(H.map((h) => `${h.e.v}|${h.e.r}`))
 		const held: Record<string, string[]> = {}
 		for (const { e } of C) if (e.out === 'defended' && out[e.v]) (held[`${e.v}|${e.r}`] ??= []).push(e.by)
 		for (const [k, bys] of Object.entries(held)) {
-			if (fell.has(k)) continue
-			const v = k.split('|')[0], n: Record<string, number> = {}
+			const [v, r] = k.split('|'), n: Record<string, number> = {}
 			for (const b of bys) n[b] = (n[b] ?? 0) + 1
-			out[v].denied! += Object.values(n).filter((c) => c >= 2).length
+			// Denied is about THAT enemy: lost if they defeated this hero in the round by any means, or if they made the
+			// hero discard and a teammate of theirs then finished it. A defeat they had no part in doesn't take it away.
+			const beaten = (b: string) => H.some((h) => h.e.v === v && String(h.e.r) === r && (h.e.by === b
+				|| (mates(h.e.by, b) && C.some((c) => c.i < h.i && c.e.kind === 'force' && c.e.out === 'defended' && c.e.by === b && c.e.v === v && c.e.r === h.e.r))))
+			out[v].denied! += Object.keys(n).filter((b) => n[b] >= 2 && !beaten(b)).length
+			if (fell.has(k)) continue
 			if (Object.keys(n).length >= 2) out[v].breakwater!++
 		}
 		// Last Stand: an attack defended while their team's Life was down to its last, and still standing at the
@@ -708,7 +712,7 @@ export const MOMENTS: { id: string; title: string; blurb: string; of: (x: Extras
 	{ id: 'savior', title: 'Savior', blurb: 'Defeated an enemy who had attacked a teammate this turn or the turn before', of: (x) => x.savior ?? 0 },
 	{ id: 'punisher', title: 'Punisher', blurb: 'Defeated the hero who defeated a teammate, in the same turn or the next', of: (x) => x.punisher },
 	{ id: 'coup', title: 'Coup de Grâce', blurb: "Won the game by taking the enemy team's last Life", of: (x) => x.coup },
-	{ id: 'denied', title: 'Denied', blurb: 'Defended against the same enemy 2+ times in a round without being defeated', of: (x) => x.denied ?? 0 },
+	{ id: 'denied', title: 'Denied', blurb: 'Defended against the same enemy twice in a round without being defeated', of: (x) => x.denied ?? 0 },
 	{ id: 'breakwater', title: 'Breakwater', blurb: 'Defended against 2+ different enemies in a round without being defeated', of: (x) => x.breakwater ?? 0 },
 	{ id: 'last-stand', title: 'Last Stand', blurb: "Defended an attack on their team's last Life and was not defeated that round", of: (x) => x.lastStand ?? 0 },
 	{ id: 'ace', title: 'Ace', blurb: 'Their team defeated every enemy hero in one round', of: (x) => x.aces },
@@ -716,7 +720,7 @@ export const MOMENTS: { id: string; title: string; blurb: string; of: (x: Extras
 	{ id: 'opening-strike', title: 'Opening Strike', blurb: 'Defeated a hero in round 1', of: (x) => x.opening },
 	{ id: 'fast-start', title: 'Fast Start', blurb: 'Their team defeated more minions in round 1 than it has heroes', of: (x) => x.fastStart },
 	{ id: 'blood', title: 'Blood in the Water', blurb: 'Defeated a hero who had already been defeated twice this game', of: (x) => x.blood },
-	{ id: 'bounty-claimed', title: 'Bounty Claimed', blurb: 'Defeated a hero who had 3+ hero defeats in a row', of: (x) => x.shutdowns },
+	{ id: 'bounty-claimed', title: 'Bounty Claimed', blurb: 'Defeated a hero who was on a killing spree', of: (x) => x.shutdowns },
 	{ id: 'riposte', title: 'Riposte', blurb: 'Defeated a hero who had defended one of their attacks earlier in the game', of: (x) => x.riposte ?? 0 },
 	{ id: 'chain', title: 'Chain Reaction', blurb: 'Every teammate helped attack and defeat the same enemy hero in one round', of: (x) => x.chain ?? 0 },
 	{ id: 'treasure', title: 'Treasure Hunter', blurb: 'Earned at least 5 coins more than every other hero in one round', of: (x) => x.treasure ?? 0 },

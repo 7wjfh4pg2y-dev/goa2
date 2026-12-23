@@ -321,7 +321,7 @@ describe('match moments: the rest', () => {
 		const x = extrasOf([cl('B', 'A', 1, 1), cl('B', 'A', 1, 2), cl('C', 'A', 1, 3)], true, { ...team })
 		expect([x.A.denied, x.A.breakwater]).toEqual([1, 1])
 		const y = extrasOf([cl('B', 'A', 1, 1), cl('B', 'A', 1, 2), h('C', 'A', 1, 4)], true, { ...team })
-		expect([y.A.denied, y.A.breakwater]).toEqual([0, 0])
+		expect([y.A.denied, y.A.breakwater]).toEqual([1, 0]) // C had no part in B's attacks: Denied stands
 		const z = extrasOf([h('B', 'M', 1, 1, 5), cl('C', 'A', 1, 2), cl('B', 'A', 1, 3)], true, { ...team }, { lifeMax: 6 })
 		expect(z.A.lastStand).toBe(1) // two defences, one round = one
 		const z2 = extrasOf([h('B', 'M', 1, 1, 5), cl('C', 'A', 1, 2), h('B', 'A', 1, 4, 0)], true, { ...team }, { lifeMax: 6 })
@@ -350,6 +350,23 @@ describe('match moments: the rest', () => {
 		expect([x.A.riposte, x.M.riposte]).toEqual([1, 0])
 		expect([x.A.chain, x.M.chain]).toEqual([1, 1]) // C: M forced a discard, A took her down
 		expect(extrasOf([h('A', 'B', 1, 1)], false, { ...team }).A.chain).toBeNull()
+	})
+	it('Denied: lost only when THAT enemy brought them down that round', async () => {
+		const { extrasOf } = await import('./league')
+		const d = (...ev: unknown[]) => extrasOf(ev, true, { ...team }).A.denied
+		const twice = [cl('B', 'A', 1, 1), cl('B', 'A', 1, 2)]
+		expect(d(...twice)).toBe(1)
+		expect(d(cl('B', 'A', 1, 1), cl('B', 'A', 1, 2, 'defended', 'force'))).toBe(1) // a forced discard counts as a defence
+		expect(d(cl('B', 'A', 1, 1), cl('B', 'A', 2, 1))).toBe(0) // two rounds
+		// that enemy defeats them later in the round: by an attack, or by discard or die
+		expect(d(...twice, h('B', 'A', 1, 3))).toBe(0)
+		expect(d(...twice, cl('B', 'A', 1, 3, 'died', 'force'), h('B', 'A', 1, 3))).toBe(0)
+		// that enemy makes them discard, then a teammate finishes them
+		expect(d(...twice, cl('B', 'A', 1, 3, 'defended', 'force'), h('C', 'A', 1, 4))).toBe(0)
+		// a defeat that enemy had no part in, one before the discard, or one in the next round
+		expect(d(...twice, h('C', 'A', 1, 3))).toBe(1)
+		expect(d(h('C', 'A', 1, 1), cl('B', 'A', 1, 3), cl('B', 'A', 1, 4, 'defended', 'force'))).toBe(1)
+		expect(d(...twice, h('B', 'A', 2, 1))).toBe(1)
 	})
 	it('First Blood, Unbreakable and Deus Ex Minion', async () => {
 		const { extrasOf, momentsOf } = await import('./league')
