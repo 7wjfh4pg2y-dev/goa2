@@ -111,10 +111,10 @@
 	.ac::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, transparent, var(--mt), transparent); }
 	.glow { position: absolute; left: -40px; top: -50px; width: 220px; height: 200px; background: radial-gradient(closest-side, var(--mtl), transparent); pointer-events: none; }
 	.mine { border-color: var(--mt); box-shadow: 0 0 0 1px var(--mt), 0 10px 24px rgba(0, 0, 0, 0.45); }
-	/* every card the same height: a fixed head (the blurb clamped to 3 lines) and a fixed claim strip */
-	.ac { height: 228px; }
-	.top { position: relative; display: flex; gap: 14px; padding: 16px 16px 10px; height: 122px; flex: none; box-sizing: border-box; }
-	.top p { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+	/* every card the same height: a fixed head (the blurb clamped to 4 lines) and a fixed claim strip */
+	.ac { height: 246px; }
+	.top { position: relative; display: flex; gap: 14px; padding: 16px 16px 10px; height: 140px; flex: none; box-sizing: border-box; }
+	.top p { display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 	.tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding-top: 4px; }
 	.kind { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--mt); }
 	h3 { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.15; letter-spacing: 0.02em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

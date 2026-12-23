@@ -701,30 +701,30 @@ export const worstMateOf = (p: PlayerAgg): Mate | null => {
 // ── match moments: awards given in a game each time something special happens (a player can earn one several
 // times in a game); the career awards count them up ──
 export const MOMENTS: { id: string; title: string; blurb: string; of: (x: Extras) => number }[] = [
-	{ id: 'eye', title: 'Eye for an Eye', blurb: 'Exacted revenge! Took down the hero who last took them down', of: (x) => x.paybacks },
-	{ id: 'spree', title: 'Killing Spree', blurb: 'Three hero takedowns in a row without falling', of: (x) => x.spree },
-	{ id: 'rampage', title: 'Rampage!', blurb: 'Took down every enemy hero at least once in the game', of: (x) => x.wipe },
-	{ id: 'relentless', title: 'Relentless', blurb: 'Came back for a hero who survived their attack, and finished the job that round', of: (x) => x.relentless ?? 0 },
-	{ id: 'savior', title: 'Savior', blurb: 'Took down an enemy who had just attacked a teammate, while that teammate still stood', of: (x) => x.savior ?? 0 },
-	{ id: 'punisher', title: 'Punisher', blurb: 'Avenged a fallen teammate straight away', of: (x) => x.punisher },
-	{ id: 'coup', title: 'Coup de Grâce', blurb: 'Took the last Life of the enemy team', of: (x) => x.coup },
-	{ id: 'denied', title: 'Denied', blurb: 'Fended off the same enemy twice in a round, and lived', of: (x) => x.denied ?? 0 },
-	{ id: 'breakwater', title: 'Breakwater', blurb: 'Fended off two different enemies in a round, and lived', of: (x) => x.breakwater ?? 0 },
-	{ id: 'last-stand', title: 'Last Stand', blurb: "Fended off an attack on their team's last Life, and was still standing when the round ended", of: (x) => x.lastStand ?? 0 },
-	{ id: 'ace', title: 'Ace', blurb: 'Their team took down every enemy hero in a single round', of: (x) => x.aces },
-	{ id: 'clean-sweep', title: 'Clean Sweep', blurb: 'Cleared three or more enemy minions in one turn', of: (x) => x.sweep },
-	{ id: 'opening-strike', title: 'Opening Strike', blurb: 'Took down a hero in the very first round', of: (x) => x.opening },
-	{ id: 'fast-start', title: 'Fast Start', blurb: 'Their team took more minions in the first round than it has heroes', of: (x) => x.fastStart },
-	{ id: 'blood', title: 'Blood in the Water', blurb: 'Took down a hero who had already fallen twice this game', of: (x) => x.blood },
-	{ id: 'bounty-claimed', title: 'Bounty Claimed', blurb: 'Took down an enemy hero who was on a killing spree', of: (x) => x.shutdowns },
-	{ id: 'riposte', title: 'Riposte', blurb: 'Took down a hero who had fended off one of their attacks earlier in the game', of: (x) => x.riposte ?? 0 },
-	{ id: 'chain', title: 'Chain Reaction', blurb: 'The whole team had a hand in taking down one enemy hero in a single round', of: (x) => x.chain ?? 0 },
-	{ id: 'treasure', title: 'Treasure Hunter', blurb: 'Earned at least 5 coins more than every other hero in a single round', of: (x) => x.treasure ?? 0 },
-	{ id: 'apex', title: 'Apex Predator', blurb: 'Took down the same enemy hero twice without falling in between', of: (x) => x.apex },
-	{ id: 'pacifist', title: 'Pacifist', blurb: 'Played the whole game without attacking an enemy hero', of: (x) => x.pacifist ?? 0 },
-	{ id: 'first-blood', title: 'First Blood', blurb: 'Made the first hero takedown of the game', of: (x) => x.firstBlood },
-	{ id: 'unbreakable', title: 'Unbreakable', blurb: 'Fended off three or more attacks and never fell all game', of: (x) => x.unbreakable ?? 0 },
-	{ id: 'last-wave', title: 'Deus Ex Minion', blurb: 'Saved by the minions! Their team won the Final Push in the minion battle', of: (x) => x.lastWave }
+	{ id: 'eye', title: 'Eye for an Eye', blurb: 'Defeated the hero who last defeated them', of: (x) => x.paybacks },
+	{ id: 'spree', title: 'Killing Spree', blurb: 'Defeated 3 heroes in a row without being defeated', of: (x) => x.spree },
+	{ id: 'rampage', title: 'Rampage!', blurb: 'Defeated every enemy hero at least once in the game', of: (x) => x.wipe },
+	{ id: 'relentless', title: 'Relentless', blurb: 'Attacked a hero who survived, then defeated that hero in the same round', of: (x) => x.relentless ?? 0 },
+	{ id: 'savior', title: 'Savior', blurb: 'Defeated an enemy who had attacked a teammate this turn or the turn before', of: (x) => x.savior ?? 0 },
+	{ id: 'punisher', title: 'Punisher', blurb: 'Defeated the hero who defeated a teammate, in the same turn or the next', of: (x) => x.punisher },
+	{ id: 'coup', title: 'Coup de Grâce', blurb: "Won the game by taking the enemy team's last Life", of: (x) => x.coup },
+	{ id: 'denied', title: 'Denied', blurb: 'Defended against the same enemy 2+ times in a round without being defeated', of: (x) => x.denied ?? 0 },
+	{ id: 'breakwater', title: 'Breakwater', blurb: 'Defended against 2+ different enemies in a round without being defeated', of: (x) => x.breakwater ?? 0 },
+	{ id: 'last-stand', title: 'Last Stand', blurb: "Defended an attack on their team's last Life and was not defeated that round", of: (x) => x.lastStand ?? 0 },
+	{ id: 'ace', title: 'Ace', blurb: 'Their team defeated every enemy hero in one round', of: (x) => x.aces },
+	{ id: 'clean-sweep', title: 'Clean Sweep', blurb: 'Defeated or removed 3+ enemy minions in one turn', of: (x) => x.sweep },
+	{ id: 'opening-strike', title: 'Opening Strike', blurb: 'Defeated a hero in round 1', of: (x) => x.opening },
+	{ id: 'fast-start', title: 'Fast Start', blurb: 'Their team defeated more minions in round 1 than it has heroes', of: (x) => x.fastStart },
+	{ id: 'blood', title: 'Blood in the Water', blurb: 'Defeated a hero who had already been defeated twice this game', of: (x) => x.blood },
+	{ id: 'bounty-claimed', title: 'Bounty Claimed', blurb: 'Defeated a hero who had 3+ hero defeats in a row', of: (x) => x.shutdowns },
+	{ id: 'riposte', title: 'Riposte', blurb: 'Defeated a hero who had defended one of their attacks earlier in the game', of: (x) => x.riposte ?? 0 },
+	{ id: 'chain', title: 'Chain Reaction', blurb: 'Every teammate helped attack and defeat the same enemy hero in one round', of: (x) => x.chain ?? 0 },
+	{ id: 'treasure', title: 'Treasure Hunter', blurb: 'Earned at least 5 coins more than every other hero in one round', of: (x) => x.treasure ?? 0 },
+	{ id: 'apex', title: 'Apex Predator', blurb: 'Defeated the same hero twice without being defeated in between', of: (x) => x.apex },
+	{ id: 'pacifist', title: 'Pacifist', blurb: 'Never attacked an enemy hero all game', of: (x) => x.pacifist ?? 0 },
+	{ id: 'first-blood', title: 'First Blood', blurb: 'Made the first hero defeat of the game', of: (x) => x.firstBlood },
+	{ id: 'unbreakable', title: 'Unbreakable', blurb: 'Defended 3+ attacks in the game and was never defeated', of: (x) => x.unbreakable ?? 0 },
+	{ id: 'last-wave', title: 'Deus Ex Minion', blurb: 'Their team won the Final Push in the minion battle', of: (x) => x.lastWave }
 ]
 /** the moments one player earned in one game, each with how many times */
 export const momentsOf = (x?: Extras | null) => (x ? MOMENTS.map((m) => ({ ...m, n: m.of(x) })).filter((m) => m.n > 0) : [])
@@ -762,29 +762,29 @@ export function awardsOf(games: LeagueGame[], players: PlayerAgg[]): Award[] {
 	const kills = (gp: GamePlayer) => gp.kills
 
 	// the killers, by size of game
-	game('double-killer', 'Double-Killer', 'Most heroes taken down in one 2v2 game', kills, (n) => plural(n, 'kill'), { only: (g) => g.side === 2 })
-	game('triple-killer', 'Triple-Killer', 'Most heroes taken down in one 3v3 game', kills, (n) => plural(n, 'kill'), { only: (g) => g.side === 3 })
-	game('ultra-killer', 'Ultra-Killer', 'Most heroes taken down in one 4v4 game', kills, (n) => plural(n, 'kill'), { only: (g) => g.side === 4, hidden: true })
-	game('mega-killer', 'Mega-Killer', 'Most heroes taken down in one 5v5 game', kills, (n) => plural(n, 'kill'), { only: (g) => g.side === 5, hidden: true })
+	game('double-killer', 'Double-Killer', 'Most heroes defeated in one 2v2 game', kills, (n) => plural(n, 'kill'), { only: (g) => g.side === 2 })
+	game('triple-killer', 'Triple-Killer', 'Most heroes defeated in one 3v3 game', kills, (n) => plural(n, 'kill'), { only: (g) => g.side === 3 })
+	game('ultra-killer', 'Ultra-Killer', 'Most heroes defeated in one 4v4 game', kills, (n) => plural(n, 'kill'), { only: (g) => g.side === 4, hidden: true })
+	game('mega-killer', 'Mega-Killer', 'Most heroes defeated in one 5v5 game', kills, (n) => plural(n, 'kill'), { only: (g) => g.side === 5, hidden: true })
 	// careers
-	career('bloodthirsty', 'The Executioner', 'Most heroes taken down, all time', (p) => (p.kdaGames ? p.kills : null), (n) => plural(n, 'kill'))
-	career('respawn', 'Death Magnet', 'Fell the most times, all time', (p) => (p.kdaGames ? p.deaths : null), (n) => plural(n, 'defeat'))
-	career('enabler', 'Ultimate Wingman', 'Helped take down the most heroes, all time', (p) => (p.kdaGames ? p.assists : null), (n) => plural(n, 'assist'))
-	career('last-hit', 'Minion Reaper', 'Most minions taken out, all time', (p) => (p.kdaGames ? p.minions : null), (n) => plural(n, 'minion'))
+	career('bloodthirsty', 'The Executioner', 'Most heroes defeated, all time', (p) => (p.kdaGames ? p.kills : null), (n) => plural(n, 'kill'))
+	career('respawn', 'Death Magnet', 'Was defeated the most times, all time', (p) => (p.kdaGames ? p.deaths : null), (n) => plural(n, 'defeat'))
+	career('enabler', 'Ultimate Wingman', 'Most assists, all time', (p) => (p.kdaGames ? p.assists : null), (n) => plural(n, 'assist'))
+	career('last-hit', 'Minion Reaper', 'Most minions defeated, all time', (p) => (p.kdaGames ? p.minions : null), (n) => plural(n, 'minion'))
 	// single games
-	game('iron-wall', 'Iron Wall', 'Fended off the most attacks in one game', (gp) => gp.x?.defends ?? null, (n) => plural(n, 'defence'))
-	game('wingman', 'Playmaker', 'Helped take down the most heroes in one game', (gp) => gp.assists, (n) => plural(n, 'assist'))
-	game('wicked-sick', 'Wicked Sick', 'Most minions taken out in one game', (gp) => gp.minions, (n) => plural(n, 'minion'))
+	game('iron-wall', 'Iron Wall', 'Most attacks defended in one game', (gp) => gp.x?.defends ?? null, (n) => plural(n, 'defence'))
+	game('wingman', 'Playmaker', 'Most assists in one game', (gp) => gp.assists, (n) => plural(n, 'assist'))
+	game('wicked-sick', 'Wicked Sick', 'Most minions defeated in one game', (gp) => gp.minions, (n) => plural(n, 'minion'))
 	// defences
-	career('unstoppable', 'Unstoppable!', 'Took down the most heroes who had blocked with a card', ex('beatDefended', true), (n) => plural(n, 'kill'))
-	career('indomitable', 'Indomitable!', 'Fended off the most attacks, all time', ex('defends', true), (n) => plural(n, 'defence'))
-	career('death-wish', 'Honorable End', 'Fell the most times without playing a card to defend', ex('noDefDied', true), (n) => plural(n, 'defeat'))
-	career('swinging', 'Defiant End', 'Fell the most times after playing a card to defend', ex('defDied', true), (n) => plural(n, 'defeat'))
+	career('unstoppable', 'Unstoppable!', 'Most defeats of heroes who had played a card to defend', ex('beatDefended', true), (n) => plural(n, 'kill'))
+	career('indomitable', 'Indomitable!', 'Most attacks defended, all time', ex('defends', true), (n) => plural(n, 'defence'))
+	career('death-wish', 'Honorable End', 'Was defeated the most times without playing a card to defend', ex('noDefDied', true), (n) => plural(n, 'defeat'))
+	career('swinging', 'Defiant End', 'Was defeated the most times after playing a card to defend', ex('defDied', true), (n) => plural(n, 'defeat'))
 	// streaks and feats
-	career('dominating', 'Dominating!', 'Longest run of wins in a row', (p) => p.bestStreak, (n) => `${n} in a row`, { min: 2 })
-	career('cursed', 'Cursed!', 'Longest run of losses in a row', (p) => -p.worstStreak, (n) => `${n} in a row`, { min: 2 })
-	career('first-blood', 'First Blood!', 'Made the first takedown of the game the most times', ex('firstBlood'), (n) => plural(n, 'first blood'))
-	career('godlike', 'Godlike!', 'Won the most games without falling once', (p) => (p.kdaGames ? p.flawless : null), (n) => plural(n, 'flawless win'))
+	career('dominating', 'Dominating!', 'Longest winning streak', (p) => p.bestStreak, (n) => `${n} in a row`, { min: 2 })
+	career('cursed', 'Cursed!', 'Longest losing streak', (p) => -p.worstStreak, (n) => `${n} in a row`, { min: 2 })
+	career('first-blood', 'First Blood!', 'Most First Blood awards', ex('firstBlood'), (n) => plural(n, 'first blood'))
+	career('godlike', 'Godlike!', 'Most wins without being defeated once in the game', (p) => (p.kdaGames ? p.flawless : null), (n) => plural(n, 'flawless win'))
 	career('rampages', 'Berserker', 'Most Rampage! awards', ex('wipe'), (n) => plural(n, 'rampage'))
 	career('relentless', 'Bloodhound', 'Most Relentless awards', ex('relentless', true), (n) => `${n} Relentless`)
 	career('pacifist', 'Peacekeeper', 'Most Pacifist awards', ex('pacifist', true), (n) => plural(n, 'peaceful game'))
@@ -793,11 +793,11 @@ export function awardsOf(games: LeagueGame[], players: PlayerAgg[]): Award[] {
 	const sides = (g: LeagueGame) => [...g.players].sort((a, b) => Number(b.won) - Number(a.won)).map((p) => ({ key: p.key, name: p.name, team: p.team, won: p.won, hero: p.hero }))
 	const timed = games.filter((g) => g.rounds > 0)
 	const fast = [...timed].sort((a, b) => a.rounds - b.rounds || a.minutes - b.minutes)[0]
-	out.push({ id: 'speedrun', title: 'Blitz', blurb: 'The quickest game on record', scope: 'game', holders: fast ? sides(fast) : [], value: fast ? `${plural(fast.rounds, 'round')} · ${hm(fast.minutes)}` : '', at: fast?.at })
+	out.push({ id: 'speedrun', title: 'Blitz', blurb: 'The shortest game: fewest rounds, then fewest minutes', scope: 'game', holders: fast ? sides(fast) : [], value: fast ? `${plural(fast.rounds, 'round')} · ${hm(fast.minutes)}` : '', at: fast?.at })
 	const long = [...timed].sort((a, b) => b.rounds - a.rounds || b.minutes - a.minutes)[0]
-	out.push({ id: 'marathon', title: 'Long War', blurb: 'The longest game on record', scope: 'game', holders: long ? sides(long) : [], value: long ? `${plural(long.rounds, 'round')} · ${hm(long.minutes)}` : '', at: long?.at })
+	out.push({ id: 'marathon', title: 'Long War', blurb: 'The longest game: most rounds, then most minutes', scope: 'game', holders: long ? sides(long) : [], value: long ? `${plural(long.rounds, 'round')} · ${hm(long.minutes)}` : '', at: long?.at })
 	// the ultimate: few ever get there
-	career('ultimate', 'Transcendent', 'Reached their Ultimate the most times', (p) => p.ults, (n) => plural(n, 'ultimate'))
+	career('ultimate', 'Transcendent', 'Unlocked their ultimate the most times', (p) => p.ults, (n) => plural(n, 'ultimate'))
 	// gold
 	game('hoard', 'Gold Goblin', 'Most gold earned in one game', (gp) => gp.coins, (n) => plural(n, 'coin'))
 	career('old-money', 'Gold Standard', 'Most gold earned, all time', (p) => (p.coinGames ? p.coins : null), (n) => plural(n, 'coin'))
@@ -828,14 +828,14 @@ export function awardsOf(games: LeagueGame[], players: PlayerAgg[]): Award[] {
 	career('coin-collector', 'Coin Collector', 'Most Treasure Hunter awards', (p) => (p.xGames && p.ex.treasure ? p.ex.treasure : null), (n) => `${n} Treasure Hunter`, X)
 	career('nemesis', 'Nemesis', 'Most Apex Predator awards', ex('apex'), (n) => `${n} Apex Predator`, X)
 	career('payback', 'Payback!', 'Most Eye for an Eye awards', ex('paybacks'), (n) => `${n} Eye for an Eye`, X)
-	career('two-birds', 'Two Birds, One Turn', 'Took down two heroes in one turn the most times', ex('multis'), (n) => plural(n, 'double'), X)
-	career('giant-slayer', 'Giant Slayer', 'Took down the most heroes 2+ levels above them', (p) => (p.xGames && p.ex.giants ? p.ex.giants : null), (n) => plural(n, 'giant'), X)
-	career('bounty-hunter', 'Bounty Hunter', 'Most gold from taking down heroes', ex('bounty'), (n) => plural(n, 'coin'), X)
-	career('heavy-lifter', 'Heavy Lifter', 'Most heavy minions taken out', ex('heavies'), (n) => plural(n, 'heavy'), X)
-	career('brink', 'Back from the Brink', 'Most wins from the edge of defeat (the fight on their own beach, or one Life left)', (p) => p.brinks, (n) => plural(n, 'comeback'), X)
-	career('throne-breaker', 'Throne Breaker', 'Most wins by storming the enemy throne', (p) => p.byType.throne.wins, (n) => plural(n, 'throne'), X)
-	career('ascended', 'Ascended', 'Reached their Ultimate the earliest', (p) => p.fastUlt, (n) => `round ${n}`, { ...X, low: true })
-	game('fed', 'Fed the Enemy', 'Fell the most times in one game', (gp) => gp.deaths, (n) => plural(n, 'defeat'), X)
+	career('two-birds', 'Two Birds, One Turn', 'Most turns with 2+ heroes defeated', ex('multis'), (n) => plural(n, 'double'), X)
+	career('giant-slayer', 'Giant Slayer', 'Most defeats of heroes 2+ levels above them', (p) => (p.xGames && p.ex.giants ? p.ex.giants : null), (n) => plural(n, 'giant'), X)
+	career('bounty-hunter', 'Bounty Hunter', 'Most gold from hero defeats and assists', ex('bounty'), (n) => plural(n, 'coin'), X)
+	career('heavy-lifter', 'Heavy Lifter', 'Most heavy minions defeated', ex('heavies'), (n) => plural(n, 'heavy'), X)
+	career('brink', 'Back from the Brink', 'Most wins after the battle zone reached their own beach or their team was down to 1 Life', (p) => p.brinks, (n) => plural(n, 'comeback'), X)
+	career('throne-breaker', 'Throne Breaker', 'Most wins by pushing into the enemy Throne', (p) => p.byType.throne.wins, (n) => plural(n, 'throne'), X)
+	career('ascended', 'Ascended', 'Unlocked their ultimate in the earliest round', (p) => p.fastUlt, (n) => `round ${n}`, { ...X, low: true })
+	game('fed', 'Fed the Enemy', 'Was defeated the most times in one game', (gp) => gp.deaths, (n) => plural(n, 'defeat'), X)
 	// the match moments themselves: everyone who has earned one, most first
 	for (const mo of MOMENTS) {
 		const got = new Map<string, { key: string; name: string; n: number; at: number }>()
@@ -851,7 +851,7 @@ export function awardsOf(games: LeagueGame[], players: PlayerAgg[]): Award[] {
 		out.push({ id: `m-${mo.id}`, title: mo.title, blurb: mo.blurb, scope: 'game', moment: true, holders: hs.map(({ key, name, n }) => ({ key, name, n })),
 			value: total ? `${total} ${total === 1 ? 'time' : 'times'}` : '', at: hs.length ? Math.max(...hs.map((h) => h.at)) : undefined })
 	}
-	career('carry', 'The Carry', "Biggest share of their team's takedowns (3+ games)", (p) => (p.kdaGames >= 3 && p.teamKills ? Math.round((100 * p.kills) / p.teamKills) : null), (n) => `${n}% of the kills`, X)
+	career('carry', 'The Carry', "Largest share of their team's hero defeats (3+ games)", (p) => (p.kdaGames >= 3 && p.teamKills ? Math.round((100 * p.kills) / p.teamKills) : null), (n) => `${n}% of the kills`, X)
 	return out
 }
 /** player key → the awards they hold now (titles on their card) */
