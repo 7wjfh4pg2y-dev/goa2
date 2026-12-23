@@ -63,7 +63,9 @@ export type PieceTag = { k: 'hero' | 'minion' | 'token'; tm: string; ro?: string
  *  began (this browser's clock); `p` = every piece's hex. A play-by-play diffs one shot against the one before. */
 export type BoardShot = { r: number; t: number; i: number; pid: string | null; card: number | null; at: number; p: Record<string, string>
 	/** each player's hand and discard pile at the segment's end (since 2026-12-21; the replay's Cards tab) */
-	h?: Record<string, number[]>; d?: Record<string, number[]> }
+	h?: Record<string, number[]>; d?: Record<string, number[]>
+	/** planning only (since 2026-12-23; the time breakdown): when each player's card went down */
+	c?: Record<string, number> }
 export const SEG_BATTLE = 90
 export const SEG_LEVEL = 91
 
@@ -335,17 +337,28 @@ function trackBoard(out: Journal, j: Journal, s: MatchState): boolean {
 	const h: Record<string, number[]> = {}, d: Record<string, number[]> = {}
 	for (const [pid, c] of Object.entries(s.cards ?? {})) { h[pid] = [...(c.hand ?? [])]; d[pid] = [...(c.discard ?? [])] }
 	const sameCards = (x: BoardShot) => JSON.stringify(x.h ?? null) === JSON.stringify(h) && JSON.stringify(x.d ?? null) === JSON.stringify(d)
-	if (!cur) { out.bcur = { ...seg, at: Date.now(), p, h, d }; return true }
+	const now = Date.now()
+	// planning: when each player's card went down (a card taken back clears it)
+	const downs = (was?: Record<string, number>): Record<string, number> => {
+		const c: Record<string, number> = {}
+		for (const [pid, x] of Object.entries(s.cards ?? {})) if (x.pending != null) c[pid] = was?.[pid] ?? now
+		return c
+	}
+	const plan = (was?: Record<string, number>) => (seg.i === -1 ? { c: downs(was) } : {})
+	if (!cur) { out.bcur = { ...seg, at: now, p, h, d, ...plan() }; return true }
 	if (cur.r !== seg.r || cur.t !== seg.t || cur.i !== seg.i) {
 		const back = cur.r === seg.r && cur.t === seg.t && cur.i > seg.i // an undo stepped back inside the turn
 		let shots = j.shots.filter((x) => !(x.r === seg.r && x.t === seg.t && x.i >= seg.i))
 		if (!back) shots = [...shots, cur]
 		out.shots = shots
-		out.bcur = { ...seg, at: Date.now(), p, h, d }
+		// the reveal is a clock, not a state change: the first card's time starts there, not at the first thing done after it
+		const from = cur.i === -1 && seg.i >= 0 && seg.i < SEG_BATTLE && !back && s.revealAt != null ? Math.max(cur.at, Math.min(now, s.revealAt)) : now
+		out.bcur = { ...seg, at: from, p, h, d, ...plan() }
 		return true
 	}
-	if (!samePos(cur.p) || !sameCards(cur) || (seg.pid && seg.pid !== cur.pid) || (seg.card != null && seg.card !== cur.card)) {
-		out.bcur = { ...cur, p, h, d, pid: seg.pid ?? cur.pid, card: seg.card ?? cur.card }
+	const same = JSON.stringify(plan(cur.c)) === JSON.stringify(cur.c ? { c: cur.c } : {})
+	if (!same || !samePos(cur.p) || !sameCards(cur) || (seg.pid && seg.pid !== cur.pid) || (seg.card != null && seg.card !== cur.card)) {
+		out.bcur = { ...cur, p, h, d, ...plan(cur.c), pid: seg.pid ?? cur.pid, card: seg.card ?? cur.card }
 		changed = true
 	}
 	return changed

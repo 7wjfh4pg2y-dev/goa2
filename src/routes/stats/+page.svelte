@@ -25,6 +25,7 @@
 	import HeroPage from '$lib/hall/HeroPage.svelte';
 	import PlayerPage from '$lib/hall/PlayerPage.svelte';
 	import MatchRow from '$lib/hall/MatchRow.svelte';
+	import TimeBreakdown from '$lib/hall/TimeBreakdown.svelte';
 	import { role } from '$lib/role';
 	import { REPORT_TABLE, reportOfRow, type Report } from '$lib/reports';
 	import { loadAliases, resolveAliases } from '$lib/aliases';
@@ -119,6 +120,8 @@
 	const pct = (w: number, g: number) => (g ? (100 * w) / g : 0);
 	const f1 = (n: number) => n.toFixed(1);
 	const avg = (n: number, g: number) => (g ? (n / g).toFixed(1) : '–');
+	/** the game whose time breakdown is open */
+	let timeOf: { id: string; sub: string } | null = null;
 	const hm = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
 	const day = (t: number) => (t ? new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '–');
 	const favHeroes = (p: PlayerAgg, n = 3) => Object.entries(p.heroes).sort((a, b) => b[1].games - a[1].games || b[1].wins - a[1].wins).slice(0, n).map(([h]) => h);
@@ -325,9 +328,10 @@
 			{:else if tab === 'matches'}
 				<div class="tbar"><label class="search grow"><span>⌕</span><input placeholder="Search by player or hero…" bind:value={gq} /></label><span class="muted cnt">{glist.length} games</span></div>
 				<section class="card flush mlist">
-					{#each glist.slice(0, glimit) as g (g.id)}<MatchRow {g} onPlayer={openPlayer} onHero={openHero} onReport={g.legacy ? null : () => go('reports')} onReplay={g.legacy ? null : () => goto(`${base}/replay?game=${encodeURIComponent(g.id)}`)} />{:else}<p class="muted pad">No game matches.</p>{/each}
+					{#each glist.slice(0, glimit) as g (g.id)}<MatchRow {g} onPlayer={openPlayer} onHero={openHero} onReport={g.legacy ? null : () => go('reports')} onTime={g.legacy ? null : () => (timeOf = { id: g.id, sub: `${day(g.at)} · ${g.side}v${g.side} · ${g.rounds} rounds` })} onReplay={g.legacy ? null : () => goto(`${base}/replay?game=${encodeURIComponent(g.id)}`)} />{:else}<p class="muted pad">No game matches.</p>{/each}
 				</section>
 				{#if glist.length > glimit}<button class="btn2 more" on:click={() => (glimit += 30)}>Show more ({glist.length - glimit} left)</button>{/if}
+				{#if timeOf}{#key timeOf.id}<TimeBreakdown id={timeOf.id} sub={timeOf.sub} onClose={() => (timeOf = null)} />{/key}{/if}
 			{:else if ov}
 				<!-- ── the overview ── -->
 				<div class="kpis">

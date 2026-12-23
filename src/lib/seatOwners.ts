@@ -75,12 +75,12 @@ export function bySeat<T extends Record<string, any> | null | undefined>(data: T
 		out.shots = data.shots.map((sh: Rec) => {
 			const p: Rec = {}
 			for (const [k, v] of Object.entries((sh.p ?? {}) as Rec)) p[to(k) as string] = v
-			return { ...sh, p, ...(sh.pid != null ? { pid: to(sh.pid) } : {}), ...(sh.h ? { h: byOwner(sh.h as Rec) } : {}), ...(sh.d ? { d: byOwner(sh.d as Rec) } : {}) }
+			return { ...sh, p, ...(sh.pid != null ? { pid: to(sh.pid) } : {}), ...(sh.h ? { h: byOwner(sh.h as Rec) } : {}), ...(sh.d ? { d: byOwner(sh.d as Rec) } : {}), ...(sh.c ? { c: byOwner(sh.c as Rec) } : {}) }
 		})
 	if (data.bcur && typeof data.bcur === 'object') {
 		const p: Rec = {}
 		for (const [k, v] of Object.entries((data.bcur.p ?? {}) as Rec)) p[to(k) as string] = v
-		out.bcur = { ...data.bcur, p, ...(data.bcur.pid != null ? { pid: to(data.bcur.pid) } : {}), ...(data.bcur.h ? { h: byOwner(data.bcur.h) } : {}), ...(data.bcur.d ? { d: byOwner(data.bcur.d) } : {}) }
+		out.bcur = { ...data.bcur, p, ...(data.bcur.pid != null ? { pid: to(data.bcur.pid) } : {}), ...(data.bcur.h ? { h: byOwner(data.bcur.h) } : {}), ...(data.bcur.d ? { d: byOwner(data.bcur.d) } : {}), ...(data.bcur.c ? { c: byOwner(data.bcur.c) } : {}) }
 	}
 	if (data.pcs && typeof data.pcs === 'object') {
 		const pcs: Rec = {}

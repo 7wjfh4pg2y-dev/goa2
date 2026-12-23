@@ -12,6 +12,8 @@
 	export let onReport: (() => void) | null = null;
 	/** GM replay of the game, step by step (online games) */
 	export let onReplay: (() => void) | null = null;
+	/** where the game's time went (online games) */
+	export let onTime: (() => void) | null = null;
 	let open = false;
 
 	const heroName = (id: string) => heroById(id)?.name ?? id;
@@ -54,7 +56,7 @@
 			{#if g.defeats.length}
 				<div class="tl"><span class="sub">Defeats</span>{#each g.defeats as d, i (i)}<span class="dv">{nameOf(d.by)} <i>→</i> {nameOf(d.v)} <small>R{d.r}·T{d.t}</small></span>{/each}</div>
 			{/if}
-			{#if onReplay || onReport}<div class="acts">{#if onReplay}<button class="btn2 rp" on:click={onReplay}>▶ Replay</button>{/if}{#if onReport}<button class="btn2 rp" on:click={onReport}>Match report</button>{/if}</div>{/if}
+			{#if onReplay || onReport || onTime}<div class="acts">{#if onReplay}<button class="btn2 rp" on:click={onReplay}>▶ Replay</button>{/if}{#if onTime}<button class="btn2 rp" on:click={onTime}>Time breakdown</button>{/if}{#if onReport}<button class="btn2 rp" on:click={onReport}>Match report</button>{/if}</div>{/if}
 		</div>
 	{/if}
 </div>
