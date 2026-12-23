@@ -191,6 +191,23 @@ describe('battle report — from the journal of a real game', () => {
 		expect(kdam(t.stats(), 'b')).toEqual([1, 0, 0, 0])
 	})
 
+	it("the host's own coin changes are never counted as earned — nor read as a minion's pay", () => {
+		const t = table(['a', 'b'])
+		t.add(minion('m1', 'blue', 'melee'))
+		t.req({ kind: 'hostCoins', pid: 'a', target: 'b', delta: 2 }, false) // merged with a removal: not a defeat
+		t.req({ kind: 'removeMinion', pid: 'a', piece: 'm1' })
+		t.req({ kind: 'hostCoins', pid: 'a', target: 'a', delta: 3 })
+		t.level('a') // paid with the host's coins: still not earned
+		t.req({ kind: 'coins', pid: 'b', delta: 1 })
+		t.req({ kind: 'hostCoins', pid: 'a', target: 'b', delta: -3 })
+		t.next()
+		expect(t.s.cards!.a).toMatchObject({ coins: 2, hostCoins: 3 })
+		t.win('orange', 'Titans ran out of Life Tokens')
+		const st = t.stats()!
+		expect(row(st, 'a')).toMatchObject({ level: 2, coins: 0, minions: 0 })
+		expect(row(st, 'b')).toMatchObject({ coins: 1, minions: 0 })
+	})
+
 	it('two defeats merged into one snapshot are both counted; coins without a minion are not', () => {
 		const t = table(['a', 'b'])
 		t.add(minion('m1', 'blue'), minion('m2', 'blue', 'ranged'), minion('mh', 'blue', 'heavy'), minion('o1', 'orange'))

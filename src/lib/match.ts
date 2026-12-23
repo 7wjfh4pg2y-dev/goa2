@@ -42,6 +42,7 @@ import {
 	levelUp,
 	manualMove,
 	hostMove,
+	addHostCoins,
 	swapPick,
 	closeLevelPhase,
 	lockPicks,
@@ -343,8 +344,8 @@ function applyCardReqBase(s: MatchState, req: Exclude<CardReq, PowerReq>): Parti
 	if (req.kind === 'hostCoins') {
 		const cs = cards[req.target]
 		if (req.pid !== s.host || !cs) return {}
-		const next = addCoins(cs, req.delta)
-		return next.coins === cs.coins ? {} : { cards: { ...cards, [req.target]: next } }
+		const next = addHostCoins(cs, req.delta)
+		return next === cs ? {} : { cards: { ...cards, [req.target]: next } }
 	}
 
 	if (req.kind === 'hostMove') {
@@ -1852,7 +1853,7 @@ export function joinMatch(
 		if (req.kind === 'hostCoins') {
 			// no log entry, so no undo step of its own: write it into the older steps too, or undoing an earlier move would drop it
 			const t = req.target, d = (patch.cards?.[t]?.coins ?? 0) - (local.cards?.[t]?.coins ?? 0)
-			undoStack = undoStack.map((snap) => (snap.cards?.[t] ? { ...snap, cards: { ...snap.cards, [t]: addCoins(snap.cards[t], d) } } : snap))
+			undoStack = undoStack.map((snap) => (snap.cards?.[t] ? { ...snap, cards: { ...snap.cards, [t]: addHostCoins(snap.cards[t], d) } } : snap))
 		}
 		if (req.kind === 'coins') {
 			const coins = patch.cards?.[req.pid]?.coins ?? 0

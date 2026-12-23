@@ -13,12 +13,12 @@ import { heroCards } from './cards/deck'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Data = Record<string, any>
-type Snap = { round: number; turn: number; life?: Record<Team, number>; waves?: number; lane?: number; cards?: Record<string, { lv: number; coins: number; played: number | null }> }
+type Snap = { round: number; turn: number; life?: Record<Team, number>; waves?: number; lane?: number; cards?: Record<string, { lv: number; coins: number; played: number | null; hc?: number }> }
 
 export const SEG_BATTLE = 90, SEG_LEVEL = 91
 export type StepKind = 'plan' | 'act' | 'battle' | 'level'
 export type TurnCard = { pid: string; card: number | null; name: string; color: string; ini: number | null }
-export type Score = { life: Record<Team, number>; waves: number; lane: number; coins: Record<string, number>; lv: Record<string, number> }
+export type Score = { life: Record<Team, number>; waves: number; lane: number; coins: Record<string, number>; /** the host's own coin changes, part of `coins` but not earned */ hc?: Record<string, number>; lv: Record<string, number> }
 export type Step = {
 	n: number
 	kind: StepKind
@@ -77,6 +77,7 @@ export function replayOf(data: Data): Replay | null {
 		waves: sn?.waves ?? (Number(data.wavesMax) || 5),
 		lane: sn?.lane ?? 1,
 		coins: Object.fromEntries(pids.map((id) => [id, sn?.cards?.[id]?.coins ?? 0])),
+		hc: Object.fromEntries(pids.map((id) => [id, sn?.cards?.[id]?.hc ?? 0])),
 		lv: Object.fromEntries(pids.map((id) => [id, sn?.cards?.[id]?.lv ?? 1]))
 	})
 	const steps: Step[] = []

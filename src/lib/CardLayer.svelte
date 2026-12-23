@@ -1809,6 +1809,7 @@
 		{@const fid = deckFor}
 		<DeckView cs={forCs} free teamStyle={teamVars(forTeam)} player={forName}
 			onClose={() => (deckFor = null)}
+			onCoins={(d) => session.cardAction({ kind: 'hostCoins', pid: clientId, target: fid, delta: d })}
 			onMove={(i, to) => session.cardAction({ kind: 'hostMove', pid: clientId, target: fid, idx: i, to })}
 			onTake={() => {}} onSwap={() => {}} onPreview={(i) => forCs && examineCard(forCs.hero, i)} />
 	{/if}

@@ -29,7 +29,7 @@
 	$: givingName = watchers.find((w) => w.id === giving)?.name ?? '';
 	/** the host: open a seated player's deck for a free edit (level them up / down) */
 	export let onDeck: ((id: string) => void) | null = null;
-	/** the host: every player's coins, to fix quietly (nothing goes in the log); a tap on the purse turns the row into − n + */
+	/** the host on a PHONE (desktop has it in the Deck window): every player's coins, to fix quietly (nothing goes in the log); a tap on the purse turns the row into − n + */
 	export let purses: Record<string, number> = {};
 	export let onCoins: (id: string, d: number) => void = () => {};
 	let purse = '';
@@ -143,7 +143,7 @@
 
 <style>
 	.scrim { position: fixed; inset: 0; z-index: 46; display: grid; place-items: center; background: rgba(3, 8, 16, 0.5); }
-	.glob { --brass: #d8b36a; --brass-hi: #f4dfa8; --line: rgba(216, 179, 106, 0.4); zoom: var(--uis, 1); width: 860px; max-width: calc(96vw / var(--uis, 1)); max-height: calc(92vh / var(--uis, 1)); max-height: calc(92dvh / var(--uis, 1)); box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 0 18px 18px; border-radius: 18px; color: #f5f1e8;
+	.glob { --brass: #d8b36a; --brass-hi: #f4dfa8; --line: rgba(216, 179, 106, 0.4); zoom: var(--uis, 1); width: 760px; max-width: calc(96vw / var(--uis, 1)); max-height: calc(92vh / var(--uis, 1)); max-height: calc(92dvh / var(--uis, 1)); box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 0 18px 18px; border-radius: 18px; color: #f5f1e8;
 		background: linear-gradient(180deg, rgba(16, 44, 72, 0.98), rgba(6, 21, 38, 0.98)); border: 1px solid var(--line); border-top: 3px solid var(--brass); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.7); }
 	button { font: inherit; }
 	.ghead { display: flex; align-items: center; gap: 12px; margin: 0 -18px; padding: 12px 18px; border-bottom: 1px solid var(--line); }

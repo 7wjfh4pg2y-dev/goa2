@@ -17,6 +17,8 @@ export interface PlayerCardState {
 	hero: string
 	level: number
 	coins: number
+	/** the net coins the HOST put in / took out by hand (hostCoins): in the purse, but never counted as earned */
+	hostCoins?: number
 	/** Card indices (into heroCards(hero)) currently available to play this round. */
 	hand: number[]
 	/** Card played each turn this round; null = not played yet. Length 4. */
@@ -328,6 +330,12 @@ export function repairCards(s: PlayerCardState): PlayerCardState {
 /** Adjust a player's coin bank (never below 0). */
 export function addCoins(s: PlayerCardState, delta: number): PlayerCardState {
 	return { ...s, coins: Math.max(0, s.coins + delta) }
+}
+
+/** The host's quiet fix: the purse changes, and the change is kept apart so no report counts it as earned. */
+export function addHostCoins(s: PlayerCardState, delta: number): PlayerCardState {
+	const next = addCoins(s, delta)
+	return next.coins === s.coins ? s : { ...next, hostCoins: (s.hostCoins ?? 0) + next.coins - s.coins }
 }
 
 /**

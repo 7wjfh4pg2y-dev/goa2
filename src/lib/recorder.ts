@@ -28,8 +28,8 @@ type Snap = {
 	life: Record<Team, number>
 	waves: number
 	lane: number
-	/** per player: level, coins, the card index played this turn (into heroCards(hero)) */
-	cards: Record<string, { lv: number; coins: number; played: number | null }>
+	/** per player: level, coins, the card index played this turn (into heroCards(hero)); hc = the host's own coin changes (not earned) */
+	cards: Record<string, { lv: number; coins: number; played: number | null; hc?: number }>
 }
 
 /** What happened, as the STATE showed it (never read back out of the log's wording):
@@ -124,7 +124,7 @@ export const gameId = (room: string, s: MatchState) => `${room}-${s.gameId ?? s.
 const snap = (s: MatchState): Snap => {
 	const cards: Snap['cards'] = {}
 	// the committed card sits in `pending` until the turn moves on, then lands in turns[]
-	for (const [pid, c] of Object.entries(s.cards ?? {})) cards[pid] = { lv: c.level, coins: c.coins, played: c.turns?.[s.turn - 1] ?? c.pending ?? null }
+	for (const [pid, c] of Object.entries(s.cards ?? {})) cards[pid] = { lv: c.level, coins: c.coins, played: c.turns?.[s.turn - 1] ?? c.pending ?? null, ...(c.hostCoins ? { hc: c.hostCoins } : {}) }
 	return { round: s.round, turn: s.turn, at: Date.now(), life: { ...s.life }, waves: s.waves, lane: s.lane ?? 1, cards }
 }
 
@@ -216,7 +216,7 @@ function track(out: Journal, j: Journal, s: MatchState): boolean {
 		for (const [pid, c] of Object.entries(s.cards ?? {})) {
 			const was = j.cur.cards[pid]?.coins
 			if (was == null) continue
-			let gain = c.coins - was - (paid[pid] ?? 0)
+			let gain = c.coins - was - ((c.hostCoins ?? 0) - (j.cur.cards[pid]?.hc ?? 0)) - (paid[pid] ?? 0)
 			const mine = out.players[pid]?.team
 			const take = (heavy: boolean) => {
 				let i = pool.findIndex((m) => (m.role === 'heavy') === heavy && m.team !== mine) // an enemy minion first

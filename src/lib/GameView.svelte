@@ -200,9 +200,9 @@
 		if (hostArm !== id) { hostArm = id; if (hostArmT) clearTimeout(hostArmT); hostArmT = setTimeout(() => (hostArm = ''), 3000); return; }
 		hostArm = ''; passHost(id);
 	}
-	// the host's quiet coin fix (☰ Game lobby): not logged, see match.ts hostCoins
+	// the host's quiet coin fix: on desktop in the lobby's Deck window, on phones (no host deck there) a pill in the lobby
 	function hostCoins(id: string, d: number) { if (iAmHost && id) session.cardAction({ kind: 'hostCoins', pid: clientId, target: id, delta: d }); }
-	$: purses = iAmHost ? Object.fromEntries(Object.entries($ms.cards ?? {}).map(([id, c]) => [id, c.coins])) : {};
+	$: purses = iAmHost && mobile ? Object.fromEntries(Object.entries($ms.cards ?? {}).map(([id, c]) => [id, c.coins])) : {};
 	function openDeckFor(id: string) { if (iAmHost && id) cardLayer?.openDeckFor(id); }
 	function openRunesFor(id: string) { if (iAmHost && id) cardLayer?.openRunesFor(id); }
 	function openGoldFor(id: string) { if (iAmHost && id) cardLayer?.openGoldFor(id); }

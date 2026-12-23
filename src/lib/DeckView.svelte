@@ -40,6 +40,8 @@
 	export let onPreview: (idx: number) => void;
 	/** the HOST editing another player's deck (cardstate hostMoves): free moves, no coins, no Take / Swap */
 	export let free = false;
+	/** the host's quiet coin fix (never logged, never counted as earned) */
+	export let onCoins: ((d: number) => void) | null = null;
 
 	const icons = import.meta.glob('./cards/images/*.png', { eager: true, import: 'default' }) as Record<string, string>;
 	const ic = (n: string) => icons[`./cards/images/${n}.png`] ?? '';
@@ -413,9 +415,12 @@
 			<div class="ih">
 				<div class="por"><img src={heroSplash(H)} alt="" /></div>
 				<div class="hn"><b>{hero?.name ?? H}</b>{#if player || free}<em>{player}{#if free}<i class="hedit">Host edit · free</i>{/if}</em>{/if}</div>
-				<span class="money" title="Coins">{cs.coins}</span>
+				{#if !(free && onCoins)}<span class="money" title="Coins">{cs.coins}</span>{/if}
 				<button class="ix" on:click={onClose} aria-label="Close deck">✕</button>
 			</div>
+			{#if free && onCoins}
+				<div class="crow" title="Your changes are not logged or counted as earned"><span>Coins</span><button class="cpm" on:click={() => onCoins?.(-1)} disabled={cs.coins <= 0} aria-label="Take a coin">−</button><span class="money">{cs.coins}</span><button class="cpm" on:click={() => onCoins?.(1)} aria-label="Give a coin">+</button></div>
+			{/if}
 			<div class="lvrow">
 				<span class="lvn">Level <b>{LV}</b></span>
 				<div class="lvb" aria-label="Level {LV}">
@@ -439,7 +444,7 @@
 			<div class="iinfo" style="--c:{focus != null ? COL[cards[focus]?.color] ?? '#888' : '#c79a4e'}">
 				{#if focus == null}
 					<div class="in1"><b>{hero?.name ?? H}'s deck</b></div>
-					<p class="nt">{free ? 'Click a card, then move it — no coins, the level follows' : 'Hover a card to read it · click to move it'}</p>
+					<p class="nt">{free ? 'Click a card, then move it — free, and the level follows' : 'Hover a card to read it · click to move it'}</p>
 				{:else}
 					{@const f = info(focus)}
 					{@const c = cards[focus]}
@@ -632,6 +637,10 @@
 	.hedit { margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-style: normal; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #2a1c06; background: linear-gradient(180deg, #f6e2ad, var(--brass)); }
 	.money { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; box-sizing: border-box; padding: 0;
 		background: var(--coin-plain) center / contain no-repeat; color: #3a2a10; font-size: 16px; line-height: 1; font-variant-numeric: tabular-nums; }
+	.crow { flex: none; display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--ink-2); }
+	.crow > span:first-child { flex: 1; }
+	.cpm { flex: none; width: 28px; height: 28px; padding: 0; border-radius: 50%; font: inherit; font-size: 17px; line-height: 1; cursor: pointer; color: #e9cf8e; background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(216, 179, 106, 0.6); }
+	.cpm:disabled { opacity: 0.4; cursor: default; }
 	.money.sm { width: 24px; height: 24px; font-size: 11px; }
 	.ix { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .04); color: var(--ink-2); cursor: pointer; }
 	.ix:hover { border-color: rgba(255, 255, 255, .45); color: var(--ink); }

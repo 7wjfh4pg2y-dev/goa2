@@ -67,7 +67,7 @@ function build(j: Journal): GameStatsData | null {
 	}
 
 	// ── the heroes: one per seat (a seat taken over mid-game keeps its numbers) ──
-	const endCards = (j.final?.cards ?? {}) as Record<string, { coins?: number; level?: number; upgrade?: unknown[]; ultimate?: boolean }>
+	const endCards = (j.final?.cards ?? {}) as Record<string, { coins?: number; hostCoins?: number; level?: number; upgrade?: unknown[]; ultimate?: boolean }>
 	const seatOf = new Map<string, number>()
 	const owner = new Map<number, string>()
 	for (const [id, p] of Object.entries(j.players ?? {})) {
@@ -86,7 +86,8 @@ function build(j: Journal): GameStatsData | null {
 		const end = endCards[id]
 		const cur = j.cur?.cards?.[id]
 		const level = end ? 1 + (end.upgrade?.length ?? Math.max(0, (end.level ?? 1) - 1 - (end.ultimate ? 1 : 0))) + (end.ultimate ? 1 : 0) : (cur?.lv ?? 1)
-		const held = end?.coins ?? cur?.coins ?? 0
+		// the host's own coin changes are in the purse but were never earned
+		const held = end ? (end.coins ?? 0) - (end.hostCoins ?? 0) : (cur?.coins ?? 0) - (cur?.hc ?? 0)
 		const team: Team = p.team ?? (seat < Math.floor((j.seats || 2) / 2) ? 'orange' : 'blue')
 		return {
 			id, name: p.name, color: colorHex(p.color ?? ''), hero: p.hero, team, level,

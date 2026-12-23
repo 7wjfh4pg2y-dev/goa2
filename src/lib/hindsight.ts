@@ -60,7 +60,7 @@ export function hindsightOf(w: Watch): Hindsight {
 		const b = steps[n - 1]
 		if (s.score.lane !== b.score.lane || s.score.waves < b.score.waves) pushes.push({ step: n, winner: s.score.lane < b.score.lane ? 'blue' : 'orange', from: b.score.lane, to: s.score.lane })
 	})
-	const teamGold = (n: number, t: Team) => pids.filter((p) => teamOf(p) === t).reduce((g, p) => g + earned(steps[n].score.coins[p] ?? 0, steps[n].score.lv[p] ?? 1), 0)
+	const teamGold = (n: number, t: Team) => pids.filter((p) => teamOf(p) === t).reduce((g, p) => g + earned((steps[n].score.coins[p] ?? 0) - (steps[n].score.hc?.[p] ?? 0), steps[n].score.lv[p] ?? 1), 0)
 	const gold = { orange: steps.map((_, n) => teamGold(n, 'orange')), blue: steps.map((_, n) => teamGold(n, 'blue')) }
 	const life = { orange: steps.map((s) => s.score.life.orange), blue: steps.map((s) => s.score.life.blue) }
 	const tide = steps.map((_, n) => (life.orange[n] - life.blue[n]) * 4 + gold.orange[n] - gold.blue[n])
@@ -78,7 +78,7 @@ export function hindsightOf(w: Watch): Hindsight {
 		const path: Journey['path'] = []
 		steps.forEach((s, n) => { const hx = s.p[pid]; if (hx && path[path.length - 1]?.hex !== hx) path.push({ step: n, hex: hx }) })
 		const cards: Journey['cards'] = steps.flatMap((s, n) => (s.kind === 'act' && s.pid === pid && s.card ? [{ r: s.r, t: s.t, step: n, card: s.card.name, color: s.card.color }] : []))
-		heroes[pid] = { path, cards, kills: kills.filter((k) => k.by === pid).map((k) => k.step), falls: kills.filter((k) => k.v === pid).map((k) => k.step), gold: steps.map((s) => earned(s.score.coins[pid] ?? 0, s.score.lv[pid] ?? 1)) }
+		heroes[pid] = { path, cards, kills: kills.filter((k) => k.by === pid).map((k) => k.step), falls: kills.filter((k) => k.v === pid).map((k) => k.step), gold: steps.map((s) => earned((s.score.coins[pid] ?? 0) - (s.score.hc?.[pid] ?? 0), s.score.lv[pid] ?? 1)) }
 	}
 	const final = Object.fromEntries(pids.map((p) => [p, { k: heroes[p].kills.length, d: heroes[p].falls.length, a: kills.filter((k) => k.a.includes(p)).length, gold: heroes[p].gold[steps.length - 1] ?? 0 }]))
 	return { kills, pushes, tide, life, gold, turning, heroes, final, minions }

@@ -292,8 +292,8 @@ function moments(ev: GameEvent[], H: { e: Extract<GameEvent, { k: 'hero' }>; i: 
 	// Treasure Hunter: a round in which they earned 5+ coins more than every other hero
 	// (earned = coins held + every level's cost, read off the last snapshot of each round)
 	if (facts.snaps?.length) {
-		type Held = { lv?: number; level?: number; coins?: number } // a turn snapshot has lv, the final state level
-		const worth = (c?: Held) => (c ? (c.coins ?? 0) + levelsPaid(c.lv ?? c.level ?? 1) : null)
+		type Held = { lv?: number; level?: number; coins?: number; hc?: number; hostCoins?: number } // a turn snapshot has lv, the final state level
+		const worth = (c?: Held) => (c ? (c.coins ?? 0) - (c.hc ?? c.hostCoins ?? 0) + levelsPaid(c.lv ?? c.level ?? 1) : null)
 		const ends = new Map<number, Record<string, Held>>()
 		for (const sn of facts.snaps) if (sn.round != null && sn.cards) ends.set(sn.round, sn.cards)
 		const ids = Object.keys(team).filter((id) => out[id])
@@ -357,7 +357,7 @@ export function gameOfRow(row: GameRowIn): LeagueGame | null {
 	if (winner !== 'orange' && winner !== 'blue') return null
 	const j = journalOfRow(row)
 	const exact = statsFromJournal(j)
-	const endCards = (d.final?.cards ?? {}) as Record<string, { coins?: number; level?: number; upgrade?: unknown[]; ultimate?: boolean }>
+	const endCards = (d.final?.cards ?? {}) as Record<string, { coins?: number; hostCoins?: number; level?: number; upgrade?: unknown[]; ultimate?: boolean }>
 	const keyOf = new Map<string, string>()
 	const players: GamePlayer[] = []
 	const teamOfId: Record<string, Team> = {}
@@ -381,7 +381,7 @@ export function gameOfRow(row: GameRowIn): LeagueGame | null {
 		keyOf.set(id, key)
 		players.push({
 			key, name: shown, color: p.color ?? '', id, hero: p.hero, team, won: team === winner, level,
-			coins: st?.coins ?? (end ? (end.coins ?? 0) + levelsPaid(level) : null),
+			coins: st?.coins ?? (end ? (end.coins ?? 0) - (end.hostCoins ?? 0) + levelsPaid(level) : null),
 			kills: st?.kills ?? null, deaths: st?.deaths ?? null, assists: st?.assists ?? null, minions: st?.minions ?? null,
 			mRoles: exact ? minionRoles(d.ev, id) : null,
 			x: xs?.[id] ?? null,
