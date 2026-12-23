@@ -19,7 +19,7 @@ Live at **https://goa2digital.pages.dev/** (Cloudflare Pages, since 2026-10-11).
 - SvelteKit 2 (**Svelte 5, legacy `$:` reactive syntax** — not runes) + Vite 8, TypeScript, Tailwind (`src/app.postcss`).
 - `adapter-static`, `prerender = true` (`src/routes/+layout.ts`) — **every route must be prerenderable**.
 - `paths.base = dev ? '' : (BASE_PATH ?? '')` (svelte.config.js) — the GitHub Pages workflow sets `BASE_PATH=/goa2`; any other host (e.g. a future Cloudflare Pages copy) builds for the root. Use `base` from `$app/paths` for links/assets.
-- Realtime + presence: **Supabase** (anon key is public/safe). Sandbox can't reach Supabase — the user tests live.
+- Realtime + presence: **Supabase** (anon key is public/safe). Sessions on the user's **goa2** cloud environment (2026-12-23, the user's ask) can READ Supabase over HTTPS (`rest/v1/goa2_games?select=…` with the public anon key), so look at real recorded games before guessing. Read only: never insert / update from a session, keep downloads in the scratchpad, never put player names in the repo. The session's own browser checks still block `**supabase**`. On any other environment Supabase is blocked.
 - Tests: **vitest** (`*.test.ts`, node env — no DOM). Mock `./supabase` with an in-memory channel bus (see `match.lobby.test.ts`).
 
 ## Commands
