@@ -86,7 +86,7 @@
 		<section class="panel lock"><h1 class="t-h1">Heroes</h1><p class="t-body c-muted">Coming soon.</p><a class="btn btn-ghost" href={base + '/'}><Icon name="back" /> Back</a></section>
 	</div>
 {:else if ready}
-	<HeroPage {heroId} bind:tab {openings} {guide} {status} {record} local={localHero} gm beta onHero={(id) => (heroId = id)} />
+	<HeroPage {heroId} bind:tab {openings} {guide} {status} {record} local={localHero} gm beta lab onHero={(id) => (heroId = id)} />
 {/if}
 
 <style>

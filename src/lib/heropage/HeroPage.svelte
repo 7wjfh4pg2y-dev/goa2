@@ -53,6 +53,8 @@
 	/** the BETA page (/heroes-beta, GMs): the logo top right, no minion tags, strengths / weaknesses on the right of
 	 *  the painting, our own records only (no Local | Global switch), wins / losses as counts, matchups with their W–L */
 	export let beta = false;
+	/** GM-only work in progress (/heroes-beta): the hero classes and the new guides with their Current | New switch */
+	export let lab = false;
 	// which hero-class medal shows its name (tap toggles; opening one closes the other); reset when the hero changes
 	let clsOpen = new Set<string>();
 	let clsFor = '';
@@ -109,7 +111,7 @@
 	let gver: 'cur' | 'new' = 'new';
 	try { if (localStorage.getItem('goa2-guide-ver') === 'cur') gver = 'cur'; } catch { /* ignore */ }
 	function setGver(v: 'cur' | 'new') { gver = v; try { localStorage.setItem('goa2-guide-ver', v); } catch { /* ignore */ } }
-	$: g2 = beta && gver === 'new' ? HERO_GUIDE2[h.id] ?? null : null;
+	$: g2 = lab && gver === 'new' ? HERO_GUIDE2[h.id] ?? null : null;
 	function setSide(s: Side) { side = s; try { localStorage.setItem('goa2-op-side', s); } catch { /* ignore */ } }
 	$: list = openings.map((o) => onSide(o, side));
 	$: if (list.length && !list.some((o) => o.id === selId)) selId = list[0].id;
@@ -268,7 +270,7 @@
 <!-- the guide: overview, then strengths / weaknesses side by side (on the painting; on phones in the strip) -->
 {#snippet guideBlock(cls: string)}
 	<div class="guide {cls}" class:gnew={!!g2}>
-		{#if beta}
+		{#if lab}
 			<div class="ghead"><h3>Overview</h3>
 				<span class="gver" role="group" aria-label="Guide version">
 					<button type="button" class:on={gver === 'cur'} on:click={() => setGver('cur')}>Current</button>
@@ -320,7 +322,7 @@
 				<div class="gcell wide">
 					<div class="gl2"><span>Victory types</span><small>% of wins</small></div>
 					<div class="gstk" class:none={!wonN} title="Wins by win type">{#each view.won as n, k (k)}{#if n}<i class="w{k}" style="flex:{n}" title={k === 3 ? 'Forfeit: the enemy team gave up (Wave Push / Forfeit)' : ''}>{wp[k]}%</i>{/if}{/each}</div>
-					<div class="gleg"><span><StatToken kind="throne" size={16} />Throne Capture</span><span><StatToken kind="final" size={16} />Final push</span><span><StatToken kind="killwin" size={16} />Kill victory</span><span title="The enemy team gave up (Wave Push / Forfeit)"><StatToken kind="forfeit" size={16} />Forfeit</span></div>
+					<div class="gleg"><span title="Throne Capture"><StatToken kind="throne" size={16} />Throne<i class="lx"> Capture</i></span><span title="Final push"><StatToken kind="final" size={16} />Final push</span><span title="Kill victory"><StatToken kind="killwin" size={16} />Kill<i class="lx"> victory</i></span><span title="The enemy team gave up (Wave Push / Forfeit)"><StatToken kind="forfeit" size={16} />Forfeit</span></div>
 				</div>
 			</div>
 		</div>
@@ -355,7 +357,7 @@
 				<div class="corner" class:named={clsOpen.size > 0}>
 					<!-- row-reverse: the stars are first so they stay on the top row; medals wrap below on a narrow phone -->
 					<span class="stars" title="Complexity {h.stars}">{#each Array(h.stars) as _, k (k)}<img src={starIcon()} alt="★" />{/each}<i class="sn">{h.stars}</i></span>
-					{#each [...classesOf(h.id)].reverse() as c (c)}{@const k = CLASSES[c]}
+					{#each lab ? [...classesOf(h.id)].reverse() : [] as c (c)}{@const k = CLASSES[c]}
 						<button type="button" class="hcl" class:open={clsOpen.has(c)} style="--cc:{k.color}" aria-expanded={clsOpen.has(c)}
 							aria-label={k.name} on:click={() => toggleCls(c)}>
 							<img class="hmed" src={CLASS_ART[c]} alt="" /><span class="hnm"><span><b>{k.name}</b></span></span>
@@ -603,8 +605,19 @@
 	.gstk .w2 { background: #c75d2a; }
 	.gstk .w3 { background: #6f7a8c; }
 	.gstk.none, .gsplit.none { background: rgba(255, 255, 255, 0.08); }
-	.gleg { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; font-size: 11px; color: var(--ink-3); }
-	.gleg span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+	/* desktop: the four victory types always on ONE line (2026-12-23, the user) — the type shrinks with the panel's width */
+	.gleg { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 2px 6px; font-size: 11px; color: var(--ink-3); container-type: inline-size; }
+	.gleg span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; min-width: 0; font-size: clamp(8px, calc((100cqw - 96px) / 25), 11px); }
+	.gleg .lx { font-style: normal; }
+	/* a narrow panel: short names (the full one is the tooltip), sized to what's left */
+	@container (max-width: 330px) {
+		.gleg .lx { display: none; }
+		.gleg span { font-size: clamp(7px, calc((100cqw - 84px) / 17.5), 11px); }
+	}
+	@container (max-width: 190px) { .gleg span :global(.stk) { width: 12px !important; height: 12px !important; } .gleg span { gap: 2px; font-size: clamp(7px, calc((100cqw - 66px) / 17.5), 11px); } }
+	/* a portrait tablet's panel is too narrow for one line: two rows of two */
+	@container (max-width: 160px) { .gleg span { font-size: 9px; } }
+	@media (min-width: 761px) and (max-width: 900px) { .gleg { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; } }
 	.gleg :global(.stk) { flex: none; }
 
 	/* openings: the board and its controls */
