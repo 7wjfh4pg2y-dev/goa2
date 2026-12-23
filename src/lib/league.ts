@@ -247,7 +247,7 @@ export function extrasOf(evIn: unknown, clashes: boolean, team: Record<string, T
 		if (e.out === 'died' && e.disc && e.kind === 'attack') { if (out[e.v]) out[e.v].defDied!++; if (out[e.by]) out[e.by].beatDefended!++ }
 		if (e.out === 'died' && !e.disc && out[e.v]) out[e.v].noDefDied!++
 	}
-	// Unbreakable: 3+ attacks defended in the game, never defeated · Last Wave Standing: the Final Push won in the minion battle
+	// Unbreakable: 3+ attacks defended in the game, never defeated · Deus Ex Minion: the Final Push won in the minion battle
 	if (clashes) for (const id of ids) if (out[id].defends! >= 3 && !H.some((h) => h.e.v === id)) out[id].unbreakable = 1
 	if (facts.type === 'final' && facts.inBattle && facts.winner) for (const id of ids) if (team[id] === facts.winner) out[id].lastWave = 1
 	moments(ev, H, C, clashes, team, out, facts)
@@ -724,7 +724,7 @@ export const MOMENTS: { id: string; title: string; blurb: string; of: (x: Extras
 	{ id: 'pacifist', title: 'Pacifist', blurb: 'Played the whole game without attacking an enemy hero', of: (x) => x.pacifist ?? 0 },
 	{ id: 'first-blood', title: 'First Blood', blurb: 'Made the first hero takedown of the game', of: (x) => x.firstBlood },
 	{ id: 'unbreakable', title: 'Unbreakable', blurb: 'Fended off three or more attacks and never fell all game', of: (x) => x.unbreakable ?? 0 },
-	{ id: 'last-wave', title: 'Last Wave Standing', blurb: 'Their team won the Final Push in the minion battle', of: (x) => x.lastWave }
+	{ id: 'last-wave', title: 'Deus Ex Minion', blurb: 'Saved by the minions! Their team won the Final Push in the minion battle', of: (x) => x.lastWave }
 ]
 /** the moments one player earned in one game, each with how many times */
 export const momentsOf = (x?: Extras | null) => (x ? MOMENTS.map((m) => ({ ...m, n: m.of(x) })).filter((m) => m.n > 0) : [])

@@ -351,7 +351,7 @@ describe('match moments: the rest', () => {
 		expect([x.A.chain, x.M.chain]).toEqual([1, 1]) // C: M forced a discard, A took her down
 		expect(extrasOf([h('A', 'B', 1, 1)], false, { ...team }).A.chain).toBeNull()
 	})
-	it('First Blood, Unbreakable and Last Wave Standing', async () => {
+	it('First Blood, Unbreakable and Deus Ex Minion', async () => {
 		const { extrasOf, momentsOf } = await import('./league')
 		const ids = (x: unknown) => momentsOf(x as never).map((m) => m.id)
 		const evs = [cl('B', 'A', 1, 1), cl('C', 'A', 2, 1), cl('B', 'A', 3, 1), h('A', 'B', 3, 2)]
