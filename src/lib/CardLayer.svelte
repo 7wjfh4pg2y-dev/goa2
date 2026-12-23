@@ -8,7 +8,7 @@
 	import { teamName } from '$lib/teams';
 	import type { Readable } from 'svelte/store';
 	import type { MatchSession, MatchState, Player } from '$lib/match';
-	import { teamForSeat, colorHex, battlePatch, levelPatch, canRespawn, turnPlan, claimable, actingIdx, actorOf, turnOrder, teamOf, turnKey as keyOfTurn, cardInitiative } from '$lib/match';
+	import { teamForSeat, colorHex, battlePatch, levelPatch, canRespawn, turnPlan, claimable, actingIdx, actorOf, turnOrder, cardsUp, teamOf, turnKey as keyOfTurn, cardInitiative } from '$lib/match';
 	import { hasPower, equilibrium, canFlip, flipUsed, runesOf, secondRune, canInscribe, canSecond, RUNES, takaSwapKind, mateOffer, canReverse, nextTurnKey, reversedTurn, warpOffer, warpSlots, capsuleOffer, RE_REVERSE, RE_TEMPORAL, nkPower, laughed, laughTargets, doubtTargets, nkSwapsLeft, nkSlots, nkCardAt, prevCard, doubtNow, crackNow, pieceDist, rzPower, rzRemoves, rzTwin, rzSpawnsLeft, rzLeft, bodiesOf, crowdBonus, crowdOn, canCommit2, wantsSecond, timelinePick, type NkColor, type NkEnemy, type Rune, type TurnCtx } from '$lib/heropower';
 	import EmmittClock from '$lib/hud2/EmmittClock.svelte';
 	import TakaGold from '$lib/hud2/TakaGold.svelte';
@@ -218,13 +218,14 @@
 		const left = revealAt! - countNow;
 		return left > 3300 ? '3' : left > 2100 ? '2' : left > 900 ? '1' : 'Reveal!';
 	})();
-	$: revealed = allCommitted && revealAt != null && countNow >= revealAt;
+	// (once up they stay up for the turn, even if someone comes back without a card in play — match.ts cardsUp)
+	$: revealed = seatedWithCards.length > 0 && cardsUp($ms, countNow);
 	// tick a local clock only while the countdown is live, to drive 3→2→1 and the flip
 	// the countdown runs on the HOST's clock (revealAt is host time): a device whose clock is off
 	// used to sit on "3" for seconds, or skip it
 	let countNow = session?.hostNow?.() ?? Date.now();
 	let countTick: ReturnType<typeof setInterval> | null = null;
-	$: manageCountTick(allCommitted && revealAt != null && countNow < revealAt);
+	$: manageCountTick(revealAt != null && countNow < revealAt);
 	function manageCountTick(live: boolean) {
 		if (live && !countTick) { countNow = session?.hostNow?.() ?? Date.now(); countTick = setInterval(() => (countNow = session?.hostNow?.() ?? Date.now()), 100); }
 		else if (!live && countTick) { clearInterval(countTick); countTick = null; }

@@ -471,3 +471,88 @@ describe('watchers only watch', () => {
 		vi.useRealTimers();
 	});
 });
+
+describe('coming back in the middle of a turn', () => {
+	// three at the table; Quinn (seat 2) drops before playing a card
+	async function table(room: string) {
+		vi.useFakeTimers();
+		const host = joinMatch(room, { name: 'Host', color: 'spectator' }, { seed: initialMatchState({ players: 4 }) });
+		const a = joinMatch(room, { name: 'Avery', color: 'spectator' }, {});
+		const q = joinMatch(room, { name: 'Quinn', color: 'spectator' }, {});
+		host.setSelf({ seat: 0 }); a.setSelf({ seat: 1 }); q.setSelf({ seat: 2 });
+		await vi.advanceTimersByTimeAsync(500);
+		host.update({
+			started: true,
+			seatMap: { '0': { id: host.clientId, name: 'Host' }, '1': { id: a.clientId, name: 'Avery' }, '2': { id: q.clientId, name: 'Quinn' } },
+			cards: { [host.clientId]: newPlayerCardState('arien'), [a.clientId]: newPlayerCardState('brogan'), [q.clientId]: newPlayerCardState('wasp') }
+		});
+		await vi.advanceTimersByTimeAsync(500);
+		const leave = async () => { q.leave(); a.setSelf({ ready: true }); await vi.advanceTimersByTimeAsync(1000); };
+		const back = async () => {
+			const n = joinMatch(room, { name: 'Quinn', color: 'spectator' }, {});
+			n.seatGranted.subscribe((g: any) => g && n.setSelf({ seat: g.seat }));
+			await vi.advanceTimersByTimeAsync(1000);
+			return n;
+		};
+		const play = (s: any) => s.cardAction({ kind: 'commit', pid: s.clientId, idx: get(host.state).cards![s.clientId].hand[0] });
+		return { host, a, q, leave, back, play };
+	}
+
+	it('after the reveal the cards stay up; the player who came back sits the turn out and plays the next', async () => {
+		const { host, a, leave, back, play } = await table('UP');
+		await leave();
+		play(host); play(a);
+		await vi.advanceTimersByTimeAsync(8000);
+		const up = get(host.state).revealAt;
+		expect(up).toBeLessThan(Date.now());
+		const n = await back();
+		play(n); // too late for this turn
+		host.cardAction({ kind: 'coins', pid: host.clientId, delta: 1 });
+		a.cardAction({ kind: 'uncommit', pid: a.clientId }); // …and nobody takes a revealed card back
+		await vi.advanceTimersByTimeAsync(1000);
+		const s = get(host.state);
+		expect(s.revealAt).toBe(up);
+		expect(s.cards![host.clientId].coins).toBe(1);
+		expect(s.cards![a.clientId].pending).not.toBeNull();
+		expect(s.cards![n.clientId].pending).toBeNull();
+		host.cardAction({ kind: 'advance', pid: host.clientId });
+		await vi.advanceTimersByTimeAsync(500);
+		expect(get(host.state)).toMatchObject({ turn: 2, revealAt: null });
+		play(host); play(a); play(n);
+		await vi.advanceTimersByTimeAsync(500);
+		expect(get(host.state).cards![n.clientId].pending).not.toBeNull();
+		expect(get(host.state).revealAt).toBeGreaterThan(Date.now());
+		host.leave(); a.leave(); n.leave(); vi.useRealTimers();
+	});
+
+	it('during the 3-2-1 the count stops, and starts again once their card is down', async () => {
+		const { host, a, leave, back, play } = await table('COUNT');
+		await leave();
+		play(host); play(a);
+		await vi.advanceTimersByTimeAsync(300);
+		expect(get(host.state).revealAt).toBeGreaterThan(Date.now());
+		const n = await back();
+		expect(get(host.state).revealAt).toBeNull();
+		play(n);
+		await vi.advanceTimersByTimeAsync(300);
+		expect(get(host.state).revealAt).toBeGreaterThan(Date.now());
+		host.leave(); a.leave(); n.leave(); vi.useRealTimers();
+	});
+
+	it('Undo steps back over game moves but never takes the seat away again', async () => {
+		const { host, a, q, leave, back } = await table('UNDO');
+		host.act('moved something', { tieBreaker: 'orange' });
+		host.act('moved it again', { tieBreaker: 'blue' });
+		await leave();
+		const n = await back();
+		expect(get(host.state).seatMap?.['2'].id).toBe(n.clientId);
+		host.undo();
+		await vi.advanceTimersByTimeAsync(1000);
+		const s = get(host.state);
+		expect(s.tieBreaker).toBe('orange'); // the last MOVE went
+		expect(s.seatMap?.['2'].id).toBe(n.clientId);
+		expect(s.cards?.[n.clientId]?.hero).toBe('wasp');
+		expect(s.cards?.[q.clientId]).toBeUndefined();
+		host.leave(); a.leave(); n.leave(); vi.useRealTimers();
+	});
+});

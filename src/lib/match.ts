@@ -111,6 +111,11 @@ export function battlePatch(s: MatchState): Partial<MatchState> {
 	return { battlePhase: true, cards: endRoundAll(migrated), ...fight, battleNews }
 }
 
+/** This turn's cards are face up (`now` on the host's clock). Once they are, they stay up until the turn moves on: a
+ *  player who comes back without a card in play sits the turn out instead of turning everyone's cards face down again.
+ *  (The minion battle hands the cards back, so nothing is up from there to the next round.) */
+export const cardsUp = (s: Pick<MatchState, 'revealAt' | 'battlePhase' | 'levelPhase'>, now: number) => s.revealAt != null && now >= s.revealAt && !s.battlePhase && !s.levelPhase
+
 /** Host, after the minion battle (and its removals): open the level-up step. */
 export const levelPatch = (s?: Pick<MatchState, 'cards'>): Partial<MatchState> => ({ levelPhase: true, levelBase: s?.cards ?? null })
 
@@ -1358,6 +1363,16 @@ export function joinMatch(
 			if (undoStack.length) { undoStack = []; canUndo.set(false) }
 			return
 		}
+		// a seat handed to its player's new id (or to someone else) is not a game move: it can't be undone, and the steps
+		// that can be are rewritten for the new id — Undo used to put the seat, hero and cards back on the old one
+		const moved = Object.keys(after.seatMap ?? {}).filter((k) => before.seatMap?.[k] && before.seatMap[k].id !== after.seatMap![k].id)
+		if (moved.length) {
+			undoStack = undoStack.map((snap) => moved.reduce((st, k) => {
+				const from = before.seatMap![k].id, to = after.seatMap![k]
+				return { ...st, ...transferSeat(st, from, to.id, to.name, Number(k)) }
+			}, snap))
+			return
+		}
 		// a new log entry = a new last entry (the log is capped at LOG_CAP, so its LENGTH stops growing
 		// once a game is a few rounds in — comparing lengths switched Undo off for the rest of the game)
 		const lastId = (s: MatchState) => s.log?.[s.log.length - 1]?.id
@@ -1488,6 +1503,7 @@ export function joinMatch(
 				players.set(list)
 				checkHost()
 				checkReturns()
+				checkCountdown()
 			})
 	}
 
@@ -1731,7 +1747,7 @@ export function joinMatch(
 		if (!snap) return
 		undoing = true // don't let this restore re-enter the history
 		// notes are never undone (they aren't game moves)
-		update({ ...snap, host: local.host, hostEpoch: local.hostEpoch, creator: local.creator, notes: local.notes, reqAck: local.reqAck })
+		update({ ...snap, host: local.host, hostEpoch: local.hostEpoch, creator: local.creator, notes: local.notes, reqAck: local.reqAck, seatRequests: local.seatRequests })
 		undoing = false
 	}
 
@@ -1782,6 +1798,19 @@ export function joinMatch(
 	// host has handled them (a phone's dead socket swallows them). The host applies each seq once and in
 	// order: one at or below the sender's mark is a repeat (or was overtaken by a later one) and is dropped.
 	const handled: Record<string, number> = {} // host-side marks; Undo can't wind these back
+	// every seated player present has a card down (or none left to play). Emmitt with his ultimate is in once he has a
+	// second card down too — or said 'just one' (asked only before the reveal)
+	const allIn = (s: MatchState) => {
+		const pc = s.cards ?? {}, fctx = powerCtx(s)
+		const before = !(s.revealAt != null && Date.now() >= s.revealAt)
+		const ids = playerList.filter((p) => p.seat >= 0 && p.seat < s.seats && pc[p.id]).map((p) => p.id)
+		return ids.length > 0 && ids.every((pid) => (pc[pid].pending != null || pc[pid].hand.length === 0) && !(before && wantsSecond(s, pid, { ...fctx, revealed: false })))
+	}
+	// the host: someone still to play came back during the 3-2-1 → stop it; it starts again once their card is down
+	function checkCountdown() {
+		if (left || local.host !== clientId || local.revealAt == null || Date.now() >= local.revealAt || allIn(local)) return
+		update({ revealAt: null })
+	}
 	const hostApplyReq = (wire: WireReq) => {
 		const { from, seq, ...req } = wire
 		const tracked = typeof from === 'string' && typeof seq === 'number'
@@ -1793,7 +1822,8 @@ export function joinMatch(
 		}
 		const ack: Partial<MatchState> = tracked ? { reqAck: { ...local.reqAck, [from]: seq } } : {}
 		// a commit that arrives once the cards are revealed (a slow connection) would change a played card
-		if (req.kind === 'commit' && local.revealAt != null && Date.now() >= local.revealAt) { if (tracked) refuseReq(from, seq); return }
+		// (and a late take back would leave its player without one)
+		if ((req.kind === 'commit' || req.kind === 'uncommit') && local.revealAt != null && Date.now() >= local.revealAt) { if (tracked) refuseReq(from, seq); return }
 		const patch = applyCardReq(local, req as CardReq)
 		if (!Object.keys(patch).length) { if (tracked) refuseReq(from, seq); return }
 		Object.assign(patch, ack)
@@ -1803,15 +1833,10 @@ export function joinMatch(
 		// so the count starts fresh from 3 the next time they all commit. 'advance'
 		// starts a new turn, so it always clears the anchor.
 		if (patch.cards || (req.kind === 'power' && req.op === 'emOne')) {
-			const seats = patch.seats ?? local.seats
-			const pc = patch.cards ?? local.cards ?? {}
-			const seatedIds = playerList.filter((p) => p.seat >= 0 && p.seat < seats && pc[p.id]).map((p) => p.id)
-			const fin = { ...local, ...patch } as MatchState, fctx = powerCtx(fin)
-			// Emmitt with his ultimate is in once he has a second card down too — or said 'just one' (asked only before
-			// the reveal: once the cards are up nothing un-reveals them)
-			const before = !(local.revealAt != null && Date.now() >= local.revealAt)
-			const allIn = seatedIds.length > 0 && seatedIds.every((pid) => { const cs = pc[pid]; return (cs.pending != null || cs.hand.length === 0) && !(before && wantsSecond(fin, pid, { ...fctx, revealed: false })) })
-			const keep = req.kind !== 'advance' && allIn
+			const fin = { ...local, ...patch } as MatchState
+			// once the cards are up they stay up until the turn moves on, whoever comes or goes
+			const up = cardsUp(fin, Date.now()) && turnKey(fin) === turnKey(local)
+			const keep = req.kind !== 'advance' && (up || allIn(fin))
 			patch.revealAt = keep ? (local.revealAt ?? Date.now() + REVEAL_COUNTDOWN_MS) : null
 		}
 		// log entries the host writes on a player's behalf: money changes and
