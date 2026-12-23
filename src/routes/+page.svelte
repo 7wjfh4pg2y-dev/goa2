@@ -230,6 +230,15 @@
 		mode = m;
 	}
 
+	// Create | Join at the top of both screens (2026-12-23, the user): Play opens Create, a tap here switches. Each side
+	// starts with its own room code: a fresh one to create, the last room played to join (manageBrowse fills it in)
+	function playTab(m: 'create' | 'join') {
+		if (m === mode || joining) return;
+		joinError = '';
+		if (m === 'create') randomRoom(); else room = '';
+		mode = m;
+	}
+
 	// measured heights → animated stage
 	let h: Record<string, number> = {};
 	$: stageH = h[mode] ?? 0;
@@ -913,6 +922,13 @@
 	}
 </script>
 
+{#snippet playTabs()}
+	<div class="seg seg--fill playtabs" role="group" aria-label="Create or join">
+		<button class="seg-opt" class:is-on={mode === 'create'} aria-pressed={mode === 'create'} disabled={joining} on:click={() => playTab('create')}>Create game</button>
+		<button class="seg-opt" class:is-on={mode === 'join'} aria-pressed={mode === 'join'} disabled={joining} on:click={() => playTab('join')}>Join game</button>
+	</div>
+{/snippet}
+
 <svelte:head><title>Guards of Atlantis II</title></svelte:head>
 
 <svelte:window on:resize={() => { fitUi(); measureCrest(); }} on:popstate={onPop} />
@@ -1063,6 +1079,7 @@
 					{:else if mode === 'join'}
 						<div class="step" transition:reveal bind:clientHeight={h['join']}>
 							<section class="panel formpanel">
+								{@render playTabs()}
 								<label class="fld"><span class="t-label">Name</span><input class="field" bind:value={name} placeholder="Your name" /></label>
 								<label class="fld"><span class="t-label">Room code</span><input class="field field--code up" class:is-error={!!joinError} bind:value={room} on:input={() => (joinError = '')} maxlength="8" placeholder="Code" /></label>
 								<p class="msg-error err slot">{joinError}</p>
@@ -1115,7 +1132,7 @@
 				<section class="panel cbox">
 					<header class="chead">
 						<button class="home" on:click={() => (editing ? cancelSettings() : onLogo())} aria-label={editing ? 'Back to the lobby' : 'Main menu'}><img class="logo" src={logoImage} alt="Guards of Atlantis II" /></button>
-						<h1 class="t-h1">{editing ? 'Game settings' : 'Create game'}</h1>
+						{#if editing}<h1 class="t-h1">Game settings</h1>{:else}{@render playTabs()}{/if}
 					</header>
 					<div class="cbody">
 						<div class="cform">
@@ -1401,6 +1418,8 @@
 		background: linear-gradient(90deg, transparent 0%, var(--orange) 14%, var(--brass) 50%, var(--blue) 86%, transparent 100%); }
 	.chead { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; margin: -58px 0 16px; }
 	.chead .home { width: 120px; }
+	.chead .playtabs { width: min(340px, 100%); margin-top: 4px; }
+	.playtabs :global(.seg-opt) { white-space: nowrap; }
 	.cform { display: flex; flex-direction: column; }
 	.cgrid { display: grid; grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr); gap: 0 40px; }
 	.ccol { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -1575,6 +1594,7 @@
 		.cbox::before { display: none; }
 		.chead { flex: none; flex-direction: row; gap: 12px; margin: 0; padding: 12px 12px 8px; }
 		.chead .home { width: 46px; }
+		.chead .playtabs { flex: 1; width: auto; min-width: 0; margin: 0; }
 		.cbody { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 12px 14px; }
 		/* the form sits in the middle of the room between the title and the buttons (2026-12-22, the user: centre it on every phone) */
 		.cbody { display: flex; flex-direction: column; }
@@ -1698,7 +1718,8 @@
 		.msum .pstep { font-size: 13px; gap: 3px; padding-left: 2px; padding-right: 2px; }
 		/* join: the crest and the open-games list follow the screen's height */
 		.s-col.compact .home { width: clamp(48px, 9dvh, 96px); margin-bottom: clamp(4px, 1dvh, 10px); }
-		.glist { --gr: clamp(44px, 6.6dvh, 60px); --gg: 6px; }
+		.glist { --gr: clamp(41px, 6.4dvh, 60px); --gg: 6px; }
+		.formpanel .playtabs :global(.seg-opt) { min-height: clamp(32px, 5.3dvh, 46px); }
 		.glist .gcard { padding-top: 0; padding-bottom: 0; gap: 10px; }
 		.glist .gcard .who { gap: 2px; }
 		.step .openpanel { padding: 10px 14px 12px; gap: 6px; }
