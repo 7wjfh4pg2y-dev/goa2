@@ -503,7 +503,7 @@
 	.ttl { font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--brass-hi); }
 	.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 	select { padding: 5px 28px 5px 10px; border-radius: 8px; border: 1px solid var(--hair); background-color: rgba(4, 14, 26, 0.8); color: var(--ink); font: inherit; font-size: 14px; }
-	select option { color: #0b1220; }
+	select option { color: #f5f1e8; background: #0c1c30; }
 	.tabs { display: flex; gap: 2px; height: 100%; }
 	.tabs button { position: relative; display: flex; align-items: center; gap: 6px; padding: 0 16px; border: 0; background: none; color: var(--ink-3); font-size: 15px; cursor: pointer; border-bottom: 2px solid transparent; }
 	.tabs button.on { color: var(--brass-hi); border-bottom-color: var(--brass); }

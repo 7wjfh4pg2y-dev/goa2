@@ -536,7 +536,7 @@
 	input, textarea, select { font: inherit; font-size: 14px; color: var(--ink); background: rgba(0, 0, 0, 0.3); border: 1px solid var(--hair); border-radius: 8px; padding: 6px 9px; outline: 0; box-sizing: border-box; }
 	input:focus, textarea:focus { border-color: var(--brass); }
 	textarea { width: 100%; resize: vertical; line-height: 1.4; }
-	select option { color: #0b1220; }
+	select option { color: #f5f1e8; background: #0c1c30; }
 	.fl { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--brass-hi); }
 	.fl small, label small { text-transform: none; letter-spacing: 0; color: var(--ink-3); font-size: 11px; }
 	.bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 0 14px; background: rgba(3, 10, 20, 0.92); border-bottom: 1px solid var(--brass-line); }

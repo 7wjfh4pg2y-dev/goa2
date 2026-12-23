@@ -120,6 +120,6 @@
 	.seg button:hover:not(.on) { background: rgba(255, 255, 255, .1); }
 	label { display: inline-flex; align-items: center; gap: 6px; color: #cbd5e1; }
 	select { background: rgba(255, 255, 255, .08); color: #f1f5f9; border: 1px solid rgba(255, 255, 255, .16); border-radius: 8px; padding: 3px 26px 3px 8px; font: inherit; }
-	select option { color: #0b1220; }
+	select option { color: #f5f1e8; background: #0c1c30; }
 	.chk input { accent-color: #ef7d22; }
 </style>
