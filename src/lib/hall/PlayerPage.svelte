@@ -106,7 +106,6 @@
 	const kda = (x: { k: number | null; d: number | null; m?: number | null; minions?: number | null }) => (x.k != null ? `${x.k}/${x.d}/${x.m ?? x.minions ?? '–'}` : '–');
 	function badges(m: MatchLine) {
 		const x = m.x, b: string[] = [];
-		if (x?.firstBlood) b.push('First blood');
 		if (m.won && m.d === 0) b.push('Flawless');
 		if (m.brink) b.push('Comeback');
 		if (x?.multis) b.push('Double kill');

@@ -111,9 +111,13 @@ export type Extras = {
 	chain: number | null // a defeat their whole team took part in that round (attack / forced discard / the kill)
 	treasure: number | null // rounds they earned 5+ coins more than every other hero
 	apex: number // the same hero defeated twice without falling in between
+	unbreakable: number | null // 1 = defended 3+ attacks in the game and never fell
+	lastWave: number // 1 = their team won the Final Push in the minion battle
 }
 /** what extrasOf needs to know about the game beyond its events */
 export type GameFacts = { lifeMax?: number; winner?: Team | null; type?: WinType
+	/** the win came out of the minion battle at the round's end (the last board shot is the battle's) */
+	inBattle?: boolean
 	/** the turn snapshots (round + each player's level and coins at the turn's end) — Treasure Hunter */
 	snaps?: { round?: number; cards?: Record<string, { lv?: number; level?: number; coins?: number }> }[] }
 export type LeagueGame = {
@@ -200,7 +204,7 @@ export function extrasOf(evIn: unknown, clashes: boolean, team: Record<string, T
 	for (const id of ids) out[id] = { firstBlood: 0, wipe: 0, shutdowns: 0, paybacks: 0, multis: 0, aces: 0, heavies: 0, bounty: 0,
 		giants: levels ? 0 : null, defends: clashes ? 0 : null, defDied: clashes ? 0 : null, noDefDied: clashes ? 0 : null, beatDefended: clashes ? 0 : null, relentless: clashes ? 0 : null,
 		savior: clashes ? 0 : null, punisher: 0, coup: 0, denied: clashes ? 0 : null, breakwater: clashes ? 0 : null, lastStand: clashes && facts.lifeMax ? 0 : null, sweep: 0, opening: 0, fastStart: 0, spree: 0, pacifist: clashes ? 0 : null,
-			blood: 0, riposte: clashes ? 0 : null, chain: clashes ? 0 : null, treasure: facts.snaps?.length ? 0 : null, apex: 0 }
+			blood: 0, riposte: clashes ? 0 : null, chain: clashes ? 0 : null, treasure: facts.snaps?.length ? 0 : null, apex: 0, unbreakable: clashes ? 0 : null, lastWave: 0 }
 	if (H[0]) out[H[0].e.by].firstBlood = 1
 	const streak: Record<string, number> = {}, lastKiller: Record<string, string> = {}, turnKills: Record<string, number> = {}
 	for (const { e, i } of H) {
@@ -243,6 +247,9 @@ export function extrasOf(evIn: unknown, clashes: boolean, team: Record<string, T
 		if (e.out === 'died' && e.disc && e.kind === 'attack') { if (out[e.v]) out[e.v].defDied!++; if (out[e.by]) out[e.by].beatDefended!++ }
 		if (e.out === 'died' && !e.disc && out[e.v]) out[e.v].noDefDied!++
 	}
+	// Unbreakable: 3+ attacks defended in the game, never defeated · Last Wave Standing: the Final Push won in the minion battle
+	if (clashes) for (const id of ids) if (out[id].defends! >= 3 && !H.some((h) => h.e.v === id)) out[id].unbreakable = 1
+	if (facts.type === 'final' && facts.inBattle && facts.winner) for (const id of ids) if (team[id] === facts.winner) out[id].lastWave = 1
 	moments(ev, H, C, clashes, team, out, facts)
 	return out
 }
@@ -364,7 +371,8 @@ export function gameOfRow(row: GameRowIn): LeagueGame | null {
 	for (const [id, p] of Object.entries((d.players ?? {}) as Record<string, { name: string; seat: number; hero: string; team?: Team }>))
 		if (p?.hero && p.name) teamOfId[id] = exact?.players.find((x) => x.id === id)?.team ?? p.team ?? (p.seat < Math.floor((d.seats || 2) / 2) ? 'orange' : 'blue')
 	const turnSnaps = (Array.isArray(d.turns) ? d.turns : []) as GameFacts['snaps'] & object
-	const xs = exact ? extrasOf(d.ev, (d.evv ?? 0) >= 2, teamOfId, { lifeMax: d.lifeMax, winner, type: winType(row.reason ?? d.final?.wonBy?.reason), snaps: [...turnSnaps, ...(d.final ? [d.final] : [])] }) : null
+	const xs = exact ? extrasOf(d.ev, (d.evv ?? 0) >= 2, teamOfId, { lifeMax: d.lifeMax, winner, type: winType(row.reason ?? d.final?.wonBy?.reason), snaps: [...turnSnaps, ...(d.final ? [d.final] : [])],
+		inBattle: (d.lastSeg ?? (Array.isArray(d.shots) ? d.shots[d.shots.length - 1]?.i : null) ?? -1) >= 90 }) : null
 	// the brink: the battle zone on a team's own beach (Atlanteans: lane 0, Titans: lane 2), or its Life down to 1
 	const snaps = [...(Array.isArray(d.turns) ? d.turns : []), ...(d.final ? [d.final] : [])] as { lane?: number; life?: Record<Team, number> }[]
 	const brinkOf = (t: Team) => snaps.some((x) => x.lane === (t === 'orange' ? 0 : 2) || (x.life?.[t] != null && x.life[t] <= 1))
@@ -527,7 +535,7 @@ export const kFor = (gamesBefore: number) => (gamesBefore < PROVISIONAL ? K_NEW 
 /** one player's rating change: their own rating against the enemy team's average */
 export const eloDelta = (own: number, foes: number, won: boolean, gamesBefore: number) =>
 	Math.round(kFor(gamesBefore) * ((won ? 1 : 0) - 1 / (1 + 10 ** ((foes - own) / 400))))
-const ZERO_EX: Record<keyof Extras, number> = { firstBlood: 0, wipe: 0, shutdowns: 0, paybacks: 0, multis: 0, aces: 0, heavies: 0, bounty: 0, giants: 0, defends: 0, defDied: 0, noDefDied: 0, beatDefended: 0, relentless: 0, savior: 0, punisher: 0, coup: 0, denied: 0, breakwater: 0, lastStand: 0, sweep: 0, opening: 0, fastStart: 0, spree: 0, pacifist: 0, blood: 0, riposte: 0, chain: 0, treasure: 0, apex: 0 }
+const ZERO_EX: Record<keyof Extras, number> = { firstBlood: 0, wipe: 0, shutdowns: 0, paybacks: 0, multis: 0, aces: 0, heavies: 0, bounty: 0, giants: 0, defends: 0, defDied: 0, noDefDied: 0, beatDefended: 0, relentless: 0, savior: 0, punisher: 0, coup: 0, denied: 0, breakwater: 0, lastStand: 0, sweep: 0, opening: 0, fastStart: 0, spree: 0, pacifist: 0, blood: 0, riposte: 0, chain: 0, treasure: 0, apex: 0, unbreakable: 0, lastWave: 0 }
 const heroTraits = (id: string) => (HEROES.find((h) => h.id === id)?.traits ?? []) as Trait[]
 
 export function buildLeague(rows: GameRowIn[], extra: LeagueGame[] = []): League {
@@ -713,7 +721,10 @@ export const MOMENTS: { id: string; title: string; blurb: string; of: (x: Extras
 	{ id: 'chain', title: 'Chain Reaction', blurb: 'The whole team had a hand in taking down one enemy hero in a single round', of: (x) => x.chain ?? 0 },
 	{ id: 'treasure', title: 'Treasure Hunter', blurb: 'Earned at least 5 coins more than every other hero in a single round', of: (x) => x.treasure ?? 0 },
 	{ id: 'apex', title: 'Apex Predator', blurb: 'Took down the same enemy hero twice without falling in between', of: (x) => x.apex },
-	{ id: 'pacifist', title: 'Pacifist', blurb: 'Played the whole game without attacking an enemy hero', of: (x) => x.pacifist ?? 0 }
+	{ id: 'pacifist', title: 'Pacifist', blurb: 'Played the whole game without attacking an enemy hero', of: (x) => x.pacifist ?? 0 },
+	{ id: 'first-blood', title: 'First Blood', blurb: 'Made the first hero takedown of the game', of: (x) => x.firstBlood },
+	{ id: 'unbreakable', title: 'Unbreakable', blurb: 'Fended off three or more attacks and never fell all game', of: (x) => x.unbreakable ?? 0 },
+	{ id: 'last-wave', title: 'Last Wave Standing', blurb: 'Their team won the Final Push in the minion battle', of: (x) => x.lastWave }
 ]
 /** the moments one player earned in one game, each with how many times */
 export const momentsOf = (x?: Extras | null) => (x ? MOMENTS.map((m) => ({ ...m, n: m.of(x) })).filter((m) => m.n > 0) : [])
@@ -853,11 +864,12 @@ export function titlesOf(L: League): Record<string, { title: string; blurb: stri
 // ── reading the table ───────────────────────────────────────────────────────────────────────────
 // Only the parts of `data` the league reads (not the whole log or the draft), each as its own column.
 const DATA_KEYS = ['seats', 'mapId', 'draftSystem', 'lifeMax', 'wavesMax', 'players', 'turns', 'final', 'ev', 'evv', 'builds'] as const
-export const LEAGUE_SELECT = `id,room,started_at,ended_at,winner,reason,rounds,${DATA_KEYS.map((k) => `d_${k}:data->${k}`).join(',')}`
+export const LEAGUE_SELECT = `id,room,started_at,ended_at,winner,reason,rounds,${DATA_KEYS.map((k) => `d_${k}:data->${k}`).join(',')},d_lastSeg:data->shots->-1->i`
 /** A row fetched with LEAGUE_SELECT back into the uploaded shape. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function rowOfSelect(r: any): GameRowIn {
 	const data: Record<string, unknown> = {}
 	for (const k of DATA_KEYS) if (r[`d_${k}`] != null) data[k] = r[`d_${k}`]
+	if (r.d_lastSeg != null) data.lastSeg = r.d_lastSeg // which part of the turn the game ended in (90+ = the minion battle)
 	return { id: r.id, room: r.room, started_at: r.started_at, ended_at: r.ended_at, winner: r.winner, reason: r.reason, rounds: r.rounds, data }
 }

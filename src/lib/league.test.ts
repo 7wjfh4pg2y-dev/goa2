@@ -351,6 +351,22 @@ describe('match moments: the rest', () => {
 		expect([x.A.chain, x.M.chain]).toEqual([1, 1]) // C: M forced a discard, A took her down
 		expect(extrasOf([h('A', 'B', 1, 1)], false, { ...team }).A.chain).toBeNull()
 	})
+	it('First Blood, Unbreakable and Last Wave Standing', async () => {
+		const { extrasOf, momentsOf } = await import('./league')
+		const ids = (x: unknown) => momentsOf(x as never).map((m) => m.id)
+		const evs = [cl('B', 'A', 1, 1), cl('C', 'A', 2, 1), cl('B', 'A', 3, 1), h('A', 'B', 3, 2)]
+		const x = extrasOf(evs, true, { ...team }, { winner: 'orange', type: 'final', inBattle: true })
+		expect(ids(x.A)).toEqual(expect.arrayContaining(['first-blood', 'unbreakable', 'last-wave']))
+		expect(x.M).toMatchObject({ firstBlood: 0, unbreakable: 0, lastWave: 1 })
+		expect(x.B).toMatchObject({ lastWave: 0 })
+		// a fall any time in the game, or only two attacks held off: not Unbreakable
+		expect(extrasOf([...evs, h('C', 'A', 4, 1)], true, { ...team }).A.unbreakable).toBe(0)
+		expect(extrasOf(evs.slice(1), true, { ...team }).A.unbreakable).toBe(0)
+		expect(extrasOf(evs, false, { ...team }).A.unbreakable).toBeNull()
+		// a Final Push won in the middle of a turn, or another win out of the battle
+		expect(extrasOf(evs, true, { ...team }, { winner: 'orange', type: 'final' }).A.lastWave).toBe(0)
+		expect(extrasOf(evs, true, { ...team }, { winner: 'orange', type: 'throne', inBattle: true }).A.lastWave).toBe(0)
+	})
 	it('Treasure Hunter: 5+ coins more than every other hero in a round', async () => {
 		const { extrasOf } = await import('./league')
 		const snap = (round: number, c: Record<string, [number, number]>) => ({ round, cards: Object.fromEntries(Object.entries(c).map(([k, [lv, coins]]) => [k, { lv, coins }])) })
