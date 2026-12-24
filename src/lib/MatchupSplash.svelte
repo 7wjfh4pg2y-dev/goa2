@@ -81,7 +81,7 @@
 	}
 	$: artOf = (id: string) => (phone ? art(id, sw / (sh + 32), 1.12, 0.45, 0.68) : art(id, (sw + 100) / sh, 1.08, 0.36, 0.5));
 
-	// the teams' symbols: the map's hero spawn emblems
+	// the teams' symbols: the original tie-breaker coin
 	const coin = (team: string) => emblemUrl(team);
 </script>
 

@@ -1,6 +1,6 @@
 <script lang="ts">
-	// A wave won, as the Matches card backs draw it: a hex in the winners' colour with their emblem (the map's hero
-	// spawn point: Atlantean gear / Titan star) — also the push marks on the replay's timeline.
+	// A wave won, as the Matches card backs draw it: a hex in the winners' colour with their emblem (the tie-breaker
+	// coin's face: Atlantean gear / Titan star) — also the push marks on the replay's timeline.
 	import { HEX } from './teamMarks'
 	import { emblemUrl } from '../teamEmblem'
 	export let team: 'orange' | 'blue'
