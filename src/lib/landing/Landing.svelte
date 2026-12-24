@@ -7,6 +7,7 @@
 	// Motion: transform / opacity only (the glow is a pre-glowed copy fading in); nothing runs once it has settled
 	// but the strips' slow drift and the rail's timer bar.
 	import { onDestroy, onMount } from 'svelte'
+	import Icon from '../ui/Icon.svelte'
 	import { base } from '$app/paths'
 	import { softwareGpu } from '$lib/softGpu'
 	import { heroAvatar, heroById, heroSplash, splashFace, HEROES } from '$lib/heroes'
@@ -24,6 +25,8 @@
 	export let gm = false
 	export let rejoining = ''
 	export let onJoin: (code?: string) => void = () => {}
+	/** an open game: join it and flip a coin for a team */
+	export let onFlip: (code: string) => void = () => {}
 	export let onLearn: () => void = () => {}
 	export let onMatches: () => void = () => {}
 	/** something covers the landing (the Matches window): its moving parts rest */
@@ -354,6 +357,7 @@
 						{/if}
 						{#if shown.kind === 'mine'}<button class="go fill" on:click={() => onJoin(shown.code)}>Rejoin</button>
 						{:else if shown.kind === 'live'}<button class="go" on:click={() => onJoin(shown.code)}>Watch</button>
+						{:else if shown.kind === 'open' && seated(shown) < shown.seats.length}<button class="go fill flip" on:click={() => onFlip(shown.code)} title="Join this game and let a coin pick your team"><Icon name="coin" /> Flip for a team</button>
 						{:else if shown.kind === 'replay' && shown.gameId && shown.replayable}<button class="go" on:click={() => onReplay(shown.gameId ?? '')}>▶ Replay</button>{/if}
 					</div>
 					{#if shown.kind === 'replay' && shown.reason}<div class="sub" use:fit={W}>{shown.reason}</div>{/if}
@@ -538,6 +542,8 @@
 	button.vin:focus-visible .vplus { border-color: var(--brass-hi); color: var(--brass-hi); }
 	@media (hover: hover) { button.vin:hover .vplus { border-color: var(--brass-hi); color: var(--brass-hi); } button.vin:hover .vn { color: var(--brass-hi); } }
 	.go { border: 1px solid var(--line); background: rgba(4, 13, 24, 0.6); color: var(--brass-hi); border-radius: 999px; padding: 10px 20px; font-size: 16px; cursor: pointer; }
+	.go.flip { display: inline-flex; align-items: center; gap: 8px; }
+	.go.flip :global(svg) { width: 18px; height: 18px; }
 	.go.fill { background: var(--brass-hi); color: #1a1408; border-color: var(--brass-hi); }
 	@media (hover: hover) { .go:hover { filter: brightness(1.08); } }
 

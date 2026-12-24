@@ -225,16 +225,38 @@
 	$: if (mode === 'menu' || mode === 'adminhub') fromLanding = false;
 	function landTo(m: 'create' | 'join', code = '') {
 		goPlayer();
-		fromLanding = true;
+		fromLanding = true; flipRoom = '';
 		if (m === 'join') { room = code; joinError = ''; }
 		mode = m;
+	}
+
+	// "Flip for a team" on an open game of the landing (2026-12-24, the user): into that room, then the lobby's own team
+	// flip by itself. With a name saved it goes straight in; without one the Join form asks for it first
+	let flipRoom = '';
+	$: flipsIn = !!flipRoom && room.trim().toUpperCase() === flipRoom;
+	function landFlip(code: string) {
+		landTo('join', code);
+		flipRoom = code.trim().toUpperCase();
+		if (name.trim()) joinGame();
+	}
+	// once we're in the lobby AND can see who sits where (presence comes separately from the room's state)
+	$: if (flipRoom && session && (mode === 'draft' || mode === 'game')) flipRoom = ''; // it began without us
+	$: if (flipsIn && session && mode === 'lobby' && $players.some((p) => p.id === $state.host)) flipOnArrival();
+	function flipOnArrival() {
+		const s = session;
+		flipRoom = '';
+		setTimeout(() => {
+			if (session !== s || mode !== 'lobby' || mySeat >= 0) return;
+			if (seatedCount >= seatCount) { seatNotice = 'The last seat was just taken.'; setTimeout(() => (seatNotice = ''), 3500); return; }
+			flipForTeam();
+		}, 700);
 	}
 
 	// Create | Join at the top of both screens (2026-12-23, the user): Play opens Create, a tap here switches. Each side
 	// starts with its own room code: a fresh one to create, the last room played to join (manageBrowse fills it in)
 	function playTab(m: 'create' | 'join') {
 		if (m === mode || joining) return;
-		joinError = '';
+		joinError = ''; flipRoom = '';
 		if (m === 'create') randomRoom(); else room = '';
 		mode = m;
 	}
@@ -560,7 +582,7 @@
 		closeSession();
 		clearActive();
 		leaveRole(); // an active GM unlock stays (Sign out ends it)
-		pw = ''; pwError = false; notice = '';
+		pw = ''; pwError = false; notice = ''; flipRoom = '';
 		mode = 'landing';
 	}
 	function goPlayer() {
@@ -794,13 +816,18 @@
 		const seat = openSeatsOn(side)[0];
 		if (seat === undefined) return; // table full
 		flipping = true;
-		session?.flipJoin(side, name); // let everyone else see the flip too
+		const s = session;
+		s?.flipJoin(side, name); // let everyone else see the flip too
 		playCoin(side, { ...flipCaps(name, side), after: () => {
 			flipping = false;
+			if (session !== s || mySeat >= 0) return; // left while it spun
+			// someone sat there while it spun: the next open seat on that side
+			const at = takenSeats.has(seat) ? openSeatsOn(side)[0] : seat;
+			if (at === undefined) { seatNotice = `The ${teamName(side)} just filled up.`; setTimeout(() => (seatNotice = ''), 3500); return; }
 			const c = pick || firstFreeColor();
 			color = c;
-			session?.setSelf({ seat, color: c });
-			writeActive({ seat, color: c });
+			session?.setSelf({ seat: at, color: c });
+			writeActive({ seat: at, color: c });
 		} });
 	}
 	// tap any open seat: take it if you're unseated, or move there if you're
@@ -985,7 +1012,7 @@
 <div class="uiscale tide pre" class:land={land && mode === 'lobby'} style="--ui:{mode === 'lobby' ? uiL : ui}">
 	{#if mode === 'landing'}
 		<Landing items={feed} ready={feedReady} logo={logoImage} paint={paintLanding} gate={!doorsOpen} mobile={mobile || portrait} gm={$role === 'admin' || gmActive()} rejoining={joining ? room : ''}
-			onPlay={() => landTo('create')} onJoin={(c) => landTo('join', c ?? '')} onLearn={goLearn}
+			onPlay={() => landTo('create')} onJoin={(c) => landTo('join', c ?? '')} onFlip={landFlip} onLearn={goLearn}
 			onGM={() => (mode = gmActive() ? 'adminhub' : 'admin')} onReplay={(id) => goto(`${base}/replay?game=${encodeURIComponent(id)}`)} onOpened={doorsOpened} onMatches={() => (matchesOpen = true)} covered={matchesOpen} />
 		{#if matchesOpen}<Matches onClose={() => (matchesOpen = false)} onReplay={(id) => goto(`${base}/replay?game=${encodeURIComponent(id)}`)} />{/if}
 	{:else if family}
@@ -1085,7 +1112,7 @@
 								<p class="msg-error err slot">{joinError}</p>
 								<div class="row">
 									<button class="btn btn-ghost" on:click={() => (fromLanding ? goHome() : (mode = 'menu'))}><Icon name="back" /> Back</button>
-									<button class="btn btn-duo" on:click={joinGame} disabled={!room.trim() || !name.trim() || joining}>{joining ? 'Joining…' : 'Join game'}</button>
+									<button class="btn btn-duo" on:click={joinGame} disabled={!room.trim() || !name.trim() || joining}>{joining ? 'Joining…' : flipsIn ? 'Join and flip' : 'Join game'}</button>
 								</div>
 							</section>
 							<section class="panel openpanel">
