@@ -87,5 +87,6 @@
 
 <style>
 	.card { width: 100%; aspect-ratio: 1192 / 1664; }
-	.cardface { width: 100%; height: 100%; display: block; border-radius: 4%; }
+	/* the face holds the card's shape by itself, so a box of another shape can't squash it */
+	.cardface { width: 100%; height: auto; aspect-ratio: 1192 / 1664; display: block; border-radius: 4%; }
 </style>

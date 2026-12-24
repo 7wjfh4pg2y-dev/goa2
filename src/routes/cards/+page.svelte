@@ -218,7 +218,7 @@
 	.c-RED .tl, .c-BLUE .tl, .c-GREEN .tl { left: -24px; }
 
 	.cc { width: var(--cw); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--ink); }
-	.face { display: block; width: 100%; border-radius: 6%; transition: transform .25s ease, opacity .25s ease, filter .25s ease; box-shadow: 0 6px 16px rgba(0,0,0,.45); }
+	.face { display: block; flex: none; width: 100%; border-radius: 6%; transition: transform .25s ease, opacity .25s ease, filter .25s ease; box-shadow: 0 6px 16px rgba(0,0,0,.45); }
 	.cc:hover .face { transform: translateY(-3px); }
 	.cc.hand .face { box-shadow: 0 0 0 2px var(--brass), 0 0 18px rgba(216,179,106,.45), 0 6px 16px rgba(0,0,0,.45); }
 	.cc.item .face { transform: rotate(180deg); opacity: .78; }
@@ -246,8 +246,8 @@
 	.base b { font-weight: normal; font-size: 17px; }
 	.base small { color: var(--brass-hi); font-size: 13px; }
 	.pv { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; }
-	.pvc { height: 100cqh; max-width: 100cqw; aspect-ratio: 1192 / 1664; }
-	.pvc :global(.card) { width: 100%; height: 100%; }
+	/* the biggest whole card that fits: the width decides, the face keeps its own shape */
+	.pvc { width: min(100cqw, calc(100cqh * 1192 / 1664)); }
 	.hand { display: flex; gap: 6px; justify-content: center; }
 	.hc { width: 58px; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 6%; opacity: .75; }
 	.hc.on, .hc:hover { opacity: 1; box-shadow: 0 0 0 2px var(--brass); }
