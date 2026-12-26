@@ -20,14 +20,14 @@
 		dominating: 'laurel', cursed: 'mask', 'first-blood': 'drop', godlike: 'star', rampages: 'fire', relentless: 'target', pacifist: 'dove',
 		speedrun: 'hourglass', marathon: 'hourglass', hoard: 'coins', 'old-money': 'coins', commitment: 'swap', 'one-trick': 'target',
 		ace: 'trophy', shutdown: 'lock', payback: 'swap', 'two-birds': 'kill', 'giant-slayer': 'target', 'bounty-hunter': 'coins',
-		'heavy-lifter': 'minion', brink: 'life', 'throne-breaker': 'throne', ascended: 'gear', ultimate: 'bolt', fed: 'death', carry: 'trophy', 'sharks-prey': 'drop', duelist: 'swap', 'perfect-storm': 'bolt', 'coin-collector': 'coins', nemesis: 'target',
+		'heavy-lifter': 'minion', brink: 'life', 'throne-breaker': 'throne', ascended: 'gear', ultimate: 'bolt', fed: 'death', carry: 'trophy', 'sharks-prey': 'drop', 'perfect-storm': 'bolt', 'coin-collector': 'coins', nemesis: 'target',
 		'guardian-angel': 'shield', 'avenging-angel': 'kill', closer: 'death', denied: 'shield', unbroken: 'shield', clutch: 'life', undertow: 'minion', 'early-bird': 'drop', 'spring-tide': 'minion'
 	};
 	// the match moments' own medals (ids 'm-<moment>')
 	const MICON: Record<string, GlyphName> = {
 		eye: 'swap', spree: 'fire', rampage: 'fire', relentless: 'target', savior: 'shield', punisher: 'kill', coup: 'death', denied: 'shield', breakwater: 'shield',
 		'last-stand': 'life', ace: 'trophy', 'clean-sweep': 'minion', 'opening-strike': 'drop', 'fast-start': 'minion', blood: 'drop', 'bounty-claimed': 'coins',
-		riposte: 'swap', chain: 'bolt', treasure: 'coins', apex: 'target', pacifist: 'dove',
+		chain: 'bolt', treasure: 'coins', apex: 'target', pacifist: 'dove',
 		'first-blood': 'drop', unbreakable: 'shield', 'last-wave': 'minion'
 	};
 	const iconOf = (a: Award): GlyphName => (a.moment ? MICON[a.id.slice(2)] : ICON[a.id]) ?? 'trophy';

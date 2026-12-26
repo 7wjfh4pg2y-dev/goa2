@@ -107,7 +107,6 @@ export type Extras = {
 	spree: number // 3 hero defeats in a row without falling (one per life)
 	pacifist: number | null // 1 = the whole game without attacking an enemy hero
 	blood: number // defeated a hero already defeated twice this game (Blood in the Water)
-	riposte: number | null // defeated a hero who had earlier fended off one of their attacks this game
 	chain: number | null // a defeat their whole team took part in that round (attack / forced discard / the kill)
 	treasure: number | null // rounds they earned 5+ coins more than every other hero
 	apex: number // the same hero defeated twice without falling in between
@@ -204,7 +203,7 @@ export function extrasOf(evIn: unknown, clashes: boolean, team: Record<string, T
 	for (const id of ids) out[id] = { firstBlood: 0, wipe: 0, shutdowns: 0, paybacks: 0, multis: 0, aces: 0, heavies: 0, bounty: 0,
 		giants: levels ? 0 : null, defends: clashes ? 0 : null, defDied: clashes ? 0 : null, noDefDied: clashes ? 0 : null, beatDefended: clashes ? 0 : null, relentless: clashes ? 0 : null,
 		savior: clashes ? 0 : null, punisher: 0, coup: 0, denied: clashes ? 0 : null, breakwater: clashes ? 0 : null, lastStand: clashes && facts.lifeMax ? 0 : null, sweep: 0, opening: 0, fastStart: 0, spree: 0, pacifist: clashes ? 0 : null,
-			blood: 0, riposte: clashes ? 0 : null, chain: clashes ? 0 : null, treasure: facts.snaps?.length ? 0 : null, apex: 0, unbreakable: clashes ? 0 : null, lastWave: 0 }
+			blood: 0, chain: clashes ? 0 : null, treasure: facts.snaps?.length ? 0 : null, apex: 0, unbreakable: clashes ? 0 : null, lastWave: 0 }
 	if (H[0]) out[H[0].e.by].firstBlood = 1
 	const streak: Record<string, number> = {}, lastKiller: Record<string, string> = {}, turnKills: Record<string, number> = {}
 	for (const { e, i } of H) {
@@ -286,8 +285,6 @@ function moments(ev: GameEvent[], H: { e: Extract<GameEvent, { k: 'hero' }>; i: 
 		const pk = `${e.by}|${e.v}`
 		if ((pair[pk] = (pair[pk] ?? 0) + 1) === 2) { x.apex++; pair[pk] = 0 }
 		if (clashes) {
-			// Riposte: the hero had fended off one of their attacks earlier this game
-			if (C.some((c) => c.i < i && c.e.kind === 'attack' && c.e.out === 'defended' && c.e.by === e.by && c.e.v === e.v)) x.riposte!++
 			// Chain Reaction: every member of the killer's team (2+) attacked or forced a discard on this hero this round, or made the kill
 			const crew = Object.keys(team).filter((id) => team[id] === team[e.by] && out[id])
 			const prev = [...H].reverse().find((h) => h.i < i && h.e.v === e.v && h.e.r === e.r)?.i ?? -1
@@ -540,7 +537,7 @@ export const kFor = (gamesBefore: number) => (gamesBefore < PROVISIONAL ? K_NEW 
 /** one player's rating change: their own rating against the enemy team's average */
 export const eloDelta = (own: number, foes: number, won: boolean, gamesBefore: number) =>
 	Math.round(kFor(gamesBefore) * ((won ? 1 : 0) - 1 / (1 + 10 ** ((foes - own) / 400))))
-const ZERO_EX: Record<keyof Extras, number> = { firstBlood: 0, wipe: 0, shutdowns: 0, paybacks: 0, multis: 0, aces: 0, heavies: 0, bounty: 0, giants: 0, defends: 0, defDied: 0, noDefDied: 0, beatDefended: 0, relentless: 0, savior: 0, punisher: 0, coup: 0, denied: 0, breakwater: 0, lastStand: 0, sweep: 0, opening: 0, fastStart: 0, spree: 0, pacifist: 0, blood: 0, riposte: 0, chain: 0, treasure: 0, apex: 0, unbreakable: 0, lastWave: 0 }
+const ZERO_EX: Record<keyof Extras, number> = { firstBlood: 0, wipe: 0, shutdowns: 0, paybacks: 0, multis: 0, aces: 0, heavies: 0, bounty: 0, giants: 0, defends: 0, defDied: 0, noDefDied: 0, beatDefended: 0, relentless: 0, savior: 0, punisher: 0, coup: 0, denied: 0, breakwater: 0, lastStand: 0, sweep: 0, opening: 0, fastStart: 0, spree: 0, pacifist: 0, blood: 0, chain: 0, treasure: 0, apex: 0, unbreakable: 0, lastWave: 0 }
 const heroTraits = (id: string) => (HEROES.find((h) => h.id === id)?.traits ?? []) as Trait[]
 
 export function buildLeague(rows: GameRowIn[], extra: LeagueGame[] = []): League {
@@ -722,7 +719,6 @@ export const MOMENTS: { id: string; title: string; blurb: string; of: (x: Extras
 	{ id: 'fast-start', title: 'Fast Start', blurb: 'Their team defeated more minions in round 1 than it has heroes', of: (x) => x.fastStart },
 	{ id: 'blood', title: 'Blood in the Water', blurb: 'Defeated a hero who had already been defeated twice this game', of: (x) => x.blood },
 	{ id: 'bounty-claimed', title: 'Bounty Claimed', blurb: 'Defeated a hero who was on a killing spree', of: (x) => x.shutdowns },
-	{ id: 'riposte', title: 'Riposte', blurb: 'Defeated a hero who had defended one of their attacks earlier in the game', of: (x) => x.riposte ?? 0 },
 	{ id: 'chain', title: 'Chain Reaction', blurb: 'Every teammate helped attack and defeat the same enemy hero in one round', of: (x) => x.chain ?? 0 },
 	{ id: 'treasure', title: 'Treasure Hunter', blurb: 'Earned at least 5 coins more than every other hero in one round', of: (x) => x.treasure ?? 0 },
 	{ id: 'apex', title: 'Apex Predator', blurb: 'Defeated the same hero twice without being defeated in between', of: (x) => x.apex },
@@ -828,7 +824,6 @@ export function awardsOf(games: LeagueGame[], players: PlayerAgg[]): Award[] {
 	career('spring-tide', 'Spring Tide', 'Most Fast Start awards', ex('fastStart'), (n) => `${n} Fast Start`, X)
 	career('shutdown', 'Big Game Hunter', 'Most Bounty Claimed awards', ex('shutdowns'), (n) => plural(n, 'bounty').replace('bountys', 'bounties'), X)
 	career('sharks-prey', "Shark's Prey", 'Most Blood in the Water awards', ex('blood'), (n) => `${n} Blood in the Water`, X)
-	career('duelist', 'The Duelist', 'Most Riposte awards', ex('riposte', true), (n) => plural(n, 'Riposte'), X)
 	career('perfect-storm', 'Perfect Storm', 'Most Chain Reaction awards', ex('chain', true), (n) => `${n} Chain Reaction`, X)
 	career('coin-collector', 'Coin Collector', 'Most Treasure Hunter awards', (p) => (p.xGames && p.ex.treasure ? p.ex.treasure : null), (n) => `${n} Treasure Hunter`, X)
 	career('nemesis', 'Nemesis', 'Most Apex Predator awards', ex('apex'), (n) => `${n} Apex Predator`, X)

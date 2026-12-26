@@ -344,10 +344,9 @@ describe('match moments: the rest', () => {
 		const y = extrasOf([h('A', 'B', 1, 1), h('B', 'A', 1, 2), h('A', 'B', 2, 1)], false, { ...team })
 		expect(y.A.apex).toBe(0) // fell in between
 	})
-	it('Riposte and Chain Reaction', async () => {
+	it('Chain Reaction', async () => {
 		const { extrasOf } = await import('./league')
 		const x = extrasOf([cl('A', 'B', 1, 1), h('A', 'B', 2, 1), cl('M', 'C', 2, 2, 'none', 'force'), h('A', 'C', 2, 3), h('M', 'B', 3, 1)], true, { ...team })
-		expect([x.A.riposte, x.M.riposte]).toEqual([1, 0])
 		expect([x.A.chain, x.M.chain]).toEqual([1, 1]) // C: M forced a discard, A took her down
 		expect(extrasOf([h('A', 'B', 1, 1)], false, { ...team }).A.chain).toBeNull()
 	})

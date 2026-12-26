@@ -96,7 +96,7 @@ export function cardMoments(g: Pick<LeagueGame, 'players'>): CardMoment[] {
 	const order = (id: string) => momentOrder.indexOf(id)
 	return out.sort((a, b) => order(a.id) - order(b.id))
 }
-const momentOrder = ['first-blood', 'opening-strike', 'fast-start', 'spree', 'rampage', 'ace', 'eye', 'punisher', 'savior', 'relentless', 'riposte', 'apex', 'blood', 'bounty-claimed', 'chain', 'clean-sweep', 'treasure', 'denied', 'breakwater', 'last-stand', 'unbreakable', 'pacifist', 'coup', 'last-wave']
+const momentOrder = ['first-blood', 'opening-strike', 'fast-start', 'spree', 'rampage', 'ace', 'eye', 'punisher', 'savior', 'relentless', 'apex', 'blood', 'bounty-claimed', 'chain', 'clean-sweep', 'treasure', 'denied', 'breakwater', 'last-stand', 'unbreakable', 'pacifist', 'coup', 'last-wave']
 
 /** The token each way to win wears (landing/StatToken). */
 /** how a game was won, in one sentence (the victory symbols' tips) */
