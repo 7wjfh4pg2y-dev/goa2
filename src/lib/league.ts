@@ -113,14 +113,22 @@ export type Extras = {
 	unbreakable: number | null // 1 = defended 3+ attacks in the game and never fell
 	lastWave: number // 1 = their team won the Final Push in the minion battle
 	throneWin: number // 1 = their team won by pushing into the enemy Throne
-	setup: number | null // attacked a hero who defended, then a teammate defeated that hero in the same round
-	disarmed: number | null // forced a hero to discard, then a teammate defeated that hero in the same round
-	bait: number | null // defended an enemy's attack, then a teammate defeated that enemy this turn or the next, same round
+	tagTeam: number | null // two teammates, one hero, one round: a forced discard from one, an attack from the other, defeated by either
+	honeypot: number | null // defended an enemy's attack, then a teammate defeated that enemy this turn or the next, same round
+	karma: number | null // defended an attack / forced discard, then defeated that same enemy in the same turn
+	collateral: number | null // … then defeated a different enemy in the same turn
+	minionaire: number // 1 = defeated 7+ minions in the game
+	trifecta: number // 1 = defeated a melee, a ranged and a heavy minion in the game
+	juggling: number | null // rounds they attacked / forced a discard on 2+ different enemies
+	glowUp: number | null // rounds they gained 3+ levels in
+	brinkWin: number // 1 = their team won by Kill Victory with the battle zone on its own beach
 }
 /** what extrasOf needs to know about the game beyond its events */
 export type GameFacts = { lifeMax?: number; winner?: Team | null; type?: WinType
 	/** the win came out of the minion battle at the round's end (the last board shot is the battle's) */
 	inBattle?: boolean
+	/** where the battle zone was at the end (0 the Atlanteans' beach, 1 the middle, 2 the Titans' beach) */
+	lane?: number
 	/** the turn snapshots (round + each player's level and coins at the turn's end) — Treasure Hunter */
 	snaps?: { round?: number; cards?: Record<string, { lv?: number; level?: number; coins?: number }> }[] }
 export type LeagueGame = {
@@ -208,7 +216,7 @@ export function extrasOf(evIn: unknown, clashes: boolean, team: Record<string, T
 		giants: levels ? 0 : null, defends: clashes ? 0 : null, defDied: clashes ? 0 : null, noDefDied: clashes ? 0 : null, beatDefended: clashes ? 0 : null, relentless: clashes ? 0 : null,
 		savior: clashes ? 0 : null, punisher: 0, coup: 0, denied: clashes ? 0 : null, breakwater: clashes ? 0 : null, lastStand: clashes && facts.lifeMax ? 0 : null, sweep: 0, opening: 0, fastStart: 0, spree: 0, pacifist: clashes ? 0 : null,
 			blood: 0, chain: clashes ? 0 : null, treasure: facts.snaps?.length ? 0 : null, apex: 0, unbreakable: clashes ? 0 : null, lastWave: 0,
-			throneWin: 0, setup: clashes ? 0 : null, disarmed: clashes ? 0 : null, bait: clashes ? 0 : null }
+			throneWin: 0, tagTeam: clashes ? 0 : null, honeypot: clashes ? 0 : null, karma: clashes ? 0 : null, collateral: clashes ? 0 : null, minionaire: 0, trifecta: 0, juggling: clashes ? 0 : null, glowUp: facts.snaps?.length ? 0 : null, brinkWin: 0 }
 	if (H[0]) out[H[0].e.by].firstBlood = 1
 	const streak: Record<string, number> = {}, lastKiller: Record<string, string> = {}, turnKills: Record<string, number> = {}
 	for (const { e, i } of H) {
@@ -256,6 +264,16 @@ export function extrasOf(evIn: unknown, clashes: boolean, team: Record<string, T
 	if (facts.type === 'final' && facts.inBattle && facts.winner) for (const id of ids) if (team[id] === facts.winner) out[id].lastWave = 1
 	// Coup d'État: a throne win, for the whole team
 	if (facts.type === 'throne' && facts.winner) for (const id of ids) if (team[id] === facts.winner) out[id].throneWin = 1
+	// Back from the Brink: a Kill Victory with the battle zone on the winners' own beach (Atlanteans: lane 0, Titans: lane 2)
+	if (facts.type === 'life' && facts.winner && facts.lane === (facts.winner === 'orange' ? 0 : 2)) for (const id of ids) if (team[id] === facts.winner) out[id].brinkWin = 1
+	for (const id of ids) {
+		const mine = ev.filter((e): e is Extract<GameEvent, { k: 'minion' }> => e.k === 'minion' && e.by === id)
+		if (mine.length >= 7) out[id].minionaire = 1
+		if (['melee', 'ranged', 'heavy'].every((r) => mine.some((e) => e.role === r))) out[id].trifecta = 1
+		// Juggling Act: once per round
+		if (clashes) for (const r of new Set(C.map((c) => c.e.r)))
+			if (new Set(C.filter((c) => c.e.by === id && c.e.r === r && c.e.out !== 'cancel' && team[c.e.v] && team[c.e.v] !== team[id]).map((c) => c.e.v)).size >= 2) out[id].juggling!++
+	}
 	moments(ev, H, C, clashes, team, out, facts)
 	return out
 }
@@ -298,17 +316,20 @@ function moments(ev: GameEvent[], H: { e: Extract<GameEvent, { k: 'hero' }>; i: 
 			const next = H.find((h) => h.i > i && h.e.v === e.v)?.i ?? Infinity
 			const took = (m: string) => m === e.by || C.some((c) => c.e.by === m && c.e.v === e.v && c.e.r === e.r && c.e.out !== 'cancel' && c.i > prev && c.i < next)
 			if (crew.length >= 2 && crew.every(took)) for (const m of crew) out[m].chain!++
-			// the assists: a teammate's part in this defeat, this round and since the hero's last fall (one of each per defeat)
 			const part = C.filter((c) => c.i > prev && c.i < i && c.e.r === e.r && c.e.out === 'defended')
-			for (const m of crew) {
-				if (m === e.by) continue
-				// The Setup: their attack made the hero defend · Disarmed: they forced the hero to discard
-				if (part.some((c) => c.e.by === m && c.e.v === e.v && c.e.kind === 'attack')) out[m].setup!++
-				if (part.some((c) => c.e.by === m && c.e.v === e.v && c.e.kind === 'force')) out[m].disarmed!++
-				// Bait and Switch: they defended the fallen hero's attack this turn or the turn before, and were still standing
-				if (part.some((c) => c.e.by === e.v && c.e.v === m && c.e.kind === 'attack' && k - tix(c.e) <= 1
-					&& !H.some((h) => h.e.v === m && h.i > c.i && h.i < i))) out[m].bait!++
-			}
+			// Tag Team: one of them forced the hero to discard, the other attacked, and one of the two defeated the hero
+			const how = C.find((c) => c.e.out === 'died' && c.e.by === e.by && c.e.v === e.v && c.e.r === e.r && c.e.t === e.t)?.e.kind
+			const duo = how ? crew.filter((m) => m !== e.by && part.some((c) => c.e.by === m && c.e.v === e.v && c.e.kind !== how)) : []
+			if (duo.length) for (const m of [e.by, ...duo]) out[m].tagTeam!++
+			// Honeypot: they defended the fallen hero's attack this turn or the turn before, and were still standing
+			for (const m of crew)
+				if (m !== e.by && part.some((c) => c.e.by === e.v && c.e.v === m && c.e.kind === 'attack' && k - tix(c.e) <= 1
+					&& !H.some((h) => h.e.v === m && h.i > c.i && h.i < i))) out[m].honeypot!++
+			// Instant Karma / Collateral Karma: earlier this turn they defended against this very enemy / only against others
+			const held = C.filter((c) => c.i < i && c.e.out === 'defended' && c.e.v === e.by && c.e.r === e.r && c.e.t === e.t && team[c.e.by] !== team[e.by]
+				&& !H.some((h) => h.e.v === e.by && h.i > c.i && h.i < i))
+			if (held.some((c) => c.e.by === e.v)) x.karma!++
+			else if (held.length) x.collateral!++
 		}
 	}
 	// Treasure Hunter: a round in which they earned 5+ coins more than every other hero
@@ -320,9 +341,17 @@ function moments(ev: GameEvent[], H: { e: Extract<GameEvent, { k: 'hero' }>; i: 
 		for (const sn of facts.snaps) if (sn.round != null && sn.cards) ends.set(sn.round, sn.cards)
 		const ids = Object.keys(team).filter((id) => out[id])
 		let last: Record<string, number> = Object.fromEntries(ids.map((id) => [id, 0]))
+		// Glow-Up: the level at each round's end against the round before (everyone starts at 1)
+		const lvl: Record<string, number> = Object.fromEntries(ids.map((id) => [id, 1]))
 		for (const r of [...ends.keys()].sort((a, b) => a - b)) {
 			const now: Record<string, number> = {}
-			for (const id of ids) now[id] = worth(ends.get(r)![id]) ?? last[id]
+			for (const id of ids) {
+				const held = ends.get(r)![id]
+				now[id] = worth(held) ?? last[id]
+				const lv = held?.lv ?? held?.level ?? lvl[id]
+				if (lv - lvl[id] >= 3) out[id].glowUp!++
+				lvl[id] = lv
+			}
 			const got = ids.map((id) => ({ id, n: now[id] - last[id] }))
 			for (const g of got) if (got.length >= 2 && got.every((o) => o.id === g.id || g.n - o.n >= 5)) out[g.id].treasure!++
 			last = now
@@ -392,7 +421,7 @@ export function gameOfRow(row: GameRowIn): LeagueGame | null {
 		if (p?.hero && p.name) teamOfId[id] = exact?.players.find((x) => x.id === id)?.team ?? p.team ?? (p.seat < Math.floor((d.seats || 2) / 2) ? 'orange' : 'blue')
 	const turnSnaps = (Array.isArray(d.turns) ? d.turns : []) as GameFacts['snaps'] & object
 	const xs = exact ? extrasOf(d.ev, (d.evv ?? 0) >= 2, teamOfId, { lifeMax: d.lifeMax, winner, type: winType(row.reason ?? d.final?.wonBy?.reason), snaps: [...turnSnaps, ...(d.final ? [d.final] : [])],
-		inBattle: (d.lastSeg ?? (Array.isArray(d.shots) ? d.shots[d.shots.length - 1]?.i : null) ?? -1) >= 90 }) : null
+		lane: d.final?.lane, inBattle: (d.lastSeg ?? (Array.isArray(d.shots) ? d.shots[d.shots.length - 1]?.i : null) ?? -1) >= 90 }) : null
 	// the brink: the battle zone on a team's own beach (Atlanteans: lane 0, Titans: lane 2), or its Life down to 1
 	const snaps = [...(Array.isArray(d.turns) ? d.turns : []), ...(d.final ? [d.final] : [])] as { lane?: number; life?: Record<Team, number> }[]
 	const brinkOf = (t: Team) => snaps.some((x) => x.lane === (t === 'orange' ? 0 : 2) || (x.life?.[t] != null && x.life[t] <= 1))
@@ -555,7 +584,7 @@ export const kFor = (gamesBefore: number) => (gamesBefore < PROVISIONAL ? K_NEW 
 /** one player's rating change: their own rating against the enemy team's average */
 export const eloDelta = (own: number, foes: number, won: boolean, gamesBefore: number) =>
 	Math.round(kFor(gamesBefore) * ((won ? 1 : 0) - 1 / (1 + 10 ** ((foes - own) / 400))))
-const ZERO_EX: Record<keyof Extras, number> = { firstBlood: 0, wipe: 0, shutdowns: 0, paybacks: 0, multis: 0, aces: 0, heavies: 0, bounty: 0, giants: 0, defends: 0, defDied: 0, noDefDied: 0, beatDefended: 0, relentless: 0, savior: 0, punisher: 0, coup: 0, denied: 0, breakwater: 0, lastStand: 0, sweep: 0, opening: 0, fastStart: 0, spree: 0, pacifist: 0, blood: 0, chain: 0, treasure: 0, apex: 0, unbreakable: 0, lastWave: 0, throneWin: 0, setup: 0, disarmed: 0, bait: 0 }
+const ZERO_EX: Record<keyof Extras, number> = { firstBlood: 0, wipe: 0, shutdowns: 0, paybacks: 0, multis: 0, aces: 0, heavies: 0, bounty: 0, giants: 0, defends: 0, defDied: 0, noDefDied: 0, beatDefended: 0, relentless: 0, savior: 0, punisher: 0, coup: 0, denied: 0, breakwater: 0, lastStand: 0, sweep: 0, opening: 0, fastStart: 0, spree: 0, pacifist: 0, blood: 0, chain: 0, treasure: 0, apex: 0, unbreakable: 0, lastWave: 0, throneWin: 0, tagTeam: 0, honeypot: 0, karma: 0, collateral: 0, minionaire: 0, trifecta: 0, juggling: 0, glowUp: 0, brinkWin: 0 }
 const heroTraits = (id: string) => (HEROES.find((h) => h.id === id)?.traits ?? []) as Trait[]
 
 export function buildLeague(rows: GameRowIn[], extra: LeagueGame[] = []): League {
@@ -745,9 +774,15 @@ export const MOMENTS: { id: string; title: string; blurb: string; of: (x: Extras
 	{ id: 'unbreakable', title: 'Unbreakable', blurb: 'Defended 3+ attacks in the game and was never defeated', of: (x) => x.unbreakable ?? 0 },
 	{ id: 'last-wave', title: 'Deus Ex Minion', blurb: 'Their team won the Final Push in the minion battle', of: (x) => x.lastWave },
 	{ id: 'coup-detat', title: "Coup d'État", blurb: 'Their team won by pushing into the enemy Throne', of: (x) => x.throneWin },
-	{ id: 'setup', title: 'The Setup', blurb: 'Attacked a hero who defended, then a teammate defeated them in the same round', of: (x) => x.setup ?? 0 },
-	{ id: 'disarmed', title: 'Disarmed', blurb: 'Forced a hero to discard, then a teammate defeated them in the same round', of: (x) => x.disarmed ?? 0 },
-	{ id: 'bait', title: 'Bait and Switch', blurb: "Defended a hero's attack, then a teammate defeated them this turn or next, same round", of: (x) => x.bait ?? 0 }
+	{ id: 'tag-team', title: 'Tag Team', blurb: 'One teammate forced a discard, the other attacked, and the hero was defeated that round', of: (x) => x.tagTeam ?? 0 },
+	{ id: 'honeypot', title: 'Honeypot', blurb: "Defended a hero's attack, then a teammate defeated them this turn or next, same round", of: (x) => x.honeypot ?? 0 },
+	{ id: 'karma', title: 'Instant Karma', blurb: 'Defended against an enemy, then defeated that same enemy in the same turn', of: (x) => x.karma ?? 0 },
+	{ id: 'collateral', title: 'Collateral Karma', blurb: 'Defended against one enemy, then defeated a different enemy in the same turn', of: (x) => x.collateral ?? 0 },
+	{ id: 'minionaire', title: 'Minionaire', blurb: 'Defeated 7+ minions in the game', of: (x) => x.minionaire },
+	{ id: 'trifecta', title: 'Trifecta', blurb: 'Defeated a melee, a ranged and a heavy minion in the game', of: (x) => x.trifecta },
+	{ id: 'juggling', title: 'Juggling Act', blurb: 'Attacked or forced a discard on 2+ different enemies in one round', of: (x) => x.juggling ?? 0 },
+	{ id: 'glow-up', title: 'Glow-Up', blurb: 'Gained 3+ levels in one round', of: (x) => x.glowUp ?? 0 },
+	{ id: 'brink', title: 'Back from the Brink', blurb: 'Their team won by Kill Victory with the battle zone on their own beach', of: (x) => x.brinkWin }
 ]
 /** the moments one player earned in one game, each with how many times */
 export const momentsOf = (x?: Extras | null) => (x ? MOMENTS.map((m) => ({ ...m, n: m.of(x) })).filter((m) => m.n > 0) : [])
@@ -854,7 +889,7 @@ export function awardsOf(games: LeagueGame[], players: PlayerAgg[]): Award[] {
 	career('giant-slayer', 'Giant Slayer', 'Most defeats of heroes 2+ levels above them', (p) => (p.xGames && p.ex.giants ? p.ex.giants : null), (n) => plural(n, 'giant'), X)
 	career('bounty-hunter', 'Bounty Hunter', 'Most gold from hero defeats and assists', ex('bounty'), (n) => plural(n, 'coin'), X)
 	career('heavy-lifter', 'Heavy Lifter', 'Most heavy minions defeated', ex('heavies'), (n) => plural(n, 'heavy'), X)
-	career('brink', 'Back from the Brink', 'Most wins after the battle zone reached their own beach or their team was down to 1 Life', (p) => p.brinks, (n) => plural(n, 'comeback'), X)
+	career('brink', 'Comeback Kings', 'Most wins after the battle zone reached their own beach or their team was down to 1 Life', (p) => p.brinks, (n) => plural(n, 'comeback'), X)
 	career('throne-breaker', 'Throne Breaker', 'Most wins by pushing into the enemy Throne', (p) => p.byType.throne.wins, (n) => plural(n, 'throne'), X)
 	career('ascended', 'Ascended', 'Unlocked their ultimate in the earliest round', (p) => p.fastUlt, (n) => `round ${n}`, { ...X, low: true })
 	game('fed', 'Fed the Enemy', 'Was defeated the most times in one game', (gp) => gp.deaths, (n) => plural(n, 'defeat'), X)

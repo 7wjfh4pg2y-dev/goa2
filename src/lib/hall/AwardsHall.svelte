@@ -28,7 +28,7 @@
 		eye: 'swap', spree: 'fire', rampage: 'fire', relentless: 'target', savior: 'shield', punisher: 'kill', coup: 'death', denied: 'shield', breakwater: 'shield',
 		'last-stand': 'life', ace: 'trophy', 'clean-sweep': 'minion', 'opening-strike': 'drop', 'fast-start': 'minion', blood: 'drop', 'bounty-claimed': 'coins',
 		chain: 'bolt', treasure: 'coins', apex: 'target', pacifist: 'dove',
-		'first-blood': 'drop', unbreakable: 'shield', 'last-wave': 'minion', 'coup-detat': 'throne', setup: 'kill', disarmed: 'lock', bait: 'swap'
+		'first-blood': 'drop', unbreakable: 'shield', 'last-wave': 'minion', 'coup-detat': 'throne', 'tag-team': 'kill', honeypot: 'target', karma: 'swap', collateral: 'swap', minionaire: 'coins', trifecta: 'minion', juggling: 'kill', 'glow-up': 'bolt', brink: 'hourglass'
 	};
 	const iconOf = (a: Award): GlyphName => (a.moment ? MICON[a.id.slice(2)] : ICON[a.id]) ?? 'trophy';
 	type Grp = 'moment' | 'game' | 'career' | 'extra';

@@ -344,18 +344,42 @@ describe('match moments: the rest', () => {
 		const y = extrasOf([h('A', 'B', 1, 1), h('B', 'A', 1, 2), h('A', 'B', 2, 1)], false, { ...team })
 		expect(y.A.apex).toBe(0) // fell in between
 	})
-	it('The Setup, Disarmed and Bait and Switch: a teammate finishes it', async () => {
+	it('Tag Team: a forced discard and an attack from two teammates', async () => {
 		const { extrasOf } = await import('./league')
-		const g = (...ev: unknown[]) => { const x = extrasOf(ev, true, { ...team }); return [x.M.setup, x.M.disarmed, x.M.bait, x.A.setup] }
-		expect(g(cl('M', 'B', 1, 1), h('A', 'B', 1, 3))).toEqual([1, 0, 0, 0])
-		expect(g(cl('M', 'B', 1, 1), h('A', 'B', 2, 1))).toEqual([0, 0, 0, 0]) // the next round
-		expect(g(cl('M', 'B', 1, 1), h('M', 'B', 1, 3))).toEqual([0, 0, 0, 0]) // finished it alone (Relentless)
-		expect(g(cl('M', 'B', 1, 1), h('A', 'B', 1, 2), h('A', 'B', 1, 4))).toEqual([1, 0, 0, 0]) // counts for one defeat
-		expect(g(cl('M', 'B', 1, 1, 'defended', 'force'), h('A', 'B', 1, 3))).toEqual([0, 1, 0, 0])
-		expect(g(cl('M', 'B', 1, 1, 'none', 'force'), h('A', 'B', 1, 3))).toEqual([0, 0, 0, 0]) // nothing discarded
-		expect(g(cl('B', 'M', 1, 1), h('A', 'B', 1, 2))).toEqual([0, 0, 1, 0])
-		expect(g(cl('B', 'M', 1, 1), h('A', 'B', 1, 3))).toEqual([0, 0, 0, 0]) // two turns later
-		expect(g(cl('B', 'M', 1, 1), h('C', 'M', 1, 1), h('A', 'B', 1, 2))).toEqual([0, 0, 0, 0]) // M fell first
+		const g = (...ev: unknown[]) => { const x = extrasOf(ev, true, { ...team }); return [x.A.tagTeam, x.M.tagTeam] }
+		const force = (t: number, r = 1) => cl('M', 'B', r, t, 'defended', 'force'), kill = (r: number, t: number, kind = 'attack') => [cl('A', 'B', r, t, 'died', kind), h('A', 'B', r, t)]
+		expect(g(force(1), ...kill(1, 3))).toEqual([1, 1])
+		expect(g(cl('M', 'B', 1, 1), ...kill(1, 3, 'force'))).toEqual([1, 1]) // the other way round
+		expect(g(cl('M', 'B', 1, 1), ...kill(1, 3))).toEqual([0, 0]) // two attacks
+		expect(g(force(4), ...kill(2, 1))).toEqual([0, 0]) // the next round
+		expect(g(cl('M', 'B', 1, 1, 'none', 'force'), ...kill(1, 3))).toEqual([0, 0]) // nothing discarded
+	})
+	it('Honeypot, Instant Karma, Collateral Karma', async () => {
+		const { extrasOf } = await import('./league')
+		const pot = (...ev: unknown[]) => extrasOf(ev, true, { ...team }).M.honeypot
+		expect(pot(cl('B', 'M', 1, 1), h('A', 'B', 1, 2))).toBe(1)
+		expect(pot(cl('B', 'M', 1, 1), h('A', 'B', 1, 3))).toBe(0) // two turns later
+		expect(pot(cl('B', 'M', 1, 1), h('C', 'M', 1, 1), h('A', 'B', 1, 2))).toBe(0) // M fell first
+		const k = (...ev: unknown[]) => { const x = extrasOf(ev, true, { ...team }).A; return [x.karma, x.collateral] }
+		expect(k(cl('B', 'A', 1, 1), h('A', 'B', 1, 1))).toEqual([1, 0])
+		expect(k(cl('B', 'A', 1, 1, 'defended', 'force'), h('A', 'C', 1, 1))).toEqual([0, 1])
+		expect(k(cl('B', 'A', 1, 1), cl('C', 'A', 1, 1), h('A', 'B', 1, 1))).toEqual([1, 0]) // never both for one defeat
+		expect(k(cl('B', 'A', 1, 1), h('A', 'B', 1, 2))).toEqual([0, 0]) // the next turn
+	})
+	it('Minionaire, Trifecta, Juggling Act, Glow-Up, Back from the Brink', async () => {
+		const { extrasOf } = await import('./league')
+		const m = (role: string) => ({ ...mn('A', 1, 1), role })
+		const x = extrasOf([m('melee'), m('ranged'), m('heavy'), ...Array(3).fill(m('melee'))], true, { ...team }).A
+		expect([x.minionaire, x.trifecta]).toEqual([0, 1])
+		expect(extrasOf(Array(7).fill(m('melee')), true, { ...team }).A).toMatchObject({ minionaire: 1, trifecta: 0 })
+		const j = (...ev: unknown[]) => extrasOf(ev, true, { ...team }).A.juggling
+		expect(j(cl('A', 'B', 1, 1), cl('A', 'C', 1, 3, 'none', 'force'))).toBe(1)
+		expect([j(cl('A', 'B', 1, 1), cl('A', 'C', 2, 1)), j(cl('A', 'B', 1, 1), cl('A', 'C', 1, 2, 'cancel'))]).toEqual([0, 0])
+		const sn = (round: number, a: number, b: number) => ({ round, cards: { A: { lv: a, coins: 0 }, M: { lv: b, coins: 0 } } })
+		const g = extrasOf([], false, { ...team }, { snaps: [sn(1, 1, 2), sn(2, 4, 4)] })
+		expect([g.A.glowUp, g.M.glowUp]).toEqual([1, 0])
+		const b = (lane: number, type: 'life' | 'throne' = 'life') => extrasOf([], false, { ...team }, { winner: 'orange', type, lane })
+		expect([b(0).A.brinkWin, b(0).M.brinkWin, b(0).B.brinkWin, b(1).A.brinkWin, b(0, 'throne').A.brinkWin]).toEqual([1, 1, 0, 0, 0])
 	})
 	it("Coup d'État: the whole team on a throne win", async () => {
 		const { extrasOf } = await import('./league')

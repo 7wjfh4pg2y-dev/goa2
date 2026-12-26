@@ -66,7 +66,9 @@ export function bySeat<T extends Record<string, any> | null | undefined>(data: T
 		out.turns = data.turns.map((sn: Rec) => {
 			if (!sn?.cards || typeof sn.cards !== 'object') return sn
 			const cards: Rec = {}
-			for (const [k, v] of Object.entries(sn.cards as Rec)) { const o = to(k) as string; if (!(o in cards) || o === k) cards[o] = v }
+			// both ids can hold cards in one snapshot (a returning id's old deck beside the one in play): the one further on is the real one
+			const far = (c: unknown) => { const x = c as { lv?: number; coins?: number }; return (x?.lv ?? 1) * 1000 + (x?.coins ?? 0) }
+			for (const [k, v] of Object.entries(sn.cards as Rec)) { const o = to(k) as string; if (!(o in cards) || far(v) > far(cards[o]) || (o === k && far(v) === far(cards[o]))) cards[o] = v }
 			return { ...sn, cards }
 		})
 	// per-player maps (a shot's hands / discards): the seat owner's entry wins, else the last one seen
