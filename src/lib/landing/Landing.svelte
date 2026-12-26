@@ -237,9 +237,13 @@
 			const box = node.parentElement
 			if (!box) return
 			const cs = getComputedStyle(box)
-			const avail = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+			let avail = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+			// beside others on a row (a phone's slim bubble): what they leave
+			if (cs.display.endsWith('flex') && cs.flexDirection === 'row')
+				for (const o of box.children) if (o !== node && getComputedStyle(o).display !== 'none' && getComputedStyle(o).position !== 'absolute') avail -= o.getBoundingClientRect().width + (parseFloat(cs.columnGap) || 0)
 			const need = Math.max(node.scrollWidth, node.getBoundingClientRect().width)
-			if (avail > 0 && need > avail + 0.5) node.style.zoom = String(Math.max(0.4, Math.floor((avail / need) * 1000) / 1000))
+			if (box.closest('.rail')) avail -= 1.5 // widths are rounded: without a hair to spare the last letter turns into …
+			if (avail > 0 && need > avail + 0.5) node.style.zoom = String(Math.max(node.classList.contains('vn') ? Math.min(1, 9 / parseFloat(getComputedStyle(node).fontSize)) : 0.4, Math.floor((avail / need) * 1000) / 1000)) // seat names: 9 px at least, then …
 		}
 		const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(run) : null
 		if (node.parentElement) ro?.observe(node.parentElement)
@@ -292,9 +296,19 @@
 		return [r.map ?? '', r.waves ? `${r.waves} waves` : '', r.life ? `${r.life} Life` : '', r.draft ? DRAFT_NAME[r.draft] ?? '' : '', stars].filter(Boolean)
 	}
 	const tab = (it: FeedItem) => (it.kind === 'mine' ? 'Yours' : it.kind === 'live' ? 'Live' : it.kind === 'open' ? 'Open' : 'Replay')
-	const tabName = (it: FeedItem) => (it.kind === 'replay' ? day(it.endedAt) || it.code : it.code)
+	// the bubbles' short day: "Today" / "Yesterday" / "Fri 12 Dec", and "12 Dec 2025" (no weekday) for another year
+	function shortDay(t?: string | number | null): string {
+		if (t == null || t === '') return ''
+		const d = new Date(t)
+		return !isNaN(d.getTime()) && d.getFullYear() !== new Date().getFullYear() && !/day/.test(day(t)) ? d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : day(t)
+	}
+	const tabName = (it: FeedItem) => (it.kind === 'replay' ? shortDay(it.endedAt) || it.code : it.code)
 	// the bubble's second line: when a replay ended / a game began
-	$: tabTime = (it: FeedItem) => (it.kind === 'replay' ? (it.endedAt ? (W <= 760 || H <= 520 ? '' : 'Ended ') + clock(it.endedAt) : '') : it.since ? 'Began ' + (day(it.since) === 'Today' ? '' : day(it.since) + ', ') + clock(it.since) : it.phase === 'lobby' ? 'Filling up' : '')
+	function began(t: number) {
+		const d = day(t)
+		return d === 'Today' ? 'Began ' + clock(t) : (d === 'Yesterday' ? d : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })) + ', ' + clock(t)
+	}
+	$: tabTime = (it: FeedItem) => (it.kind === 'replay' ? (it.endedAt ? (W <= 760 || H <= 520 ? '' : 'Ended ') + clock(it.endedAt) : '') : it.since ? began(it.since) : it.phase === 'lobby' ? 'Filling up' : '')
 	const heroTitle = (s: FeedSeat) => (s.hero ? `${s.name ? s.name + ' · ' : ''}${heroById(s.hero)?.name ?? ''}` : s.name ?? 'Open seat')
 	const pipsOf = (n: number, max: number) => Array.from({ length: max }, (_, i) => i < n)
 
@@ -312,7 +326,7 @@
 					{@const b = stripBox(k, shown.seats.length)}
 					{@const pl = k === 0 ? ext : 0}
 					{@const pr = k === shown.seats.length - 1 ? ext : 0}
-					<div class="s" class:empty={!s.hero} class:last={k === shown.seats.length - 1} style:left="calc({b.left} - {pl}px)" style:width="calc({b.width} + {pl + pr}px)" style:--pl="{pl}px" style:--pr="{pr}px" style:--c={s.color} style:--tc={TEAM_HEX[s.team]} in:stripIn|global={{ k, skip: still }}>
+					<div class="s" class:empty={!s.hero} class:last={k === shown.seats.length - 1} style:left="calc({b.left} - {pl}px)" style:width="calc({b.width} + {pl + pr}px)" style:--pl="{pl}px" style:--pr="{pr}px" style:--pw="{(W - 4 * (shown.seats.length - 1)) / shown.seats.length}px" style:--c={s.color} style:--tc={TEAM_HEX[s.team]} in:stripIn|global={{ k, skip: still }}>
 						{#if s.hero}
 							{@const ab = artBox(s.hero, k, shown.seats.length, W, H, ext, ang)}
 							{#if ab}<span class="kb"><span class="kz" style:left="{ab.l}px" style:right="{ab.r}px" style:transform-origin="{ab.ox}px {ab.oy}px" style:background-image="url({heroSplash(s.hero)})" style:background-size="auto {ab.h}px" style:background-position="{ab.bx}px {ab.by}px"></span></span>{/if}
@@ -322,11 +336,11 @@
 								</span>
 							{/if}
 						{:else}
-							<span class="vac" class:taken={!!s.name} style:--t={TEAM_HEX[s.team]}>
+							<span class="vac" class:many={mobile && shown.seats.length > 6} class:taken={!!s.name} style:--t={TEAM_HEX[s.team]}>
 								{#if s.name}
-									<span class="vin"><i class="vdot" style:--c={s.color}>{s.name.slice(0, 1)}</i><span class="vn">{s.name}</span><span class="vs">Seated</span></span>
+									<span class="vin"><i class="vdot" style:--c={s.color}>{s.name.slice(0, 1)}</i><span class="vn" use:fit={W}>{s.name}</span><span class="vs" use:fit={W}>Seated</span></span>
 								{:else}
-									<button class="vin sit" on:click={() => onJoin(shown.code)} title="Take a seat on the {teamName(s.team)}"><i class="vplus">+</i><span class="vn">{mobile ? 'Sit' : 'Take a seat'}</span><span class="vs">{teamName(s.team)}</span></button>
+									<button class="vin sit" on:click={() => onJoin(shown.code)} title="Take a seat on the {teamName(s.team)}"><i class="vplus">+</i><span class="vn" use:fit={W}>{mobile || W / shown.seats.length < 150 ? 'Sit' : 'Take a seat'}</span><span class="vs" use:fit={W}>{teamName(s.team)}</span></button>
 								{/if}
 							</span>
 						{/if}
@@ -343,13 +357,13 @@
 	<!-- the game's card -->
 	<div class="cardw" class:in={cardIn && ready}>
 		{#key shown.key}
-			<div class="cc" class:opn={shown.kind === 'open'}>
+			<div class="cc" class:opn={shown.phase === 'lobby'}>
 				{#if isQuiet}
 					<span class="k">All quiet</span>
 					<div class="ttl small">No games on right now</div>
 					<div class="sub" use:fit={W}>Start one and it shows up here for everyone.</div>
 				{:else}
-					<span class="k {shown.kind}" use:fit={W}><span class="glow"></span>{shown.kind === 'mine' ? 'Your game · live' : shown.kind === 'live' ? 'Live' : shown.kind === 'open' ? `${shown.seats.length - seated(shown)} seat${shown.seats.length - seated(shown) === 1 ? '' : 's'} open` : 'Finished'}</span>
+					<span class="k {shown.kind}" use:fit={W}><span class="glow"></span>{shown.kind === 'mine' ? (shown.phase === 'lobby' ? 'Your game · filling up' : 'Your game · live') : shown.kind === 'live' ? 'Live' : shown.kind === 'open' ? `${shown.seats.length - seated(shown)} seat${shown.seats.length - seated(shown) === 1 ? '' : 's'} open` : 'Finished'}</span>
 					<div class="th" use:fit={W}>
 						{#if shown.kind === 'replay'}
 							<div class="ttl small">{#if shown.winner}<span class={shown.winner === 'orange' ? 'or' : 'bl'}>{teamName(shown.winner)}</span> won{:else}Game over{/if}</div>
@@ -379,7 +393,7 @@
 						{/each}
 					</div>
 					{#if shown.life && shown.lifeMax}
-						<div class="life">Life
+						<div class="life" use:fit={W}>Life
 							<span class="pips">{#each pipsOf(shown.life[0], shown.lifeMax) as on}<i class:off={!on} style:--c="var(--or)"></i>{/each}</span>
 							<span class="pips">{#each pipsOf(shown.life[1], shown.lifeMax) as on}<i class:off={!on} style:--c="var(--bl)"></i>{/each}</span>
 						</div>
@@ -401,7 +415,7 @@
 		<div class="rail" class:one={rooms === 1} class:in={cardIn && ready}>
 			{#each list as it, i (it.key)}
 				<button class:on={i === c} class:room={it.kind !== 'replay'} on:click={() => show(i)}>
-					<span class="k {it.kind}">{tab(it)}</span><b>{tabName(it)}</b><small class="tt">{tabTime(it) || '\u00a0'}</small>
+					<span class="k {it.kind}">{tab(it)}</span><b use:fit={W + tabName(it)}>{tabName(it)}</b><small class="tt" use:fit={W + tabTime(it)}>{tabTime(it) || '\u00a0'}</small>
 					{#if i === c && phase === 'done'}{#key c + ':' + shown.key}<i style:--rot="{ROT}ms"></i>{/key}{/if}
 				</button>
 			{/each}
@@ -468,17 +482,19 @@
 	   the paintings are only 720 px tall, and 1.4 was soft / pixelly on a phone) */
 	.mobile .kz { transform: scale(1.18) translateY(3%); animation: kbm 12s var(--amb-io, steps(144)) forwards; }
 	@keyframes kbm { from { transform: scale(1.18) translateY(3%); } to { transform: scale(1.02) translateY(-1%); } }
-		.vac { position: absolute; top: 0; bottom: 0; left: -45%; right: -45%; transform: skewX(var(--sk)); background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 30%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 26%, #061526), #03101e 75%); display: flex; align-items: center; justify-content: center; padding-bottom: 16vh; padding-left: var(--pl, 0px); padding-right: var(--pr, 0px); }
+		.vac { position: absolute; top: 0; bottom: 0; left: calc(-25% - 10vh); right: calc(-25% - 10vh); transform: skewX(var(--sk)); background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 30%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 26%, #061526), #03101e 75%); display: flex; align-items: center; justify-content: center; --pb: 16vh; padding-bottom: var(--pb); padding-left: var(--pl, 0px); padding-right: var(--pr, 0px); }
 	.vac.taken { background: radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--t) 42%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--t) 34%, #061526), #03101e 75%); }
-	.vin { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 0 8px; max-width: 100%; }
-	.vdot, .vplus { width: clamp(48px, 7vw, 84px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: clamp(22px, 3vw, 38px); }
+	.vin { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 0 8px; max-width: calc(var(--pw) - 10px); --sh: calc(var(--pb) / 2 * tan(var(--sk))); transform: translateX(var(--sh)); } /* never wider than its own panel, and moved along its slant so it stays in the middle of it */
+	.s.last .vin { max-width: calc(var(--pw) - 10px - var(--sh)); transform: translateX(calc(var(--sh) / 2)); }
+	.vdot, .vplus { width: min(clamp(48px, 7vw, 84px), var(--pw) - 16px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: clamp(22px, 3vw, 38px); }
 	.vdot { background: rgba(4, 13, 24, 0.6); box-shadow: 0 0 0 3px var(--c), 0 0 24px color-mix(in srgb, var(--c) 45%, transparent); color: var(--ink); }
 	.vplus { border: 2px dashed rgba(255, 255, 255, 0.3); color: rgba(255, 255, 255, 0.5); animation: pulse 2.4s ease-in-out infinite; }
 	.vn { font-size: clamp(14px, 1.6vw, 22px); letter-spacing: 0.08em; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 	.vac:not(.taken) .vn { color: var(--ink2); }
 	.vs { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink3); }
-	.mobile .vs { display: none; }
-	.mobile .vac { padding-bottom: 38vh; }
+	.mobile .vs, .many .vn { display: none; } /* more than 6 seats on a phone: only the discs */
+	.many .vdot, .many .vplus { width: 30px; font-size: 15px; } .mobile .vin { padding: 0; }
+	.mobile .vac { --pb: 38vh; }
 	.mobile .vn { font-size: 12px; letter-spacing: 0.04em; }
 	/* the game card sits in the bottom band, under the heroes' faces (they are all in the top half of their paintings) */
 	.vig { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg, rgba(2, 7, 14, 0.94), rgba(2, 7, 14, 0.72) 26%, rgba(2, 7, 14, 0.25) 46%, transparent 58%); }
@@ -503,7 +519,7 @@
 	.ttl.small { font-size: clamp(32px, 4vw, 50px); line-height: 1.05; }
 	.sub { font-size: 15px; color: var(--ink2); }
 	/* every line of the game info stays one row: `fit` shrinks it (zoom) to the width it has */
-	.sub, .th, .teams, .totals, .rules, .k, .tn, .pcap b, .pcap small { white-space: nowrap; }
+	.sub, .th, .teams, .totals, .rules, .k, .tn, .life, .vs, .go, .gmlink, .nav, .rail button, .pcap b, .pcap small { white-space: nowrap; }
 	.th, .rules, .totals { flex-wrap: nowrap !important; }
 	.th > *, .rules > *, .totals > * { flex-shrink: 0; }
 	/* the teams row keeps its faces whole; only a team's names shorten (…) when there's no room */
@@ -550,7 +566,7 @@
 
 	.rail { position: absolute; left: 430px; right: 34px; bottom: 30px; z-index: 6; display: flex; justify-content: flex-end; gap: 10px; pointer-events: none; }
 	.rail button { pointer-events: auto; position: relative; flex: 0 1 130px; min-width: 0; padding: 10px 12px 12px; text-align: left; border: 1px solid var(--hair); border-radius: 12px; background: rgba(4, 13, 24, 0.82); cursor: pointer; overflow: hidden; }
-	.rail button .k { display: block; font-size: 10px; }
+	.rail button .k { display: block; flex-shrink: 0; font-size: 10px; }
 	.rail button b { font-weight: 400; font-size: 17px; letter-spacing: 0.06em; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.rail button .tt { display: block; font-size: 11px; letter-spacing: 0.04em; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
 	.rail button.on { border-color: var(--line); }
@@ -595,7 +611,8 @@
 	/* (the doors part on the canvas, .doorcv — drawDoors) */
 
 	/* tablets: the bubbles get their own line between the card and the menu */
-	@media (min-width: 761px) and (max-width: 1239px) and (min-height: 521px) {
+	@media (min-width: 761px) and (max-width: 1299px) and (min-height: 521px) {
+		.vac { --pb: 30vh; }
 		.rail { left: 34px; bottom: 96px; justify-content: flex-start; }
 		.rail button { flex-basis: 150px; }
 		.cardw { bottom: 190px; }
@@ -623,6 +640,7 @@
 		.hint .dk { display: none; }
 		.hint .ph { display: inline; }
 	}
+	@media (max-width: 760px) and (max-height: 600px) and (orientation: portrait) { .mobile .vac { --pb: 50vh; } }
 	@media (max-height: 520px) and (orientation: landscape) {
 		/* a phone on its side: a short card in the bottom band (no team names or Life), the faces sit higher (artBox) */
 		.cardw { left: 24px; right: auto; width: min(400px, 46vw); top: auto; bottom: calc(68px + env(safe-area-inset-bottom, 0px)); transform: none; }
@@ -630,7 +648,7 @@
 		.cardw .teams { margin: 6px 0; }
 		.ttl { font-size: 38px; }
 		.vs { display: none; }
-		.vac { padding-bottom: 24vh; }
+		.vac, .mobile .vac { --pb: 34vh; }
 		.rail button b { font-size: 13px; }
 		.rail { left: auto; right: 16px; bottom: 54px; width: min(350px, calc(54vw - 48px)); }
 		.two .cardw { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
