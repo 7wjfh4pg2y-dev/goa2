@@ -126,15 +126,20 @@ export function replayItem(row: Row): FeedItem | null {
 
 const RANK = { mine: 0, live: 1, open: 2, replay: 3 } as const
 
-/** Everything the Cinema screen rotates through: your game, live games, games filling up, then up to `maxReplays` replays. */
-export function buildFeed(rooms: RoomInfo[], me: string, replays: Row[], maxReplays = 2): FeedItem[] {
+// which rooms get a place when there are more than fit: your own, then the ones you can still join, then the ones to watch
+const KEEP = { mine: 0, open: 1, live: 2, replay: 3 } as const
+
+/** Everything the Cinema screen rotates through: up to `maxRooms` games that are on (yours, live, filling up), then the
+ *  last `maxReplays` finished ones (2026-12-24, the user: 2 open games + the last 3). Play → Join lists every room. */
+export function buildFeed(rooms: RoomInfo[], me: string, replays: Row[], maxReplays = 3, maxRooms = 2): FeedItem[] {
 	const seen = new Set<string>()
-	const items: FeedItem[] = []
+	let items: FeedItem[] = []
 	for (const r of rooms) {
 		if (!r?.room || seen.has(r.room)) continue
 		seen.add(r.room)
 		items.push(roomItem(r, me))
 	}
+	items = items.sort((a, b) => KEEP[a.kind] - KEEP[b.kind] || a.code.localeCompare(b.code)).slice(0, maxRooms)
 	items.sort((a, b) => RANK[a.kind] - RANK[b.kind] || a.code.localeCompare(b.code))
 	let k = 0
 	for (const row of replays) {

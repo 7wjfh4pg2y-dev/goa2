@@ -30,10 +30,22 @@ describe('landing feed', () => {
 			room({ room: 'MINE', phase: 'draft', count: 4, seatInfo: [{ n: 'Priya', h: 'wasp', c: '#14b8a6' }, { n: 'Sam', h: null, c: '#a855f7' }, null, null] })
 		]
 		const rep = { id: 'g', room: 'OLD', players: { a: { name: 'A', seat: 0, hero: 'arien' }, b: { name: 'B', seat: 1, hero: 'wasp' } } }
-		const feed = buildFeed(rooms, ' priya ', [rep, rep, rep])
-		expect(feed.map((f) => f.kind)).toEqual(['mine', 'live', 'open', 'replay', 'replay'])
+		const feed = buildFeed(rooms, ' priya ', [rep, rep, rep, rep], 3, 3)
+		expect(feed.map((f) => f.kind)).toEqual(['mine', 'live', 'open', 'replay', 'replay', 'replay'])
 		expect(feed[0].code).toBe('MINE')
 		expect(feed[0].seats[0].hero).toBe('wasp')
+	})
+
+	it('shows two rooms at most and the last three games; a room you can join beats one to watch', () => {
+		const rooms = [
+			room({ room: 'LIVE', phase: 'game', started: true, count: 4 }),
+			room({ room: 'OPEN', phase: 'lobby', count: 1, names: ['Mo'] }),
+			room({ room: 'MINE', phase: 'game', started: true, count: 4, seatInfo: [{ n: 'Priya', h: 'wasp', c: '#14b8a6' }, null, null, null] })
+		]
+		const rep = (id: string) => ({ id, room: 'OLD', players: { a: { name: 'A', seat: 0, hero: 'arien' }, b: { name: 'B', seat: 1, hero: 'wasp' } } })
+		const reps = ['1', '2', '3', '4'].map(rep)
+		expect(buildFeed(rooms, 'Priya', reps).map((f) => f.key)).toEqual(['room:MINE', 'room:OPEN', 'game:1', 'game:2', 'game:3'])
+		expect(buildFeed(rooms.slice(0, 2), 'Priya', reps).map((f) => f.kind)).toEqual(['live', 'open', 'replay', 'replay', 'replay'])
 	})
 
 	it('older hosts that only announce names still fill their seats in order', () => {

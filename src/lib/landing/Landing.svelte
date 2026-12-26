@@ -62,6 +62,7 @@
 	})()
 	$: list = items.length ? items : [quiet]
 	$: isQuiet = !items.length
+	$: rooms = items.filter((it) => it.kind !== 'replay').length // games that are on: their own row of bubbles on phones
 
 	// ---- the doors -----------------------------------------------------------------------------------
 	$: n = phase === 'closed' ? panelCount(list) : frozenN || panelCount(list)
@@ -293,7 +294,7 @@
 	const tab = (it: FeedItem) => (it.kind === 'mine' ? 'Yours' : it.kind === 'live' ? 'Live' : it.kind === 'open' ? 'Open' : 'Replay')
 	const tabName = (it: FeedItem) => (it.kind === 'replay' ? day(it.endedAt) || it.code : it.code)
 	// the bubble's second line: when a replay ended / a game began
-	const tabTime = (it: FeedItem) => (it.kind === 'replay' ? (it.endedAt ? 'Ended ' + clock(it.endedAt) : '') : it.since ? 'Began ' + (day(it.since) === 'Today' ? '' : day(it.since) + ', ') + clock(it.since) : it.phase === 'lobby' ? 'Filling up' : '')
+	$: tabTime = (it: FeedItem) => (it.kind === 'replay' ? (it.endedAt ? (W <= 760 || H <= 520 ? '' : 'Ended ') + clock(it.endedAt) : '') : it.since ? 'Began ' + (day(it.since) === 'Today' ? '' : day(it.since) + ', ') + clock(it.since) : it.phase === 'lobby' ? 'Filling up' : '')
 	const heroTitle = (s: FeedSeat) => (s.hero ? `${s.name ? s.name + ' · ' : ''}${heroById(s.hero)?.name ?? ''}` : s.name ?? 'Open seat')
 	const pipsOf = (n: number, max: number) => Array.from({ length: max }, (_, i) => i < n)
 
@@ -302,7 +303,7 @@
 	onDestroy(() => { timers.forEach(clearTimeout); if (doorRaf) cancelAnimationFrame(doorRaf); if (rot) clearInterval(rot); if (paintT) clearTimeout(paintT) })
 </script>
 
-<div class="landing" class:mobile class:covered class:lite bind:clientWidth={W} bind:clientHeight={H}>
+<div class="landing" class:two={rooms > 0 && list.length > rooms} class:mobile class:covered class:lite bind:clientWidth={W} bind:clientHeight={H}>
 	<!-- CINEMA: the strips -->
 	<div class="strips" class:dim={phase !== 'done' && !cardIn}>
 		{#if ready}<div class="fz">{#key shown.key}
@@ -342,7 +343,7 @@
 	<!-- the game's card -->
 	<div class="cardw" class:in={cardIn && ready}>
 		{#key shown.key}
-			<div class="cc">
+			<div class="cc" class:opn={shown.kind === 'open'}>
 				{#if isQuiet}
 					<span class="k">All quiet</span>
 					<div class="ttl small">No games on right now</div>
@@ -397,9 +398,9 @@
 	</div>
 
 	{#if !isQuiet && list.length > 1}
-		<div class="rail" class:in={cardIn && ready}>
-			{#each list.slice(0, 5) as it, i (it.key)}
-				<button class:on={i === c} on:click={() => show(i)}>
+		<div class="rail" class:one={rooms === 1} class:in={cardIn && ready}>
+			{#each list as it, i (it.key)}
+				<button class:on={i === c} class:room={it.kind !== 'replay'} on:click={() => show(i)}>
 					<span class="k {it.kind}">{tab(it)}</span><b>{tabName(it)}</b><small class="tt">{tabTime(it) || '\u00a0'}</small>
 					{#if i === c && phase === 'done'}{#key c + ':' + shown.key}<i style:--rot="{ROT}ms"></i>{/key}{/if}
 				</button>
@@ -543,12 +544,12 @@
 	@media (hover: hover) { button.vin:hover .vplus { border-color: var(--brass-hi); color: var(--brass-hi); } button.vin:hover .vn { color: var(--brass-hi); } }
 	.go { border: 1px solid var(--line); background: rgba(4, 13, 24, 0.6); color: var(--brass-hi); border-radius: 999px; padding: 10px 20px; font-size: 16px; cursor: pointer; }
 	.go.flip { display: inline-flex; align-items: center; gap: 8px; }
-	.go.flip :global(svg) { width: 18px; height: 18px; }
+	.go.flip :global(svg) { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
 	.go.fill { background: var(--brass-hi); color: #1a1408; border-color: var(--brass-hi); }
 	@media (hover: hover) { .go:hover { filter: brightness(1.08); } }
 
-	.rail { position: absolute; right: 34px; bottom: 30px; z-index: 6; display: flex; gap: 10px; }
-	.rail button { position: relative; width: 130px; padding: 10px 12px 12px; text-align: left; border: 1px solid var(--hair); border-radius: 12px; background: rgba(4, 13, 24, 0.82); cursor: pointer; overflow: hidden; }
+	.rail { position: absolute; left: 430px; right: 34px; bottom: 30px; z-index: 6; display: flex; justify-content: flex-end; gap: 10px; pointer-events: none; }
+	.rail button { pointer-events: auto; position: relative; flex: 0 1 130px; min-width: 0; padding: 10px 12px 12px; text-align: left; border: 1px solid var(--hair); border-radius: 12px; background: rgba(4, 13, 24, 0.82); cursor: pointer; overflow: hidden; }
 	.rail button .k { display: block; font-size: 10px; }
 	.rail button b { font-weight: 400; font-size: 17px; letter-spacing: 0.06em; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.rail button .tt { display: block; font-size: 11px; letter-spacing: 0.04em; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
@@ -593,15 +594,29 @@
 	/* 2 · a glint runs across, the doors part (the middle ones first) */
 	/* (the doors part on the canvas, .doorcv — drawDoors) */
 
+	/* tablets: the bubbles get their own line between the card and the menu */
+	@media (min-width: 761px) and (max-width: 1239px) and (min-height: 521px) {
+		.rail { left: 34px; bottom: 96px; justify-content: flex-start; }
+		.rail button { flex-basis: 150px; }
+		.cardw { bottom: 190px; }
+		.opn .teams { display: none; } /* the seats above say who is in */
+	}
 	@media (max-width: 760px), (max-height: 520px) and (orientation: landscape) {
 		.corner { left: 16px; top: 14px; width: 84px; }
 		.gmlink { right: 14px; top: 16px; }
-		.cardw { left: 18px; right: 18px; width: auto; top: auto; bottom: calc(184px + env(safe-area-inset-bottom, 0px)); transform: none; }
+		.cardw { left: 18px; right: 18px; width: auto; top: auto; bottom: calc(196px + env(safe-area-inset-bottom, 0px)); transform: none; }
 		.ttl { font-size: 46px; }
 		.fc { width: 32px; height: 32px; }
 		.teams { gap: 10px; }
-		.rail { left: 12px; right: 12px; bottom: calc(104px + env(safe-area-inset-bottom, 0px)); overflow-x: auto; scrollbar-width: none; }
-		.rail button { flex: none; width: 110px; padding: 8px 10px 10px; }
+		.rail { left: 12px; right: 12px; bottom: calc(114px + env(safe-area-inset-bottom, 0px)); display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+		/* phones: the last three games share one row; the games that are on are slim, on a row above it */
+		.rail button { grid-column: span 2; padding: 7px 9px 9px; }
+		.rail button b { font-size: 15px; letter-spacing: 0.03em; }
+		.rail button.room { grid-column: span 3; display: flex; align-items: baseline; gap: 7px; padding: 7px 10px 8px; }
+		.rail.one button.room { grid-column: span 6; }
+		.rail button.room .tt { display: none; } /* its card says it */
+		.opn .teams { display: none; } /* the seats above say who is in */
+		.two .cardw { bottom: calc(238px + env(safe-area-inset-bottom, 0px)); }
 		.nav { left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); flex-wrap: wrap; justify-content: center; gap: 10px 34px; }
 		.nav .main { flex-basis: 100%; margin-right: 0; padding: 11px 0; font-size: 19px; }
 		.nav button, .nav a { font-size: 15px; }
@@ -614,7 +629,11 @@
 		.cardw .tn, .cardw .life, .cardw .rules, .cardw .sub + .sub { display: none; }
 		.cardw .teams { margin: 6px 0; }
 		.ttl { font-size: 38px; }
-		.rail { left: auto; right: 16px; bottom: 54px; }
+		.vs { display: none; }
+		.vac { padding-bottom: 24vh; }
+		.rail button b { font-size: 13px; }
+		.rail { left: auto; right: 16px; bottom: 54px; width: min(350px, calc(54vw - 48px)); }
+		.two .cardw { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
 		.nav { justify-content: flex-start; gap: 22px; }
 		.nav .main { flex-basis: auto; padding: 8px 28px; font-size: 17px; }
 	}

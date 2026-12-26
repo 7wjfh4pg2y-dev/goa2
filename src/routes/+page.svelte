@@ -207,7 +207,7 @@
 		try {
 			// the record parts the league reads (not the log) — one game's own numbers only: its facts and each hero's K / D
 			const L = await import('$lib/league');
-			const { data } = await supabase.from('goa2_games').select(L.LEAGUE_SELECT).order('ended_at', { ascending: false }).limit(3);
+			const { data } = await supabase.from('goa2_games').select(L.LEAGUE_SELECT).order('ended_at', { ascending: false }).limit(4); // 3 shown, one spare
 			if (!Array.isArray(data)) return;
 			replayRows = data.map((r) => {
 				const row = L.rowOfSelect(r);
