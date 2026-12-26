@@ -112,6 +112,10 @@ export type Extras = {
 	apex: number // the same hero defeated twice without falling in between
 	unbreakable: number | null // 1 = defended 3+ attacks in the game and never fell
 	lastWave: number // 1 = their team won the Final Push in the minion battle
+	throneWin: number // 1 = their team won by pushing into the enemy Throne
+	setup: number | null // attacked a hero who defended, then a teammate defeated that hero in the same round
+	disarmed: number | null // forced a hero to discard, then a teammate defeated that hero in the same round
+	bait: number | null // defended an enemy's attack, then a teammate defeated that enemy this turn or the next, same round
 }
 /** what extrasOf needs to know about the game beyond its events */
 export type GameFacts = { lifeMax?: number; winner?: Team | null; type?: WinType
@@ -203,7 +207,8 @@ export function extrasOf(evIn: unknown, clashes: boolean, team: Record<string, T
 	for (const id of ids) out[id] = { firstBlood: 0, wipe: 0, shutdowns: 0, paybacks: 0, multis: 0, aces: 0, heavies: 0, bounty: 0,
 		giants: levels ? 0 : null, defends: clashes ? 0 : null, defDied: clashes ? 0 : null, noDefDied: clashes ? 0 : null, beatDefended: clashes ? 0 : null, relentless: clashes ? 0 : null,
 		savior: clashes ? 0 : null, punisher: 0, coup: 0, denied: clashes ? 0 : null, breakwater: clashes ? 0 : null, lastStand: clashes && facts.lifeMax ? 0 : null, sweep: 0, opening: 0, fastStart: 0, spree: 0, pacifist: clashes ? 0 : null,
-			blood: 0, chain: clashes ? 0 : null, treasure: facts.snaps?.length ? 0 : null, apex: 0, unbreakable: clashes ? 0 : null, lastWave: 0 }
+			blood: 0, chain: clashes ? 0 : null, treasure: facts.snaps?.length ? 0 : null, apex: 0, unbreakable: clashes ? 0 : null, lastWave: 0,
+			throneWin: 0, setup: clashes ? 0 : null, disarmed: clashes ? 0 : null, bait: clashes ? 0 : null }
 	if (H[0]) out[H[0].e.by].firstBlood = 1
 	const streak: Record<string, number> = {}, lastKiller: Record<string, string> = {}, turnKills: Record<string, number> = {}
 	for (const { e, i } of H) {
@@ -249,6 +254,8 @@ export function extrasOf(evIn: unknown, clashes: boolean, team: Record<string, T
 	// Unbreakable: 3+ attacks defended in the game, never defeated · Deus Ex Minion: the Final Push won in the minion battle
 	if (clashes) for (const id of ids) if (out[id].defends! >= 3 && !H.some((h) => h.e.v === id)) out[id].unbreakable = 1
 	if (facts.type === 'final' && facts.inBattle && facts.winner) for (const id of ids) if (team[id] === facts.winner) out[id].lastWave = 1
+	// Coup d'État: a throne win, for the whole team
+	if (facts.type === 'throne' && facts.winner) for (const id of ids) if (team[id] === facts.winner) out[id].throneWin = 1
 	moments(ev, H, C, clashes, team, out, facts)
 	return out
 }
@@ -279,8 +286,8 @@ function moments(ev: GameEvent[], H: { e: Extract<GameEvent, { k: 'hero' }>; i: 
 		if (e.r === 1) x.opening++
 		// Killing Spree: the 3rd defeat in a row without falling (a fall starts the count again)
 		if ((run[e.by] = (run[e.by] ?? 0) + 1) === 3) x.spree++
-		// Blood in the Water: the hero had already fallen twice this game
-		if (before >= 2) x.blood++
+		// Blood in the Water: the hero had already fallen twice this game (once per hero: their third fall only)
+		if (before === 2) x.blood++
 		// Apex Predator: the same hero twice without falling in between (then the count starts again)
 		const pk = `${e.by}|${e.v}`
 		if ((pair[pk] = (pair[pk] ?? 0) + 1) === 2) { x.apex++; pair[pk] = 0 }
@@ -291,6 +298,17 @@ function moments(ev: GameEvent[], H: { e: Extract<GameEvent, { k: 'hero' }>; i: 
 			const next = H.find((h) => h.i > i && h.e.v === e.v)?.i ?? Infinity
 			const took = (m: string) => m === e.by || C.some((c) => c.e.by === m && c.e.v === e.v && c.e.r === e.r && c.e.out !== 'cancel' && c.i > prev && c.i < next)
 			if (crew.length >= 2 && crew.every(took)) for (const m of crew) out[m].chain!++
+			// the assists: a teammate's part in this defeat, this round and since the hero's last fall (one of each per defeat)
+			const part = C.filter((c) => c.i > prev && c.i < i && c.e.r === e.r && c.e.out === 'defended')
+			for (const m of crew) {
+				if (m === e.by) continue
+				// The Setup: their attack made the hero defend · Disarmed: they forced the hero to discard
+				if (part.some((c) => c.e.by === m && c.e.v === e.v && c.e.kind === 'attack')) out[m].setup!++
+				if (part.some((c) => c.e.by === m && c.e.v === e.v && c.e.kind === 'force')) out[m].disarmed!++
+				// Bait and Switch: they defended the fallen hero's attack this turn or the turn before, and were still standing
+				if (part.some((c) => c.e.by === e.v && c.e.v === m && c.e.kind === 'attack' && k - tix(c.e) <= 1
+					&& !H.some((h) => h.e.v === m && h.i > c.i && h.i < i))) out[m].bait!++
+			}
 		}
 	}
 	// Treasure Hunter: a round in which they earned 5+ coins more than every other hero
@@ -537,7 +555,7 @@ export const kFor = (gamesBefore: number) => (gamesBefore < PROVISIONAL ? K_NEW 
 /** one player's rating change: their own rating against the enemy team's average */
 export const eloDelta = (own: number, foes: number, won: boolean, gamesBefore: number) =>
 	Math.round(kFor(gamesBefore) * ((won ? 1 : 0) - 1 / (1 + 10 ** ((foes - own) / 400))))
-const ZERO_EX: Record<keyof Extras, number> = { firstBlood: 0, wipe: 0, shutdowns: 0, paybacks: 0, multis: 0, aces: 0, heavies: 0, bounty: 0, giants: 0, defends: 0, defDied: 0, noDefDied: 0, beatDefended: 0, relentless: 0, savior: 0, punisher: 0, coup: 0, denied: 0, breakwater: 0, lastStand: 0, sweep: 0, opening: 0, fastStart: 0, spree: 0, pacifist: 0, blood: 0, chain: 0, treasure: 0, apex: 0, unbreakable: 0, lastWave: 0 }
+const ZERO_EX: Record<keyof Extras, number> = { firstBlood: 0, wipe: 0, shutdowns: 0, paybacks: 0, multis: 0, aces: 0, heavies: 0, bounty: 0, giants: 0, defends: 0, defDied: 0, noDefDied: 0, beatDefended: 0, relentless: 0, savior: 0, punisher: 0, coup: 0, denied: 0, breakwater: 0, lastStand: 0, sweep: 0, opening: 0, fastStart: 0, spree: 0, pacifist: 0, blood: 0, chain: 0, treasure: 0, apex: 0, unbreakable: 0, lastWave: 0, throneWin: 0, setup: 0, disarmed: 0, bait: 0 }
 const heroTraits = (id: string) => (HEROES.find((h) => h.id === id)?.traits ?? []) as Trait[]
 
 export function buildLeague(rows: GameRowIn[], extra: LeagueGame[] = []): League {
@@ -707,8 +725,8 @@ export const MOMENTS: { id: string; title: string; blurb: string; of: (x: Extras
 	{ id: 'spree', title: 'Killing Spree', blurb: 'Defeated 3 heroes in a row without being defeated', of: (x) => x.spree },
 	{ id: 'rampage', title: 'Rampage!', blurb: 'Defeated every enemy hero at least once in the game', of: (x) => x.wipe },
 	{ id: 'relentless', title: 'Relentless', blurb: 'Attacked a hero who survived, then defeated that hero in the same round', of: (x) => x.relentless ?? 0 },
-	{ id: 'savior', title: 'Savior', blurb: 'Defeated an enemy who had attacked a teammate this turn or the turn before', of: (x) => x.savior ?? 0 },
-	{ id: 'punisher', title: 'Punisher', blurb: 'Defeated the hero who defeated a teammate, in the same turn or the next', of: (x) => x.punisher },
+	{ id: 'savior', title: 'Savior', blurb: 'Defeated an enemy who attacked a surviving teammate this turn or last, same round', of: (x) => x.savior ?? 0 },
+	{ id: 'punisher', title: 'Punisher', blurb: 'Defeated the hero who defeated a teammate this turn or last, in the same round', of: (x) => x.punisher },
 	{ id: 'coup', title: 'Coup de Grâce', blurb: "Won the game by taking the enemy team's last Life", of: (x) => x.coup },
 	{ id: 'denied', title: 'Denied', blurb: 'Defended against the same enemy twice in a round without being defeated', of: (x) => x.denied ?? 0 },
 	{ id: 'breakwater', title: 'Breakwater', blurb: 'Defended against 2+ different enemies in a round without being defeated', of: (x) => x.breakwater ?? 0 },
@@ -717,7 +735,7 @@ export const MOMENTS: { id: string; title: string; blurb: string; of: (x: Extras
 	{ id: 'clean-sweep', title: 'Clean Sweep', blurb: 'Defeated or removed 3+ enemy minions in one turn', of: (x) => x.sweep },
 	{ id: 'opening-strike', title: 'Opening Strike', blurb: 'Defeated a hero in round 1', of: (x) => x.opening },
 	{ id: 'fast-start', title: 'Fast Start', blurb: 'Their team defeated more minions in round 1 than it has heroes', of: (x) => x.fastStart },
-	{ id: 'blood', title: 'Blood in the Water', blurb: 'Defeated a hero who had already been defeated twice this game', of: (x) => x.blood },
+	{ id: 'blood', title: 'Blood in the Water', blurb: 'Defeated a hero who had been defeated twice this game. Once per hero', of: (x) => x.blood },
 	{ id: 'bounty-claimed', title: 'Bounty Claimed', blurb: 'Defeated a hero who was on a killing spree', of: (x) => x.shutdowns },
 	{ id: 'chain', title: 'Chain Reaction', blurb: 'Every teammate helped attack and defeat the same enemy hero in one round', of: (x) => x.chain ?? 0 },
 	{ id: 'treasure', title: 'Treasure Hunter', blurb: 'Earned at least 5 coins more than every other hero in one round', of: (x) => x.treasure ?? 0 },
@@ -725,7 +743,11 @@ export const MOMENTS: { id: string; title: string; blurb: string; of: (x: Extras
 	{ id: 'pacifist', title: 'Pacifist', blurb: 'Never attacked an enemy hero all game', of: (x) => x.pacifist ?? 0 },
 	{ id: 'first-blood', title: 'First Blood', blurb: 'Made the first hero defeat of the game', of: (x) => x.firstBlood },
 	{ id: 'unbreakable', title: 'Unbreakable', blurb: 'Defended 3+ attacks in the game and was never defeated', of: (x) => x.unbreakable ?? 0 },
-	{ id: 'last-wave', title: 'Deus Ex Minion', blurb: 'Their team won the Final Push in the minion battle', of: (x) => x.lastWave }
+	{ id: 'last-wave', title: 'Deus Ex Minion', blurb: 'Their team won the Final Push in the minion battle', of: (x) => x.lastWave },
+	{ id: 'coup-detat', title: "Coup d'État", blurb: 'Their team won by pushing into the enemy Throne', of: (x) => x.throneWin },
+	{ id: 'setup', title: 'The Setup', blurb: 'Attacked a hero who defended, then a teammate defeated them in the same round', of: (x) => x.setup ?? 0 },
+	{ id: 'disarmed', title: 'Disarmed', blurb: 'Forced a hero to discard, then a teammate defeated them in the same round', of: (x) => x.disarmed ?? 0 },
+	{ id: 'bait', title: 'Bait and Switch', blurb: "Defended a hero's attack, then a teammate defeated them this turn or next, same round", of: (x) => x.bait ?? 0 }
 ]
 /** the moments one player earned in one game, each with how many times */
 export const momentsOf = (x?: Extras | null) => (x ? MOMENTS.map((m) => ({ ...m, n: m.of(x) })).filter((m) => m.n > 0) : [])

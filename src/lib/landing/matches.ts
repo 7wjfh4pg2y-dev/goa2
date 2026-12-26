@@ -85,7 +85,7 @@ export function storyOf(g: Pick<LeagueGame, 'rounds' | 'defeats' | 'players'>, d
 }
 
 /** Team moments (the whole team earns them) are listed once with every name; the rest one per player. */
-const TEAM_MOMENTS = new Set(['ace', 'fast-start', 'last-wave'])
+const TEAM_MOMENTS = new Set(['ace', 'fast-start', 'last-wave', 'coup-detat'])
 export function cardMoments(g: Pick<LeagueGame, 'players'>): CardMoment[] {
 	const out: CardMoment[] = []
 	for (const p of g.players) for (const m of momentsOf(p.x)) {
@@ -96,7 +96,7 @@ export function cardMoments(g: Pick<LeagueGame, 'players'>): CardMoment[] {
 	const order = (id: string) => momentOrder.indexOf(id)
 	return out.sort((a, b) => order(a.id) - order(b.id))
 }
-const momentOrder = ['first-blood', 'opening-strike', 'fast-start', 'spree', 'rampage', 'ace', 'eye', 'punisher', 'savior', 'relentless', 'apex', 'blood', 'bounty-claimed', 'chain', 'clean-sweep', 'treasure', 'denied', 'breakwater', 'last-stand', 'unbreakable', 'pacifist', 'coup', 'last-wave']
+const momentOrder = ['first-blood', 'opening-strike', 'fast-start', 'spree', 'rampage', 'ace', 'eye', 'punisher', 'savior', 'setup', 'disarmed', 'bait', 'relentless', 'apex', 'blood', 'bounty-claimed', 'chain', 'clean-sweep', 'treasure', 'denied', 'breakwater', 'last-stand', 'unbreakable', 'pacifist', 'coup', 'coup-detat', 'last-wave']
 
 /** The token each way to win wears (landing/StatToken). */
 /** how a game was won, in one sentence (the victory symbols' tips) */

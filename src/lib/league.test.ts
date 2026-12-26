@@ -344,6 +344,30 @@ describe('match moments: the rest', () => {
 		const y = extrasOf([h('A', 'B', 1, 1), h('B', 'A', 1, 2), h('A', 'B', 2, 1)], false, { ...team })
 		expect(y.A.apex).toBe(0) // fell in between
 	})
+	it('The Setup, Disarmed and Bait and Switch: a teammate finishes it', async () => {
+		const { extrasOf } = await import('./league')
+		const g = (...ev: unknown[]) => { const x = extrasOf(ev, true, { ...team }); return [x.M.setup, x.M.disarmed, x.M.bait, x.A.setup] }
+		expect(g(cl('M', 'B', 1, 1), h('A', 'B', 1, 3))).toEqual([1, 0, 0, 0])
+		expect(g(cl('M', 'B', 1, 1), h('A', 'B', 2, 1))).toEqual([0, 0, 0, 0]) // the next round
+		expect(g(cl('M', 'B', 1, 1), h('M', 'B', 1, 3))).toEqual([0, 0, 0, 0]) // finished it alone (Relentless)
+		expect(g(cl('M', 'B', 1, 1), h('A', 'B', 1, 2), h('A', 'B', 1, 4))).toEqual([1, 0, 0, 0]) // counts for one defeat
+		expect(g(cl('M', 'B', 1, 1, 'defended', 'force'), h('A', 'B', 1, 3))).toEqual([0, 1, 0, 0])
+		expect(g(cl('M', 'B', 1, 1, 'none', 'force'), h('A', 'B', 1, 3))).toEqual([0, 0, 0, 0]) // nothing discarded
+		expect(g(cl('B', 'M', 1, 1), h('A', 'B', 1, 2))).toEqual([0, 0, 1, 0])
+		expect(g(cl('B', 'M', 1, 1), h('A', 'B', 1, 3))).toEqual([0, 0, 0, 0]) // two turns later
+		expect(g(cl('B', 'M', 1, 1), h('C', 'M', 1, 1), h('A', 'B', 1, 2))).toEqual([0, 0, 0, 0]) // M fell first
+	})
+	it("Coup d'État: the whole team on a throne win", async () => {
+		const { extrasOf } = await import('./league')
+		const x = extrasOf([], true, { ...team }, { winner: 'orange', type: 'throne' })
+		expect([x.A.throneWin, x.M.throneWin, x.B.throneWin]).toEqual([1, 1, 0])
+		expect(extrasOf([], true, { ...team }, { winner: 'orange', type: 'life' }).A.throneWin).toBe(0)
+	})
+	it('Blood in the Water counts once per hero', async () => {
+		const { extrasOf } = await import('./league')
+		const x = extrasOf([1, 2, 3, 4, 5].map((r) => h('A', 'B', r, 1)), false, { ...team })
+		expect(x.A.blood).toBe(1)
+	})
 	it('Chain Reaction', async () => {
 		const { extrasOf } = await import('./league')
 		const x = extrasOf([cl('A', 'B', 1, 1), h('A', 'B', 2, 1), cl('M', 'C', 2, 2, 'none', 'force'), h('A', 'C', 2, 3), h('M', 'B', 3, 1)], true, { ...team })
