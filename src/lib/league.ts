@@ -117,7 +117,7 @@ export type Extras = {
 	honeypot: number | null // defended an enemy's attack, then a teammate defeated that enemy later in the same round
 	karma: number | null // defended an attack / forced discard, then defeated that same enemy in the same turn
 	collateral: number | null // … then defeated a different enemy in the same turn
-	minionaire: number // 1 = defeated 7+ minions in the game
+	minionaire: number // 1 = defeated 8+ minions in the game
 	trifecta: number // 1 = defeated a melee, a ranged and a heavy minion in the game
 	juggling: number | null // rounds they attacked / forced a discard on 2+ different enemies
 	glowUp: number | null // rounds they gained 3+ levels in
@@ -268,7 +268,7 @@ export function extrasOf(evIn: unknown, clashes: boolean, team: Record<string, T
 	if (facts.type === 'life' && facts.winner && facts.lane === (facts.winner === 'orange' ? 0 : 2)) for (const id of ids) if (team[id] === facts.winner) out[id].brinkWin = 1
 	for (const id of ids) {
 		const mine = ev.filter((e): e is Extract<GameEvent, { k: 'minion' }> => e.k === 'minion' && e.by === id)
-		if (mine.length >= 7) out[id].minionaire = 1
+		if (mine.length >= 8) out[id].minionaire = 1
 		if (['melee', 'ranged', 'heavy'].every((r) => mine.some((e) => e.role === r))) out[id].trifecta = 1
 		// Juggling Act: once per round
 		if (clashes) for (const r of new Set(C.map((c) => c.e.r)))
@@ -781,7 +781,7 @@ export const MOMENTS: { id: string; title: string; blurb: string; of: (x: Extras
 	{ id: 'honeypot', title: 'Honeypot', blurb: "Defended a hero's attack, then a teammate defeated them in the same round", of: (x) => x.honeypot ?? 0 },
 	{ id: 'karma', title: 'Instant Karma', blurb: 'Defended against an enemy, then defeated that same enemy in the same turn', of: (x) => x.karma ?? 0 },
 	{ id: 'collateral', title: 'Collateral Karma', blurb: 'Defended against one enemy, then defeated a different enemy in the same turn', of: (x) => x.collateral ?? 0 },
-	{ id: 'minionaire', title: 'Minionaire', blurb: 'Defeated 7+ minions in the game', of: (x) => x.minionaire },
+	{ id: 'minionaire', title: 'Minionaire', blurb: 'Defeated 8+ minions in the game', of: (x) => x.minionaire },
 	{ id: 'trifecta', title: 'Trifecta', blurb: 'Defeated a melee, a ranged and a heavy minion in the game', of: (x) => x.trifecta },
 	{ id: 'juggling', title: 'Juggling Act', blurb: 'Attacked or forced a discard on 2+ different enemies in one round', of: (x) => x.juggling ?? 0 },
 	{ id: 'glow-up', title: 'Glow-Up', blurb: 'Gained 3+ levels in one round', of: (x) => x.glowUp ?? 0 },

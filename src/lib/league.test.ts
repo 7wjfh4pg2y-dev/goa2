@@ -372,7 +372,8 @@ describe('match moments: the rest', () => {
 		const m = (role: string) => ({ ...mn('A', 1, 1), role })
 		const x = extrasOf([m('melee'), m('ranged'), m('heavy'), ...Array(3).fill(m('melee'))], true, { ...team }).A
 		expect([x.minionaire, x.trifecta]).toEqual([0, 1])
-		expect(extrasOf(Array(7).fill(m('melee')), true, { ...team }).A).toMatchObject({ minionaire: 1, trifecta: 0 })
+		expect(extrasOf(Array(7).fill(m('melee')), true, { ...team }).A).toMatchObject({ minionaire: 0 })
+		expect(extrasOf(Array(8).fill(m('melee')), true, { ...team }).A).toMatchObject({ minionaire: 1, trifecta: 0 })
 		const j = (...ev: unknown[]) => extrasOf(ev, true, { ...team }).A.juggling
 		expect(j(cl('A', 'B', 1, 1), cl('A', 'C', 1, 3, 'none', 'force'))).toBe(1)
 		expect([j(cl('A', 'B', 1, 1), cl('A', 'C', 2, 1)), j(cl('A', 'B', 1, 1), cl('A', 'C', 1, 2, 'cancel'))]).toEqual([0, 0])
