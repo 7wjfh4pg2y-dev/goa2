@@ -358,7 +358,8 @@ describe('match moments: the rest', () => {
 		const { extrasOf } = await import('./league')
 		const pot = (...ev: unknown[]) => extrasOf(ev, true, { ...team }).M.honeypot
 		expect(pot(cl('B', 'M', 1, 1), h('A', 'B', 1, 2))).toBe(1)
-		expect(pot(cl('B', 'M', 1, 1), h('A', 'B', 1, 3))).toBe(0) // two turns later
+		expect(pot(cl('B', 'M', 1, 1), h('A', 'B', 1, 4))).toBe(1) // any time in the round
+		expect(pot(cl('B', 'M', 1, 4), h('A', 'B', 2, 1))).toBe(0) // the next round
 		expect(pot(cl('B', 'M', 1, 1), h('C', 'M', 1, 1), h('A', 'B', 1, 2))).toBe(0) // M fell first
 		const k = (...ev: unknown[]) => { const x = extrasOf(ev, true, { ...team }).A; return [x.karma, x.collateral] }
 		expect(k(cl('B', 'A', 1, 1), h('A', 'B', 1, 1))).toEqual([1, 0])

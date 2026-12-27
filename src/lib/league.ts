@@ -114,7 +114,7 @@ export type Extras = {
 	lastWave: number // 1 = their team won the Final Push in the minion battle
 	throneWin: number // 1 = their team won by pushing into the enemy Throne
 	tagTeam: number | null // two teammates, one hero, one round: a forced discard from one, an attack from the other, defeated by either
-	honeypot: number | null // defended an enemy's attack, then a teammate defeated that enemy this turn or the next, same round
+	honeypot: number | null // defended an enemy's attack, then a teammate defeated that enemy later in the same round
 	karma: number | null // defended an attack / forced discard, then defeated that same enemy in the same turn
 	collateral: number | null // … then defeated a different enemy in the same turn
 	minionaire: number // 1 = defeated 7+ minions in the game
@@ -321,9 +321,9 @@ function moments(ev: GameEvent[], H: { e: Extract<GameEvent, { k: 'hero' }>; i: 
 			const how = C.find((c) => c.e.out === 'died' && c.e.by === e.by && c.e.v === e.v && c.e.r === e.r && c.e.t === e.t)?.e.kind
 			const duo = how ? crew.filter((m) => m !== e.by && part.some((c) => c.e.by === m && c.e.v === e.v && c.e.kind !== how)) : []
 			if (duo.length) for (const m of [e.by, ...duo]) out[m].tagTeam!++
-			// Honeypot: they defended the fallen hero's attack this turn or the turn before, and were still standing
+			// Honeypot: they defended the fallen hero's attack earlier in the round, and were still standing
 			for (const m of crew)
-				if (m !== e.by && part.some((c) => c.e.by === e.v && c.e.v === m && c.e.kind === 'attack' && k - tix(c.e) <= 1
+				if (m !== e.by && part.some((c) => c.e.by === e.v && c.e.v === m && c.e.kind === 'attack'
 					&& !H.some((h) => h.e.v === m && h.i > c.i && h.i < i))) out[m].honeypot!++
 			// Instant Karma / Collateral Karma: earlier this turn they defended against this very enemy / only against others
 			const held = C.filter((c) => c.i < i && c.e.out === 'defended' && c.e.v === e.by && c.e.r === e.r && c.e.t === e.t && team[c.e.by] !== team[e.by]
@@ -775,7 +775,7 @@ export const MOMENTS: { id: string; title: string; blurb: string; of: (x: Extras
 	{ id: 'last-wave', title: 'Deus Ex Minion', blurb: 'Their team won the Final Push in the minion battle', of: (x) => x.lastWave },
 	{ id: 'coup-detat', title: "Coup d'État", blurb: 'Their team won by pushing into the enemy Throne', of: (x) => x.throneWin },
 	{ id: 'tag-team', title: 'Tag Team', blurb: 'One teammate forced a discard, the other attacked, and the hero was defeated that round', of: (x) => x.tagTeam ?? 0 },
-	{ id: 'honeypot', title: 'Honeypot', blurb: "Defended a hero's attack, then a teammate defeated them this turn or next, same round", of: (x) => x.honeypot ?? 0 },
+	{ id: 'honeypot', title: 'Honeypot', blurb: "Defended a hero's attack, then a teammate defeated them in the same round", of: (x) => x.honeypot ?? 0 },
 	{ id: 'karma', title: 'Instant Karma', blurb: 'Defended against an enemy, then defeated that same enemy in the same turn', of: (x) => x.karma ?? 0 },
 	{ id: 'collateral', title: 'Collateral Karma', blurb: 'Defended against one enemy, then defeated a different enemy in the same turn', of: (x) => x.collateral ?? 0 },
 	{ id: 'minionaire', title: 'Minionaire', blurb: 'Defeated 7+ minions in the game', of: (x) => x.minionaire },
