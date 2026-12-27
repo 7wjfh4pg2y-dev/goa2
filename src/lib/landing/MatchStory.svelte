@@ -22,7 +22,7 @@
 	let h = 0
 	/** the win token on the last round says how the game was won (its tooltip) */
 	$: winWhy = winHow(winner, type)
-	$: one = h > 0 && h < 128
+	$: one = h > 0 && h < 150
 
 	const ART = import.meta.glob('../images/medals/m-*.webp', { eager: true, import: 'default' }) as Record<string, string>
 	const medal = (id: string) => ART[`../images/medals/m-${id}.webp`] ?? ''

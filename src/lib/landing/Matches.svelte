@@ -420,5 +420,45 @@
 		.kp.wins { flex: 1 1 92px; } .kp.types { flex: 1.4 1 182px; }
 		.sbar { height: 16px; } .sg { font-size: 10.5px; } .sg img, .sg :global(.stk) { width: 12px; height: 12px; }
 	}
+	/* phones, either way up: a card is never taller than the list's visible part, so a whole card is always on screen; its
+	   back then packs itself by its own height (container "card") */
+	@media (max-width: 760px), (orientation: landscape) and (max-height: 520px) {
+		.list { container: mlist / size; padding: 8px 12px; scroll-snap-type: y proximity; scroll-padding: 8px; }
+		.tc { aspect-ratio: auto; height: min(140cqw, 588px, 100cqh); container: card / size; scroll-snap-align: start; }
+	}
+	/* a short portrait phone (an iPhone with the browser's bars): a tighter top, so the card gets the room */
+	@media (max-width: 760px) and (max-height: 760px) and (orientation: portrait) {
+		header { padding: 7px 56px 4px 14px; gap: 5px 10px; }
+		h2 { font-size: 21px; }
+		.x { top: 4px; width: 32px; height: 32px; font-size: 15px; }
+		.sum { margin-right: -42px; }
+		.kp { padding: 3px 3px; gap: 0; }
+		.kp b { font-size: 15px; } .kp small { font-size: 9.5px; }
+		.kp.wins small, .kp.types small { display: none; }
+		.filt { padding: 3px 14px 6px; }
+	}
+	@media (orientation: landscape) and (max-height: 520px) {
+		.filt { padding-top: 2px; padding-bottom: 5px; } .pc, .po { min-height: 30px; padding-top: 3px; padding-bottom: 3px; } .ddb { min-height: 30px; }
+		.grid { grid-template-columns: minmax(0, 1fr); }
+		.tc { max-width: 680px; height: 100cqh; width: 100%; justify-self: center; }
+	}
+	@container card (max-height: 520px) {
+		.ba { padding: 6px 8px; gap: 4px; }
+		.bhd .crest :global(.stk) { width: 30px; height: 30px; } .bt b { font-size: 16px; }
+		.teams { gap: 4px; } .tm { padding: 2px 6px 3px; gap: 1px; } .cap { line-height: 1.1; }
+		.pr { padding: 1px 3px 3px; } .av { width: 22px; height: 22px; } .imp { left: 32px; }
+		.who { font-size: 13px; line-height: 1.05; } .nm small { font-size: 11px; line-height: 1.05; }
+		.rep { min-height: 30px; padding: 4px 14px; }
+	}
+	@container card (max-height: 262px) {
+		.ba { padding: 4px 8px; gap: 2px; }
+		.bhd .crest :global(.stk) { width: 25px; height: 25px; } .bt b { font-size: 14px; } .bt small { font-size: 10px; }
+		.rep { min-height: 26px; padding: 2px 14px; font-size: 13px; }
+	}
+	/* wide and low (a phone on its side): the teams side by side */
+	@container card (min-aspect-ratio: 13 / 10) {
+		.teams { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+		.top .pn { top: 10px; } .bot .pn { bottom: 10px; }
+	}
 	@media (prefers-reduced-motion: reduce) { .fa, .ba, .tc.flip .fa, .tc.flip .ba { transition: none; } }
 </style>
