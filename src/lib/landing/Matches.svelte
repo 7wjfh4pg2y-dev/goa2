@@ -5,11 +5,12 @@
 	import { onMount } from 'svelte'
 	import { supabase } from '$lib/supabase'
 	import { heroById, heroSplash, splashFace, portraitCss } from '$lib/heroes'
-	import { LEAGUE_SELECT, rowOfSelect, WIN_LABEL } from '$lib/league'
+	import { LEAGUE_SELECT, rowOfSelect, WIN_LABEL, type LegacyIn } from '$lib/league'
 	import { matchCards, cardDay, mvpScore, SEASON_START, seasonStats, hoursMin, WIN_TYPES, WIN_TOKEN, winHow, type MatchCard, type CardPlayer } from './matches'
 	import { tapTip } from './tapTip'
 	import { emblemUrl } from '$lib/teamEmblem'
 	import { loadAliases, resolveAliases } from '$lib/aliases'
+	import { REPORT_TABLE, reportOfRow, type Report } from '$lib/reports'
 	import { availableMaps } from '$lib/maps'
 	import type { WinType } from '$lib/league'
 	import MinionMark from './MinionMark.svelte'
@@ -21,6 +22,8 @@
 	export let onReplay: (id: string) => void = () => {}
 	/** rows handed in (the local preview page); otherwise the window reads goa2_games itself */
 	export let rows: Parameters<typeof matchCards>[0] | null = null
+	/** … and the table games to go with them */
+	export let reports: LegacyIn[] = []
 
 	let cards: MatchCard[] = []
 	let phase: 'loading' | 'ready' | 'error' = 'loading'
@@ -36,20 +39,28 @@
 	const TEAM: Record<Team, string> = { orange: 'Atlanteans', blue: 'Titans' }
 	const seasonLabel = new Date(SEASON_START).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
+	/** this season's table games (no access or no connection: just the online ones) */
+	async function loadTable(): Promise<Report[]> {
+		try {
+			const { data, error } = await supabase.from(REPORT_TABLE).select('id,kind,game_id,played_on,data,updated_at').eq('kind', 'irl').gte('played_on', '2026-08-15')
+			return error ? [] : (data ?? []).map(reportOfRow).filter((r): r is Report => !!r)
+		} catch { return [] }
+	}
 	onMount(async () => {
 		if (!rows) loadAliases().then((a) => (names = resolveAliases(a.rows)))
-		if (rows) { cards = matchCards(rows, SEASON_START, known); phase = 'ready'; return }
+		if (rows) { cards = matchCards(rows, SEASON_START, known, reports); phase = 'ready'; return }
 		try {
+			const table = loadTable()
 			const { data, error } = await supabase.from('goa2_games').select(LEAGUE_SELECT)
 				.gte('ended_at', new Date(SEASON_START).toISOString()).order('ended_at', { ascending: false }).limit(400)
 			if (error) throw error
-			cards = matchCards((data ?? []).map(rowOfSelect), SEASON_START, known)
+			cards = matchCards((data ?? []).map(rowOfSelect), SEASON_START, known, await table)
 			phase = 'ready'
 		} catch { phase = 'error' }
 	})
 
 	$: shown = cards.filter((c) => (!size || c.side === size) && (!win || c.winner === win) && (!vt || c.type === vt) && (!mapF || c.map === mapF))
-	$: maps = [...new Set(cards.map((c) => c.map))].sort()
+	$: maps = [...new Set(cards.map((c) => c.map).filter(Boolean))].sort()
 	$: types = WIN_TYPES
 	// phones: each filter is one button showing its choice; a tap opens its list
 	type Opt = { v: string; text: string; tok?: (typeof WIN_TOKEN)[WinType] }
@@ -65,6 +76,7 @@
 	// the season's numbers along the top (every game, whatever the filters show)
 	let names: Record<string, string> = {}
 	$: season = seasonStats(cards, names)
+	$: over = (n = 0) => (season ? `From the ${n} of ${season.games} games that recorded it.` : 'Loading…')
 
 	function flip(id: string) { flipped.has(id) ? flipped.delete(id) : flipped.add(id); flipTick++ }
 	function key(e: KeyboardEvent, id: string) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(id) } }
@@ -104,13 +116,13 @@
 		<button class="x" aria-label="Close" on:click={onClose}>✕</button>
 		<!-- always there (dashes until the games are in), so nothing below it moves -->
 		<div class="sum">
-			<div class="st"><b>{season?.games ?? '–'}</b><small>Games</small></div>
-			<div class="st"><b>{season?.players ?? '–'}</b><small>Players</small></div>
-			<div class="st"><b>{season ? hoursMin(season.minutes) : '–'}</b><small>Average game</small></div>
-			<div class="st"><b>{season?.kills != null ? season.kills.toFixed(1) : '–'}</b><small>Kills per game</small></div>
+			<div class="kp"><b>{season?.games ?? '–'}</b><small>Games</small></div>
+			<div class="kp"><b>{season?.players ?? '–'}</b><small>Players</small></div>
+			<div class="kp" use:tapTip={{ title: 'Average game', text: over(season?.timed) }}><b>{season?.minutes != null ? hoursMin(season.minutes) : '–'}</b><small>Average game</small></div>
+			<div class="kp" use:tapTip={{ title: 'Kills per game', text: over(season?.killGames) }}><b>{season?.kills != null ? season.kills.toFixed(1) : '–'}</b><small>Kills per game</small></div>
 			<!-- one bar each: every stretch carries its symbol and its share (never narrower than those two) -->
-			<div class="st wins"><span class="sbar">{#if season}{#each TEAMS as tm (tm)}{#if season.wins[tm]}<span class="sg {tm}" style:flex-grow={season.wins[tm]} use:tapTip={{ title: `${TEAM[tm]} wins`, text: `${season.wins[tm]} of ${season.games} games` }}><img src={emblemUrl(tm)} alt={TEAM[tm]} />{season.winPct[tm]}%</span>{/if}{/each}{/if}</span><small>Team wins</small></div>
-			<div class="st types"><span class="sbar">{#if season}{#each season.types as y (y.type)}{#if y.n}<span class="sg {y.type}" style:flex-grow={y.n} use:tapTip={{ title: WIN_LABEL[y.type], text: `${y.n} of ${season.games} games` }}><StatToken kind={WIN_TOKEN[y.type]} size={18} />{y.pct}%</span>{/if}{/each}{/if}</span><small>Victory types</small></div>
+			<div class="kp wins"><span class="sbar">{#if season}{#each TEAMS as tm (tm)}{#if season.wins[tm]}<span class="sg {tm}" style:flex-grow={season.wins[tm]} use:tapTip={{ title: `${TEAM[tm]} wins`, text: `${season.wins[tm]} of ${season.games} games` }}><img src={emblemUrl(tm)} alt={TEAM[tm]} />{season.winPct[tm]}%</span>{/if}{/each}{/if}</span><small>Team wins</small></div>
+			<div class="kp types"><span class="sbar">{#if season}{#each season.types as y (y.type)}{#if y.n}<span class="sg {y.type}" style:flex-grow={y.n} use:tapTip={{ title: WIN_LABEL[y.type], text: `${y.n} of ${season.games} games` }}><StatToken kind={WIN_TOKEN[y.type]} size={18} />{y.pct}%</span>{/if}{/each}{/if}</span><small>Victory types</small></div>
 		</div>
 	</header>
 	<div class="filt">
@@ -171,7 +183,7 @@
 										<div class="band">
 											<span class="crest" use:tapTip={{ title: WIN_LABEL[c.type], text: winHow(c.winner, c.type) }}><StatToken kind={WIN_TOKEN[c.type]} size={38} /></span>
 											<span class="mid"><b>{TEAM[c.winner]} win</b>{WIN_LABEL[c.type]}{c.rounds ? ` · R${c.rounds}` : ''}</span>
-											<span class="date">{cardDay(c.at)}<br />{time(c.at)}</span>
+											<span class="date">{cardDay(c.at)}<br />{c.table ? 'Table game' : time(c.at)}</span>
 										</div>
 									{/if}
 								{/each}
@@ -179,7 +191,7 @@
 							<div class="ba" class:s3={c.side >= 3} style:--art="url({heroSplash(c.mvpHero)})" style:--ap={pos(c.mvpHero)}>
 									<div class="bhd">
 										<span class="crest" use:tapTip={{ title: WIN_LABEL[c.type], text: winHow(c.winner, c.type) }}><StatToken kind={WIN_TOKEN[c.type]} size={34} /></span>
-										<span class="bt"><b>{TEAM[c.winner]} win</b><small>{WIN_LABEL[c.type]}{c.rounds ? ` · round ${c.rounds}` : ''} · {c.map}</small></span>
+										<span class="bt"><b>{TEAM[c.winner]} win</b><small>{WIN_LABEL[c.type]}{c.rounds ? ` · round ${c.rounds}` : ''} · {c.table ? 'Table game' : c.map}</small></span>
 										<span class="size bsz">{c.side} v {c.side}</span>
 									</div>
 									<div class="teams">
@@ -188,24 +200,25 @@
 												<span class="cap"><span>{TEAM[team]}</span>{#if c.winner === team}<span class="wtag">Victory</span>{/if}</span>
 												{#each ps as p}
 													<div class="pr" class:star={p.key === c.mvp} class:dk={darkHex(p.color)} style:--c={p.color} style:--v={impact(c, p)} title={impactText(c, p)}>
-														<span class="av" style={portraitCss(p.hero)}><span class="lv" title="Level">{p.level}</span></span>
+														<span class="av" style={portraitCss(p.hero)}>{#if p.level}<span class="lv" title="Level">{p.level}</span>{/if}</span>
 														<span class="nm"><span class="who">{#if p.key === c.mvp}<span class="mvp" title="MVP">★</span>{/if}{p.name}</span><small>{heroById(p.hero)?.name ?? p.hero}</small></span>
-														<span class="st">
+														{#if !c.table || p.kills != null}<span class="st">
 															<i title="Kills"><StatToken kind="kill" size={16} />{p.kills ?? '–'}</i>
 															<i class="dd" title="Defeats"><StatToken kind="death" size={16} />{p.deaths ?? '–'}</i>
 															<i title="Minions"><MinionMark size={16} />{p.minions ?? '–'}</i>
 															<i class="gd" title="Gold"><StatToken kind="gold" size={16} />{p.coins ?? '–'}</i>
 														</span>
-														<span class="imp"></span>
+														<span class="imp"></span>{/if}
 													</div>
 												{/each}
 											</div>
 										{/each}
 									</div>
-									<MatchStory story={c.story} moments={c.moments} winner={c.winner} type={c.type} />
+									{#if c.table}<p class="tnote">Played at the table, so only the players, heroes and result are on record.</p>
+									{:else}<MatchStory story={c.story} moments={c.moments} winner={c.winner} type={c.type} />{/if}
 									<div class="ft">
 									<span class="when">{cardDay(c.at)}{#if c.minutes}<span class="mins"> · {c.minutes} min</span>{/if}</span>
-									<button class="rep" disabled={!c.replayable} title={c.replayable ? 'Watch this game again' : 'Recorded before the board was saved'} on:click|stopPropagation={() => onReplay(c.id)}>▶ Replay</button>
+									{#if !c.table}<button class="rep" disabled={!c.replayable} title={c.replayable ? 'Watch this game again' : 'Recorded before the board was saved'} on:click|stopPropagation={() => onReplay(c.id)}>▶ Replay</button>{/if}
 								</div>
 							</div>
 						</div>
@@ -223,20 +236,20 @@
 	h2 { margin: 0; font-weight: 400; font-size: 30px; color: var(--hi); }
 	.season { font-size: 14px; color: var(--ink2); border: 1px solid var(--hair); border-radius: 999px; padding: 4px 12px; }
 	.sum { order: 9; flex: 1 0 100%; min-width: 0; display: flex; border: 1px solid var(--hair); border-radius: 12px; background: rgba(4, 13, 24, 0.45); }
-	.st { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 6px; white-space: nowrap; }
-	.st + .st { border-left: 1px solid var(--hair); }
-	.st b { font-weight: 400; font-size: 22px; line-height: 1.1; color: var(--hi); }
-	.st small { font-size: 12.5px; line-height: 1.15; color: var(--ink2); }
-	.st.wins { flex-grow: 1.7; } .st.types { flex-grow: 2; }
-	.st.wins, .st.types { padding-left: 10px; padding-right: 10px; }
+	.kp { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 6px; white-space: nowrap; }
+	.kp + .kp { border-left: 1px solid var(--hair); }
+	.kp b { font-weight: 400; font-size: 22px; line-height: 1.1; color: var(--hi); }
+	.kp small { font-size: 12.5px; line-height: 1.15; color: var(--ink2); }
+	.kp.wins { flex-grow: 1.7; } .kp.types { flex-grow: 2; }
+	.kp.wins, .kp.types { padding-left: 10px; padding-right: 10px; }
 	.sbar { display: flex; gap: 1px; width: 100%; height: 24px; border-radius: 7px; overflow: hidden; background: rgba(216, 179, 106, 0.14); }
 	.sg { flex: 0 0 auto; flex-basis: 0; min-width: max-content; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0 5px; font-size: 15px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75); cursor: default; }
 	/* each symbol on its own dark disc with a pale rim, so it stands off a bar of its own colour */
 	.sg img, .sg :global(.stk) { flex: none; width: 20px; height: 20px; object-fit: contain; border-radius: 50%; background: #0a1424; box-shadow: 0 0 0 1px rgba(255, 246, 220, 0.8); }
 	.sg.orange { background: #cf6414; } .sg.blue { background: #2b6fd0; }
 	.sg.throne { background: #8a4fd0; } .sg.final { background: #1b8a65; } .sg.life { background: #bd5524; } .sg.other { background: #66727f; }
-	@media (max-width: 1100px) { .st b { font-size: 18px; } .st small { font-size: 11.5px; } .sbar { height: 21px; } .sg { font-size: 13px; padding: 0 4px; gap: 3px; } .sg img, .sg :global(.stk) { width: 16px; height: 16px; } }
-	@media (max-width: 960px) { .st { padding: 7px 4px; } .st small { font-size: 11px; } .st.wins { flex-grow: 1.6; } .st.types { flex-grow: 3; padding-left: 6px; padding-right: 6px; } .sg { padding: 0 3px; font-size: 12.5px; } }
+	@media (max-width: 1100px) { .kp b { font-size: 18px; } .kp small { font-size: 11.5px; } .sbar { height: 21px; } .sg { font-size: 13px; padding: 0 4px; gap: 3px; } .sg img, .sg :global(.stk) { width: 16px; height: 16px; } }
+	@media (max-width: 960px) { .kp { padding: 7px 4px; } .kp small { font-size: 11px; } .kp.wins { flex-grow: 1.6; } .kp.types { flex-grow: 3; padding-left: 6px; padding-right: 6px; } .sg { padding: 0 3px; font-size: 12.5px; } }
 	.x { margin-left: auto; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--hair); background: rgba(4, 13, 24, 0.6); color: var(--ink2); font-size: 18px; cursor: pointer; }
 	.filt { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 20px 12px; border-bottom: 1px solid var(--hair); }
 	/* one row, always: the open bubble may shrink (its options then scroll sideways inside it), the hint gives way first */
@@ -359,6 +372,7 @@
 	.pr.star .who { color: var(--hi); }
 	.pr.dk .imp { height: 4px; bottom: -1px; box-shadow: inset 0 0 0 1px rgba(226, 232, 240, 0.7); opacity: 1; }
 	.ba.s3 .imp { left: 32px; } .ba.s3 .nm small { font-size: 11px; } .ba.s3 .av { width: 22px; height: 22px; } .ba.s3 .tm { gap: 1px; } .ba.s3 .pr { padding: 1px 3px 3px; }
+	.tnote { margin: 0; align-self: center; text-align: center; text-wrap: balance; font-size: 14px; line-height: 1.3; color: var(--ink2); }
 	.ft { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 	.when { font-size: 12px; color: var(--ink3); }
 	.rep { border: 1px solid var(--line); background: rgba(216, 179, 106, 0.14); color: var(--hi); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; white-space: nowrap; min-height: 36px; cursor: pointer; }
@@ -372,11 +386,11 @@
 		h2 { font-size: 24px; }
 		/* two rows: the four numbers, then the wins and the victory types */
 		.sum { flex-wrap: wrap; margin-right: -50px; }
-		.st { flex: 1 1 21%; padding: 5px 3px; gap: 2px; }
-		.st b { font-size: 16px; } .st small { font-size: 10.5px; }
-		.st.wins, .st.types { border-top: 1px solid var(--hair); }
-		.st.wins { flex: 1 1 36%; border-left: 0; } .st.types { flex: 1 1 56%; }
-		.st.wins, .st.types { padding-left: 5px; padding-right: 5px; }
+		.kp { flex: 1 1 21%; padding: 5px 3px; gap: 2px; }
+		.kp b { font-size: 16px; } .kp small { font-size: 10.5px; }
+		.kp.wins, .kp.types { border-top: 1px solid var(--hair); }
+		.kp.wins { flex: 1 1 36%; border-left: 0; } .kp.types { flex: 1 1 56%; }
+		.kp.wins, .kp.types { padding-left: 5px; padding-right: 5px; }
 		.sbar { height: 19px; border-radius: 6px; } .sg { font-size: 11.5px; padding: 0 2px; gap: 2px; } .sg img, .sg :global(.stk) { width: 14px; height: 14px; }
 		.filt { padding: 4px 14px 10px; }
 		.hint { margin-left: 0; width: 100%; }
@@ -400,10 +414,10 @@
 		h2 { font-size: 20px; }
 		.sum { order: 0; flex: 1 1 0; flex-wrap: nowrap; margin: 0; }
 		.x { position: static; order: 9; flex: none; width: 34px; height: 34px; }
-		.st, .st.wins, .st.types { flex: 1 1 auto; padding: 3px 4px; gap: 1px; border-top: 0; }
-		.st.wins { border-left: 1px solid var(--hair); }
-		.st b { font-size: 14px; } .st small { font-size: 9px; }
-		.st.wins { flex: 1 1 92px; } .st.types { flex: 1.4 1 182px; }
+		.kp, .kp.wins, .kp.types { flex: 1 1 auto; padding: 3px 4px; gap: 1px; border-top: 0; }
+		.kp.wins { border-left: 1px solid var(--hair); }
+		.kp b { font-size: 14px; } .kp small { font-size: 9px; }
+		.kp.wins { flex: 1 1 92px; } .kp.types { flex: 1.4 1 182px; }
 		.sbar { height: 16px; } .sg { font-size: 10.5px; } .sg img, .sg :global(.stk) { width: 12px; height: 12px; }
 	}
 	@media (prefers-reduced-motion: reduce) { .fa, .ba, .tc.flip .fa, .tc.flip .ba { transition: none; } }

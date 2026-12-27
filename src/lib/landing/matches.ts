@@ -1,13 +1,12 @@
-// The landing's Matches window: this season's recorded games (goa2_games) as versus cards.
-// Pure — the window fetches the rows and hands them here. A season starts on SEASON_START; every game
-// before it (and every table game) is legacy and stays in the Hall of Records only.
+// The landing's Matches window: this season's games as versus cards: the recorded ones (goa2_games) and the
+// table games typed in as reports (goa2_reports; no rounds, length, board or moments). Pure — the window fetches the
+// rows and hands them here. A season starts on SEASON_START; every game before it stays in the Hall of Records only.
 
-import { gameOfRow, momentsOf, playerKey, type GameRowIn, type LeagueGame, type WinType } from '../league'
+import { gameOfReport, gameOfRow, momentsOf, playerKey, SEASON_START, type GameRowIn, type LeagueGame, type LegacyIn, type WinType } from '../league'
 import { colorHex, type Team } from '../match'
 import { sharePct } from '../share'
 
-/** The current season began on 15 Aug 2026 (the user's call, 2026-12-20). */
-export const SEASON_START = new Date(2026, 7, 15).getTime()
+export { SEASON_START }
 
 const TEAM_HEX: Record<Team, string> = { orange: '#ef7d22', blue: '#2f7fe6' }
 
@@ -31,7 +30,9 @@ export interface MatchCard {
 	side: number // heroes a side
 	winner: Team
 	type: WinType
-	/** the board it was played on, by name (Forgotten Island, a published map…) */
+	/** played at the table and typed in as a report: who, which heroes and how it was won, nothing more */
+	table: boolean
+	/** the board it was played on, by name (Forgotten Island, a published map…); '' = not known (a table game) */
 	map: string
 	/** recorded with the board (evv ≥ 3), so ▶ Replay can play it */
 	replayable: boolean
@@ -127,12 +128,13 @@ export const mvpScore = (p: Pick<CardPlayer, 'kills' | 'deaths' | 'minions' | 'c
 	(p.kills ?? 0) * 3 + (p.minions ?? 0) * 0.5 + (p.coins ?? 0) * 0.1 - (p.deaths ?? 0)
 
 /** This season's games, newest first. Rows that can't say who won or who played are left out. */
-export function matchCards(rows: GameRowIn[], since = SEASON_START, known?: (id: string) => string | undefined): MatchCard[] {
+export function matchCards(rows: GameRowIn[], since = SEASON_START, known?: (id: string) => string | undefined, reports: LegacyIn[] = []): MatchCard[] {
 	const out: MatchCard[] = []
-	for (const row of rows) {
-		let g
-		try { g = gameOfRow(row) } catch { continue }
-		if (!g || g.legacy || g.at < since) continue
+	const games: [LeagueGame | null, GameRowIn['data'] | null][] = []
+	for (const row of rows) { try { games.push([gameOfRow(row), row.data]) } catch { /* an unreadable row */ } }
+	for (const r of reports) { try { games.push([gameOfReport(r), null]) } catch { /* an unreadable report */ } }
+	for (const [g, data] of games) {
+		if (!g || g.at < since) continue
 		const side = (t: Team): CardPlayer[] => g.players.filter((p) => p.team === t).map((p) => ({
 			key: p.key, name: p.name, hero: p.hero, color: hex(p.color, t), level: p.level,
 			kills: p.kills, deaths: p.deaths, minions: p.minions, coins: p.coins
@@ -147,11 +149,11 @@ export function matchCards(rows: GameRowIn[], since = SEASON_START, known?: (id:
 			mvpHero = best.hero
 		}
 		out.push({
-			id: g.id, at: g.at, rounds: g.rounds, minutes: g.minutes, side: g.side, winner: g.winner, type: g.type,
-			map: mapLabel(String((row.data as { mapId?: string } | undefined)?.mapId ?? ''), known),
-			replayable: Number((row.data as { evv?: number } | undefined)?.evv ?? 0) >= 3,
+			id: g.id, at: g.at, rounds: g.rounds, minutes: g.minutes, side: g.side, winner: g.winner, type: g.type, table: !!g.legacy,
+			map: g.legacy ? '' : mapLabel(String((data as { mapId?: string } | undefined)?.mapId ?? ''), known),
+			replayable: Number((data as { evv?: number } | undefined)?.evv ?? 0) >= 3,
 			orange, blue, mvp, mvpHero,
-			story: storyOf(g, (row.data ?? {}) as { turns?: unknown; final?: unknown; lifeMax?: number }),
+			story: storyOf(g, (data ?? {}) as { turns?: unknown; final?: unknown; lifeMax?: number }),
 			moments: cardMoments(g)
 		})
 	}
@@ -162,8 +164,9 @@ export const WIN_TYPES: WinType[] = ['throne', 'final', 'life', 'other']
 export interface SeasonStats {
 	games: number
 	players: number
-	/** the average game, first card to the win (minutes) */
-	minutes: number
+	/** the average game, first card to the win (minutes), over the `timed` games that recorded it (null: none did) */
+	minutes: number | null
+	timed: number
 	/** hero defeats a game, over the `killGames` games that recorded them (null: none did) */
 	kills: number | null
 	killGames: number
@@ -176,17 +179,17 @@ export interface SeasonStats {
 export function seasonStats(cards: MatchCard[], names: Record<string, string> = {}): SeasonStats | null {
 	if (!cards.length) return null
 	const who = new Set<string>()
-	let mins = 0, kills = 0, killGames = 0
+	let mins = 0, timed = 0, kills = 0, killGames = 0
 	for (const c of cards) {
 		const all = [...c.orange, ...c.blue]
 		for (const p of all) who.add(playerKey(names[playerKey(p.name)] ?? p.name))
-		mins += c.minutes
+		if (!c.table) { timed++; mins += c.minutes }
 		if (all.some((p) => p.kills != null)) { killGames++; kills += all.reduce((a, p) => a + (p.kills ?? 0), 0) }
 	}
 	const orange = cards.filter((c) => c.winner === 'orange').length, blue = cards.length - orange
 	const [po, pb] = sharePct([orange, blue])
 	const n = WIN_TYPES.map((t) => cards.filter((c) => c.type === t).length), pct = sharePct(n)
-	return { games: cards.length, players: who.size, minutes: Math.round(mins / cards.length), kills: killGames ? kills / killGames : null, killGames,
+	return { games: cards.length, players: who.size, minutes: timed ? Math.round(mins / timed) : null, timed, kills: killGames ? kills / killGames : null, killGames,
 		wins: { orange, blue }, winPct: { orange: po, blue: pb }, types: WIN_TYPES.map((type, i) => ({ type, n: n[i], pct: pct[i] })) }
 }
 /** 116 → '1h 56m' */

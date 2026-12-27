@@ -51,6 +51,17 @@ describe('match cards', () => {
 		expect([hoursMin(116), hoursMin(45), hoursMin(60)]).toEqual(['1h 56m', '45m', '1h 0m'])
 	})
 
+	it('table games since the season began count, without a length, stats or a replay', () => {
+		const rep = (id: string, date: string, over: object = {}) => ({ id, date, match: 1, winner: 'blue' as const, condition: 'Life Counters',
+			red: [{ name: 'Zara', hero: 'Arien' }, { name: 'Avery', hero: 'Brogan' }], blue: [{ name: 'Mo', hero: 'Wasp' }, { name: 'Sam', hero: 'Xargatha' }], ...over })
+		const cards = matchCards([row('a', '2026-10-01T20:00:00Z', { started_at: '2026-10-01T18:00:00Z' })], SEASON_START, undefined,
+			[rep('irl:1', '2026-08-15'), rep('irl:2', '2026-08-14'), rep('irl:3', '2026-09-04', { winnerNote: 'but it doesn’t count' }), rep('irl:4', '2026-09-04', { winner: 'none' }), rep('irl:5', '2026-09-05', { deleted: true })])
+		expect(cards.map((c) => c.id)).toEqual(['a', 'irl:1'])
+		expect(cards[1]).toMatchObject({ table: true, replayable: false, type: 'life', winner: 'blue', side: 2, map: '', story: null, moments: [], mvp: null, mvpHero: 'wasp' })
+		expect(cards[0].table).toBe(false)
+		expect(seasonStats(cards)).toMatchObject({ games: 2, players: 5, minutes: 120, timed: 1, wins: { orange: 1, blue: 1 } })
+	})
+
 	it('skips rows without a winner', () => {
 		expect(matchCards([row('x', '2026-10-01T20:00:00Z', { winner: null, reason: null })])).toEqual([])
 	})

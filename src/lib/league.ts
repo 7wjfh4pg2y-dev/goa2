@@ -473,6 +473,9 @@ const num = (x: unknown): number | null => (typeof x === 'number' && Number.isFi
 const legacyType = (c: string | undefined): WinType => /lane push|throne/i.test(c ?? '') ? 'throne' : /last push|final/i.test(c ?? '') ? 'final' : /life/i.test(c ?? '') ? 'life' : 'other'
 /** A table game that does not count: no winner (cancelled), or declared void ("doesn't count", DQ). */
 export const legacyVoid = (r: LegacyIn) => r.deleted || r.winner === 'none' || /doesn.?t count|not count|\bDQ\b|disqualif|void/i.test(r.winnerNote ?? '')
+/** The current season began on 15 Aug 2026 (the user's call, 2026-12-20). Every game since then counts for it, online or at
+ *  the table (2026-12-27, the user); the older table games are the Hall's Legacy records. */
+export const SEASON_START = new Date(2026, 7, 15).getTime()
 /** One table game, ready to count — or null when it doesn't (see legacyVoid) or can't name two heroes. */
 export function gameOfReport(r: LegacyIn): LeagueGame | null {
 	if (!r?.id || legacyVoid(r)) return null

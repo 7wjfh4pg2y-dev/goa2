@@ -1,8 +1,8 @@
 <script lang="ts">
 	// THE HALL OF RECORDS — every finished game, added up (league.ts), as a stats site (2026-10-12 redesign, the
 	// user's ask: like a MOBA stats page, its own look — `$lib/hall/hall.css`, scoped under `.hall`).
-	// Two sets of player records: CURRENT (the online games in `goa2_games`) and LEGACY (the table games, from the
-	// reports in `goa2_reports`), each with its own ratings and awards; the HEROES count both.
+	// Two sets of player records: CURRENT (this season: the online games in `goa2_games` + the table games since
+	// SEASON_START) and LEGACY (the older table games; table games = the reports in `goa2_reports`), each with its own ratings and awards; the HEROES count both.
 	// Tabs: Overview · Players (leaderboard / rating over time / rivalries → a player's page) · Heroes (the table →
 	// a hero's page) · Matches · Awards · Reports.
 	import { onMount } from 'svelte';
@@ -12,7 +12,7 @@
 	import { goBack } from '$lib/nav';
 	import { supabase } from '$lib/supabase';
 	import {
-		buildLeague, useAliases, leagueOf, gameOfReport, titlesOf, rowOfSelect, LEAGUE_SELECT, WIN_LABEL,
+		buildLeague, useAliases, leagueOf, gameOfReport, SEASON_START, titlesOf, rowOfSelect, LEAGUE_SELECT, WIN_LABEL,
 		type League, type PlayerAgg, type HeroAgg, type GameRowIn, type LeagueGame
 	} from '$lib/league';
 	import { HEROES, heroById, portraitCss, TRAIT_LABELS, type Trait } from '$lib/heroes';
@@ -37,11 +37,11 @@
 	// GMs only for now (the soft admin gate in role.ts; the link is in the GM tools)
 	let phase: 'loading' | 'ready' | 'empty' | 'error' | 'locked' = 'loading';
 	let errMsg = '';
-	let currentL: League | null = null; // the online games
-	let legacyL: League | null = null; // the table games (reports)
+	let currentL: League | null = null; // this season: online + table
+	let legacyL: League | null = null; // the table games from before it (reports)
 	let allL: League | null = null; // both (the Total scope)
 	let rows: GameRowIn[] = []; // the raw games (the reports are drafted from them)
-	// which records: Current (online), Legacy (table games) or Total (both) — remembered per browser
+	// which records: Current (this season), Legacy (older table games) or Total (both) — remembered per browser
 	type Scope = 'current' | 'legacy' | 'total';
 	let scope: Scope = 'current';
 	try { const v = localStorage.getItem('goa2-hall-scope'); if (v === 'legacy' || v === 'total') scope = v; } catch { /* ignore */ }
@@ -56,8 +56,9 @@
 	function use(got: GameRowIn[], table: Report[], names: Record<string, string>) {
 		rows = got;
 		useAliases(names); // the GM tools' merged names (aliases.ts)
-		currentL = buildLeague(got);
-		const legacy = table.filter((r) => r.kind === 'irl').map((r) => { try { return gameOfReport(r) } catch { return null } }).filter((g): g is LeagueGame => !!g);
+		const tableG = table.filter((r) => r.kind === 'irl').map((r) => { try { return gameOfReport(r) } catch { return null } }).filter((g): g is LeagueGame => !!g);
+		const legacy = tableG.filter((g) => g.at < SEASON_START);
+		currentL = leagueOf([...buildLeague(got).games, ...tableG.filter((g) => g.at >= SEASON_START)]);
 		legacyL = leagueOf(legacy);
 		allL = leagueOf([...currentL.games, ...legacy]);
 		phase = allL.games.length ? 'ready' : 'empty';
@@ -203,8 +204,8 @@
 			<span class="sp"></span>
 			{#if tab !== 'reports'}
 				<span class="seg" role="group" aria-label="Player records">
-					<button class:on={scope === 'current'} on:click={() => setScope('current')} title="The games played on the app">Current</button>
-					<button class:on={scope === 'legacy'} on:click={() => setScope('legacy')} title="The table games (from the reports)">Legacy</button>
+					<button class:on={scope === 'current'} on:click={() => setScope('current')} title="This season: every game since 15 Aug 2026, online and table">Current</button>
+					<button class:on={scope === 'legacy'} on:click={() => setScope('legacy')} title="The table games from before this season">Legacy</button>
 					<button class:on={scope === 'total'} on:click={() => setScope('total')} title="Every game: online and table">Total</button>
 				</span>
 			{/if}
@@ -268,7 +269,7 @@
 			{:else if phase === 'empty' || !league || !league.games.length}
 				<section class="card msg">
 					{#if scope === 'legacy' && phase !== 'empty'}
-						<h3>No legacy games yet</h3><p class="muted">Table games come from the Reports tab: every table game with a winner counts here (a cancelled or void one doesn't).</p>
+						<h3>No legacy games yet</h3><p class="muted">Table games come from the Reports tab: every one from before 15 Aug 2026 with a winner counts here (a cancelled or void one doesn't).</p>
 					{:else}
 						<h3>No games on record yet</h3><p class="muted">A game lands here when it is won, was played from the first turn, and had at least two people at the table.</p>
 					{/if}
