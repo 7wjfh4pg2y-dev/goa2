@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mapLabel, matchCards, mvpScore, cardDay, SEASON_START, storyOf, cardMoments } from './matches'
+import { mapLabel, matchCards, seasonStats, hoursMin, mvpScore, cardDay, SEASON_START, storyOf, cardMoments } from './matches'
 import type { GameRowIn } from '../league'
 
 const row = (id: string, ended: string, extra: Partial<GameRowIn> = {}, evv = 3): GameRowIn => ({
@@ -33,6 +33,22 @@ describe('match cards', () => {
 		expect(c.winner).toBe('orange')
 		expect(c.type).toBe('throne')
 		expect(c.replayable).toBe(false)
+	})
+
+	it('the season in numbers', () => {
+		const at = '2026-10-01T20:00:00Z'
+		const cards = matchCards([
+			row('a', at, { started_at: '2026-10-01T18:00:00Z' }),
+			row('b', at, { started_at: '2026-10-01T19:00:00Z', winner: 'blue', reason: 'won the Final Push' }),
+			row('c', at, { started_at: '2026-10-01T18:30:00Z', winner: 'blue', reason: 'Atlanteans ran out of Life Tokens' })
+		])
+		cards[0].orange[0].kills = 3; cards[0].blue[0].kills = 1 // the other two recorded no defeats
+		const s = seasonStats(cards, { mo: 'Sam' })!
+		expect(s).toMatchObject({ games: 3, players: 3, minutes: 90, kills: 4, killGames: 1, wins: { orange: 1, blue: 2 }, winPct: { orange: 33, blue: 67 } })
+		expect(s.types.reduce((a, t) => a + t.pct, 0)).toBe(100)
+		expect(s.types.map((t) => t.n)).toEqual([1, 1, 1, 0])
+		expect(seasonStats([])).toBeNull()
+		expect([hoursMin(116), hoursMin(45), hoursMin(60)]).toEqual(['1h 56m', '45m', '1h 0m'])
 	})
 
 	it('skips rows without a winner', () => {

@@ -2,8 +2,9 @@
 // Pure — the window fetches the rows and hands them here. A season starts on SEASON_START; every game
 // before it (and every table game) is legacy and stays in the Hall of Records only.
 
-import { gameOfRow, momentsOf, type GameRowIn, type LeagueGame, type WinType } from '../league'
+import { gameOfRow, momentsOf, playerKey, type GameRowIn, type LeagueGame, type WinType } from '../league'
 import { colorHex, type Team } from '../match'
+import { sharePct } from '../share'
 
 /** The current season began on 15 Aug 2026 (the user's call, 2026-12-20). */
 export const SEASON_START = new Date(2026, 7, 15).getTime()
@@ -156,6 +157,40 @@ export function matchCards(rows: GameRowIn[], since = SEASON_START, known?: (id:
 	}
 	return out.sort((a, b) => b.at - a.at)
 }
+
+export const WIN_TYPES: WinType[] = ['throne', 'final', 'life', 'other']
+export interface SeasonStats {
+	games: number
+	players: number
+	/** the average game, first card to the win (minutes) */
+	minutes: number
+	/** hero defeats a game, over the `killGames` games that recorded them (null: none did) */
+	kills: number | null
+	killGames: number
+	wins: Record<Team, number>
+	winPct: Record<Team, number>
+	types: { type: WinType; n: number; pct: number }[]
+}
+/** The season's numbers over every card (the filters don't change them). `names` = the GM tools' name aliases, so one
+ *  person's spellings count once. */
+export function seasonStats(cards: MatchCard[], names: Record<string, string> = {}): SeasonStats | null {
+	if (!cards.length) return null
+	const who = new Set<string>()
+	let mins = 0, kills = 0, killGames = 0
+	for (const c of cards) {
+		const all = [...c.orange, ...c.blue]
+		for (const p of all) who.add(playerKey(names[playerKey(p.name)] ?? p.name))
+		mins += c.minutes
+		if (all.some((p) => p.kills != null)) { killGames++; kills += all.reduce((a, p) => a + (p.kills ?? 0), 0) }
+	}
+	const orange = cards.filter((c) => c.winner === 'orange').length, blue = cards.length - orange
+	const [po, pb] = sharePct([orange, blue])
+	const n = WIN_TYPES.map((t) => cards.filter((c) => c.type === t).length), pct = sharePct(n)
+	return { games: cards.length, players: who.size, minutes: Math.round(mins / cards.length), kills: killGames ? kills / killGames : null, killGames,
+		wins: { orange, blue }, winPct: { orange: po, blue: pb }, types: WIN_TYPES.map((type, i) => ({ type, n: n[i], pct: pct[i] })) }
+}
+/** 116 → '1h 56m' */
+export const hoursMin = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`)
 
 /** The day a game was played, as the cards show it: Today / Yesterday / 'Sat 19 Dec' (+ the year when it isn't this one). */
 export function cardDay(at: number, now = Date.now()): string {
