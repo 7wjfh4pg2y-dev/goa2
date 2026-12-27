@@ -282,11 +282,12 @@
 	.ddl button { width: 100%; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px; border: 0; border-radius: 8px; background: none; color: var(--ink2); font: inherit; font-size: 14px; text-align: left; white-space: nowrap; cursor: pointer; }
 	.ddl button.on { background: rgba(216, 179, 106, 0.18); color: var(--hi); }
 	.hint { margin-left: auto; font-size: 13px; color: var(--ink3); flex: 0 1000 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-	.list { overflow-y: auto; padding: 18px 20px 24px; scrollbar-width: thin; scrollbar-color: #2a3d58 transparent; }
+	.list { container: mlist / size; overflow-y: auto; padding: 18px 20px 24px; scrollbar-width: thin; scrollbar-color: #2a3d58 transparent; }
 	.msg { text-align: center; color: var(--ink2); margin-top: 40px; }
-	.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
+	.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 18px; }
 
-	.tc { aspect-ratio: 5 / 7; cursor: pointer; outline: none; }
+	/* big enough that a 3 v 3's back shows its rounds AND medals (476 px), never taller than the list's visible part */
+	.tc { width: 100%; aspect-ratio: 5 / 7; min-height: min(476px, 100cqh); max-height: 100cqh; container: card / size; cursor: pointer; outline: none; }
 	.tc:focus-visible .in { box-shadow: 0 0 0 3px var(--hi); border-radius: 16px; }
 	.in { position: relative; width: 100%; height: 100%; }
 	/* the flip is FLAT (no 3D): the face showing narrows to nothing, then the other widens out — a 3D turn let iPhone
@@ -407,6 +408,19 @@
 		.ddb :global(.stk) { width: 14px; height: 14px; }
 		.hint { display: none; }
 	}
+	@media (min-width: 761px) and (max-width: 1179px) and (min-height: 521px) { .sg { font-size: 12px; padding: 0 2px; gap: 2px; } .sg img, .sg :global(.stk) { width: 15px; height: 15px; } }
+	/* a short laptop window: the numbers sit beside the title, so the cards get the height */
+	@media (min-width: 1180px) and (min-height: 521px) and (max-height: 830px) {
+		header { flex-wrap: nowrap; padding-top: 10px; padding-bottom: 6px; }
+		.season { display: none; }
+		.sum { order: 0; flex: 1 1 0; margin: 0; }
+		.x { order: 9; flex: none; }
+		.filt { padding-top: 4px; padding-bottom: 8px; }
+		.list { padding-top: 8px; padding-bottom: 8px; }
+		.kp { flex: 1 0 auto; padding-left: 9px; padding-right: 9px; } .kp small { white-space: nowrap; }
+		.kp.wins { flex: 1 1 130px; } .kp.types { flex: 2 1 250px; }
+		.sg { font-size: 12px; padding: 0 2px; gap: 2px; } .sg img, .sg :global(.stk) { width: 16px; height: 16px; }
+	}
 	/* a phone on its side: the numbers sit beside the title on one row */
 	@media (orientation: landscape) and (max-height: 520px) {
 		header { flex-wrap: nowrap; padding: 6px 12px 4px; gap: 10px; }
@@ -423,8 +437,8 @@
 	/* phones, either way up: a card is never taller than the list's visible part, so a whole card is always on screen; its
 	   back then packs itself by its own height (container "card") */
 	@media (max-width: 760px), (orientation: landscape) and (max-height: 520px) {
-		.list { container: mlist / size; padding: 8px 12px; scroll-snap-type: y proximity; scroll-padding: 8px; }
-		.tc { aspect-ratio: auto; height: min(140cqw, 588px, 100cqh); container: card / size; scroll-snap-align: start; }
+		.list { padding: 8px 12px; scroll-snap-type: y proximity; scroll-padding: 8px; }
+		.tc { aspect-ratio: auto; height: min(140cqw, 588px, 100cqh); min-height: 0; scroll-snap-align: start; }
 	}
 	/* a short portrait phone (an iPhone with the browser's bars): a tighter top, so the card gets the room */
 	@media (max-width: 760px) and (max-height: 760px) and (orientation: portrait) {
