@@ -8,6 +8,7 @@
 	import { LEAGUE_SELECT, rowOfSelect, WIN_LABEL } from '$lib/league'
 	import { matchCards, cardDay, mvpScore, SEASON_START, seasonStats, hoursMin, WIN_TYPES, WIN_TOKEN, winHow, type MatchCard, type CardPlayer } from './matches'
 	import { tapTip } from './tapTip'
+	import { emblemUrl } from '$lib/teamEmblem'
 	import { loadAliases, resolveAliases } from '$lib/aliases'
 	import { availableMaps } from '$lib/maps'
 	import type { WinType } from '$lib/league'
@@ -31,6 +32,7 @@
 	let vt: WinType | '' = ''
 	let mapF = ''
 	const known = (id: string) => { try { return availableMaps().find((m) => m.id === id)?.label } catch { return undefined } }
+	const TEAMS: Team[] = ['orange', 'blue']
 	const TEAM: Record<Team, string> = { orange: 'Atlanteans', blue: 'Titans' }
 	const seasonLabel = new Date(SEASON_START).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
@@ -106,8 +108,9 @@
 			<div class="st"><b>{season?.players ?? '–'}</b><small>Players</small></div>
 			<div class="st"><b>{season ? hoursMin(season.minutes) : '–'}</b><small>Average game</small></div>
 			<div class="st"><b>{season?.kills != null ? season.kills.toFixed(1) : '–'}</b><small>Kills per game</small></div>
-			<div class="st wins"><span class="row"><b class="o">{season ? `${season.winPct.orange}%` : '–'}</b><i style:--o="{season?.winPct.orange ?? 50}%"></i><b class="b">{season ? `${season.winPct.blue}%` : '–'}</b></span><small><span class="o">Atlanteans</span> · <span class="b">Titans</span> wins</small></div>
-			<div class="st types"><span class="row">{#each WIN_TYPES as t, k (t)}<span class="ty" use:tapTip={{ title: WIN_LABEL[t], text: season ? `${season.types[k].n} of ${season.games} games` : '' }}><StatToken kind={WIN_TOKEN[t]} size={20} /><b>{season ? `${season.types[k].pct}%` : '–'}</b></span>{/each}</span><small>Victory types</small></div>
+			<!-- one bar each: every stretch carries its symbol and its share (never narrower than those two) -->
+			<div class="st wins"><span class="sbar">{#if season}{#each TEAMS as tm (tm)}{#if season.wins[tm]}<span class="sg {tm}" style:flex-grow={season.wins[tm]} use:tapTip={{ title: `${TEAM[tm]} wins`, text: `${season.wins[tm]} of ${season.games} games` }}><img src={emblemUrl(tm)} alt={TEAM[tm]} />{season.winPct[tm]}%</span>{/if}{/each}{/if}</span><small>Team wins</small></div>
+			<div class="st types"><span class="sbar">{#if season}{#each season.types as y (y.type)}{#if y.n}<span class="sg {y.type}" style:flex-grow={y.n} use:tapTip={{ title: WIN_LABEL[y.type], text: `${y.n} of ${season.games} games` }}><StatToken kind={WIN_TOKEN[y.type]} size={18} />{y.pct}%</span>{/if}{/each}{/if}</span><small>Victory types</small></div>
 		</div>
 	</header>
 	<div class="filt">
@@ -224,15 +227,16 @@
 	.st + .st { border-left: 1px solid var(--hair); }
 	.st b { font-weight: 400; font-size: 22px; line-height: 1.1; color: var(--hi); }
 	.st small { font-size: 12.5px; line-height: 1.15; color: var(--ink2); }
-	.st b.o, .st small .o { color: var(--orl); } .st b.b, .st small .b { color: var(--bll); }
 	.st.wins { flex-grow: 1.7; } .st.types { flex-grow: 2; }
-	.row { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
-	.wins i { flex: 0 1 110px; min-width: 16px; height: 8px; border-radius: 5px; background: linear-gradient(90deg, var(--or) var(--o), var(--bl) var(--o)); }
-	.types .row { gap: 12px; }
-	.ty { display: inline-flex; align-items: center; gap: 4px; }
-	.ty b { font-size: 17px; }
-	@media (max-width: 1100px) { .st b { font-size: 18px; } .st small { font-size: 11.5px; } .types .row { gap: 8px; } .ty { gap: 3px; } .ty b { font-size: 14px; } }
-	@media (max-width: 960px) { .st { padding: 7px 4px; } .st small { font-size: 11px; } .st.types { flex-grow: 2.7; } .types .row { gap: 7px; } .ty b { font-size: 13px; } .ty :global(.stk) { width: 17px; height: 17px; } }
+	.st.wins, .st.types { padding-left: 10px; padding-right: 10px; }
+	.sbar { display: flex; gap: 1px; width: 100%; height: 24px; border-radius: 7px; overflow: hidden; background: rgba(216, 179, 106, 0.14); }
+	.sg { flex: 0 0 auto; flex-basis: 0; min-width: max-content; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0 5px; font-size: 15px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75); cursor: default; }
+	/* each symbol on its own dark disc with a pale rim, so it stands off a bar of its own colour */
+	.sg img, .sg :global(.stk) { flex: none; width: 20px; height: 20px; object-fit: contain; border-radius: 50%; background: #0a1424; box-shadow: 0 0 0 1px rgba(255, 246, 220, 0.8); }
+	.sg.orange { background: #cf6414; } .sg.blue { background: #2b6fd0; }
+	.sg.throne { background: #8a4fd0; } .sg.final { background: #1b8a65; } .sg.life { background: #bd5524; } .sg.other { background: #66727f; }
+	@media (max-width: 1100px) { .st b { font-size: 18px; } .st small { font-size: 11.5px; } .sbar { height: 21px; } .sg { font-size: 13px; padding: 0 4px; gap: 3px; } .sg img, .sg :global(.stk) { width: 16px; height: 16px; } }
+	@media (max-width: 960px) { .st { padding: 7px 4px; } .st small { font-size: 11px; } .st.wins { flex-grow: 1.6; } .st.types { flex-grow: 3; padding-left: 6px; padding-right: 6px; } .sg { padding: 0 3px; font-size: 12.5px; } }
 	.x { margin-left: auto; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--hair); background: rgba(4, 13, 24, 0.6); color: var(--ink2); font-size: 18px; cursor: pointer; }
 	.filt { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 20px 12px; border-bottom: 1px solid var(--hair); }
 	/* one row, always: the open bubble may shrink (its options then scroll sideways inside it), the hint gives way first */
@@ -372,8 +376,8 @@
 		.st b { font-size: 16px; } .st small { font-size: 10.5px; }
 		.st.wins, .st.types { border-top: 1px solid var(--hair); }
 		.st.wins { flex: 1 1 36%; border-left: 0; } .st.types { flex: 1 1 56%; }
-		.wins .row { gap: 5px; } .types .row { gap: 5px; } .ty { gap: 2px; }
-		.ty b { font-size: 12px; } .ty :global(.stk) { width: 15px; height: 15px; }
+		.st.wins, .st.types { padding-left: 5px; padding-right: 5px; }
+		.sbar { height: 19px; border-radius: 6px; } .sg { font-size: 11.5px; padding: 0 2px; gap: 2px; } .sg img, .sg :global(.stk) { width: 14px; height: 14px; }
 		.filt { padding: 4px 14px 10px; }
 		.hint { margin-left: 0; width: 100%; }
 		.list { padding: 12px 12px 18px; }
@@ -399,8 +403,8 @@
 		.st, .st.wins, .st.types { flex: 1 1 auto; padding: 3px 4px; gap: 1px; border-top: 0; }
 		.st.wins { border-left: 1px solid var(--hair); }
 		.st b { font-size: 14px; } .st small { font-size: 9px; }
-		.wins i { flex-basis: 24px; } .wins .row { gap: 4px; } .types .row { gap: 4px; }
-		.ty b { font-size: 11px; } .ty :global(.stk) { width: 13px; height: 13px; }
+		.st.wins { flex: 1 1 92px; } .st.types { flex: 1.4 1 182px; }
+		.sbar { height: 16px; } .sg { font-size: 10.5px; } .sg img, .sg :global(.stk) { width: 12px; height: 12px; }
 	}
 	@media (prefers-reduced-motion: reduce) { .fa, .ba, .tc.flip .fa, .tc.flip .ba { transition: none; } }
 </style>
