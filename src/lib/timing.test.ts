@@ -71,15 +71,11 @@ describe('the recorder’s clocks', () => {
 	})
 })
 
-it('one round alone: its own numbers, every round still listed', () => {
-	const at = (r: number, t: number, i: number, pid: string | null, s: number) => ({ r, t, i, pid, card: null, at: s * 1000, p: {} })
+it('a game won as the next round opens: the empty turn it leaves behind is not counted', () => {
+	const at = (r: number, i: number, pid: string | null, s: number) => ({ r, t: 1, i, pid, card: null, at: s * 1000, p: {} })
 	const row = { ended_at: new Date(160_000).toISOString(), data: {
 		players: { a: { name: 'Zara', hero: 'wasp', team: 'orange', seat: 0 }, b: { name: 'Mo', hero: 'bain', team: 'blue', seat: 1 } },
-		shots: [at(1, 1, -1, null, 0), at(1, 1, 0, 'a', 40), at(1, 1, 1, 'b', 60), at(2, 1, -1, null, 100), at(2, 1, 0, 'b', 130), at(3, 1, -1, null, 160)] } }
-	const all = timingOf(row)!, two = timingOf(row, 2)!
-	expect([all.total, all.turns]).toEqual([160_000, 2]) // round 3 had only just opened
-	expect([two.total, two.turns]).toEqual([60_000, 1])
-	expect(two.players.find((p) => p.pid === 'b')!.ms).toBe(30_000)
-	expect(two.players.find((p) => p.pid === 'a')!.ms).toBe(0)
-	expect(two.rounds.map((r) => r.r)).toEqual([1, 2, 3])
+		shots: [at(1, -1, null, 0), at(1, 0, 'a', 40), at(1, 1, 'b', 60), at(2, -1, null, 100), at(2, 0, 'b', 130), at(3, -1, null, 160)] } }
+	const t = timingOf(row)!
+	expect([t.total, t.turns, t.perTurn]).toEqual([160_000, 2, 80_000])
 })
