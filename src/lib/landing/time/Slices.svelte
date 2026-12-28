@@ -15,8 +15,8 @@
 		const ro = new ResizeObserver(set); ro.observe(img); set()
 		return { destroy: () => ro.disconnect() }
 	}
-	const of = (tm: string) => whole.players.filter((p) => p.team === tm).map((w) => t.players.find((p) => p.pid === w.pid) ?? w).sort((a, b) => a.pid.localeCompare(b.pid))
-	$: teams = (t, TEAMS.map((id) => ({ id, ps: of(id) })))
+	const of = (tm: string, now: Timing) => whole.players.filter((p) => p.team === tm).map((w) => now.players.find((p) => p.pid === w.pid) ?? w).sort((a, b) => a.pid.localeCompare(b.pid))
+	$: teams = TEAMS.map((id) => ({ id, ps: of(id, t) }))
 	$: most = Math.max(...t.players.map((p) => p.ms))
 	const ph = (x: Timing, ...ids: string[]) => x.phases.filter((p) => ids.includes(p.id)).reduce((n, p) => n + p.ms, 0)
 	// a hero is never too thin to see: the width runs from about half of the longest up
