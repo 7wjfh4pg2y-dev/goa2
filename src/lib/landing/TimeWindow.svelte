@@ -1,13 +1,13 @@
 <script lang="ts">
-	// Where one game's time went, opened from the back of its Matches card. What the Hall's Time breakdown says, told with
-	// the game's own things: the slowest hero's painting behind the total, a face for each player (bigger = longer) and a
-	// hex for each round (brighter = longer). A tap on any of them gives the rest. Numbers: src/lib/timing.ts.
+	// Where one game's time went, opened from the back of its Matches card: everything the Hall's Time breakdown lists, in
+	// the cards' own look (each player's row wears their hero's painting; the slowest in a column is gold). Phones show it
+	// as two pages, so nothing scrolls. Numbers: src/lib/timing.ts.
 	import { onMount } from 'svelte'
 	import { fade } from 'svelte/transition'
 	import { supabase } from '$lib/supabase'
 	import { heroById, heroSplash, splashFace, portraitCss } from '$lib/heroes'
 	import { tapTip } from './tapTip'
-	import { timingOf, span, stretchLabel, type Phase, type PlayerTime, type RoundTime, type Timing } from '$lib/timing'
+	import { timingOf, timingText, span, stretchLabel, phaseLabel, PHASES, type Phase, type PlayerTime, type Timing } from '$lib/timing'
 
 	export let id: string
 	export let title = ''
@@ -19,12 +19,8 @@
 	let state: 'load' | 'ready' | 'none' | 'error' = 'load'
 	let closeBtn: HTMLButtonElement
 
-	const PARTS: { id: string; label: string; note: string; of: Phase[] }[] = [
-		{ id: 'plan', label: 'Picking cards', note: 'From the start of a turn until the cards are revealed', of: ['plan'] },
-		{ id: 'act', label: 'Playing cards', note: 'Each player resolving their card', of: ['act'] },
-		{ id: 'level', label: 'Levelling up', note: 'From the end of the minion battle to the next round', of: ['level'] },
-		{ id: 'rest', label: 'Battle & waits', note: 'Minion battles, and waiting for the host to start the next turn', of: ['battle', 'next'] }
-	]
+	let page: 'game' | 'players' = 'game'
+	let copied = ''
 
 	onMount(() => {
 		closeBtn?.focus()
@@ -44,137 +40,173 @@
 		})()
 	})
 
-	const sum = (by: Record<Phase, number>, of: Phase[]) => of.reduce((n, p) => n + by[p], 0)
-	$: by = Object.fromEntries((t?.phases ?? []).map((p) => [p.id, p.ms])) as Record<Phase, number>
-	$: parts = t ? PARTS.map((p) => ({ ...p, ms: sum(by, p.of) })) : []
-	$: pct = shares(parts.map((p) => p.ms))
-	/** whole percentages that add up to 100 (the biggest takes the rounding) */
-	function shares(ms: number[]): number[] {
-		const all = ms.reduce((a, b) => a + b, 0)
-		if (!all) return ms.map(() => 0)
-		const out = ms.map((x) => Math.round((x / all) * 100))
-		out[ms.indexOf(Math.max(...ms))] += 100 - out.reduce((a, b) => a + b, 0)
-		return out
-	}
+	const pct = (ms: number) => { const v = (ms / (t?.total || 1)) * 100; return v > 0 && v < 1 ? '<1%' : `${Math.round(v)}%` }
+	$: phases = (t?.phases ?? []).map((p) => ({ ...p, label: phaseLabel(p.id), note: PHASES.find((x) => x.id === p.id)?.note ?? '' }))
 	// Atlanteans, then Titans; the longest first in each
-	$: players = t ? ['orange', 'blue'].map((tm) => t!.players.filter((p) => p.team === tm)) : []
-	$: slow = t?.players[0] ?? null // players come longest first
+	$: players = t ? [...t.players].sort((a, b) => (a.team === b.team ? b.ms - a.ms : a.team === 'orange' ? -1 : 1)) : []
 	$: rounds = (t?.rounds ?? []).filter((r) => r.ms >= 1000)
 	$: maxR = Math.max(1, ...rounds.map((r) => r.ms))
-	$: minR = Math.min(maxR, ...rounds.map((r) => r.ms))
-	const RAMP = [[36, 66, 100], [122, 78, 42], [214, 128, 38], [255, 214, 104]]
-	const heat = (r: RoundTime, lo: number, hi: number) => { const v = hi > lo ? ((r.ms - lo) / (hi - lo)) * 3 : 0, i = Math.min(2, Math.floor(v)); return `rgb(${RAMP[i].map((a, k) => Math.round(a + (RAMP[i + 1][k] - a) * (v - i))).join(' ')})` }
-	const bright = (r: RoundTime, lo: number, hi: number) => hi > lo && (r.ms - lo) / (hi - lo) > 0.72
+	$: picks = players.some((p) => p.pick != null)
+	type Col = { k: 'ms' | 'avg' | 'longest' | 'pick' | 'last'; label: string; tip: string }
+	$: cols = ([
+		{ k: 'ms', label: 'Total', tip: 'All their own turns added up' },
+		{ k: 'avg', label: 'Per card', tip: 'Average time to resolve a card' },
+		{ k: 'longest', label: 'Longest', tip: 'Their longest single turn' },
+		{ k: 'pick', label: 'Pick', tip: 'Average time to put a card down' },
+		{ k: 'last', label: 'Last', tip: 'Turns where theirs was the last card down' }
+	] as Col[]).filter((c) => picks || (c.k !== 'pick' && c.k !== 'last'))
+	$: top = Object.fromEntries(cols.map((c) => [c.k, Math.max(...players.map((p) => p[c.k] ?? 0))])) as Record<Col['k'], number>
+	const cell = (p: PlayerTime, k: Col['k']) => (p[k] == null ? '–' : k === 'last' ? `${p[k]}×` : span(p[k]!))
 	const pos = (h: string) => { const [x, y] = splashFace(h); return `${x * 100}% ${y * 100}%` }
-	const who = (p: PlayerTime) => ({ title: `${p.name} · ${heroById(p.hero)?.name ?? p.hero}`, text: [`${p.n} cards, ${span(p.avg)} each, longest ${span(p.longest)}`, p.pick != null ? `picks a card in ${span(p.pick)}, last to pick ${p.last === 1 ? 'once' : `${p.last} times`}` : ''].filter(Boolean).join(' · ') })
-	const rnd = (r: RoundTime) => ({ title: `Round ${r.r} · ${span(r.ms)}`, text: PARTS.filter((p) => sum(r.by, p.of) >= 1000).map((p) => `${p.label} ${span(sum(r.by, p.of))}`).join(' · ') })
+	const heroOf = (pid: string | null) => t?.players.find((p) => p.pid === pid)?.hero ?? ''
+	const teamOf = (pid: string | null) => t?.players.find((p) => p.pid === pid)?.team ?? ''
+	async function copy() {
+		if (!t) return
+		try { await navigator.clipboard.writeText(timingText(t, title)); copied = 'Copied' } catch { copied = 'Couldn’t copy' }
+		setTimeout(() => (copied = ''), 2000)
+	}
 </script>
 
 <svelte:window on:keydown={(e) => e.key === 'Escape' && onClose()} />
 
 <div class="scrim" role="presentation" transition:fade={{ duration: 140 }} on:click|self={onClose}>
-	<div class="tw" role="dialog" aria-modal="true" aria-label="Time breakdown">
-		<button class="x" bind:this={closeBtn} aria-label="Close" on:click={onClose}>✕</button>
+	<div class="tw" class:many={rounds.length > 5} role="dialog" aria-modal="true" aria-label="Time breakdown">
+		<header>
+			<div class="tt"><h3>Time breakdown</h3><small>{title}</small></div>
+			{#if t}<button class="cp" on:click={copy}>{copied || 'Copy'}</button>{/if}
+			<button class="x" bind:this={closeBtn} aria-label="Close" on:click={onClose}>✕</button>
+		</header>
 		{#if state !== 'ready' || !t}
 			<p class="msg">{state === 'load' ? 'Loading the game…' : state === 'none' ? 'This game was recorded before turn times were kept.' : 'Couldn’t load this game. Close this and try again.'}</p>
 		{:else}
-			<div class="top">
-				{#if slow}<img src={heroSplash(slow.hero)} alt="" style:object-position={pos(slow.hero)} />{/if}
-				<small>{title}</small>
-				<b>{span(t.total)}</b>
-				<span>{t.turns} turns · {span(t.perTurn)} a turn</span>
-			</div>
-			<div class="bd">
-				<section>
-					<div class="bar">{#each parts as p, k (p.id)}{#if p.ms}<span class={p.id} style:flex-grow={p.ms} use:tapTip={{ title: `${p.label} · ${pct[k]}%`, text: p.note }}>{pct[k] >= 9 ? `${pct[k]}%` : ''}</span>{/if}{/each}</div>
-					<div class="keys">{#each parts as p (p.id)}<span><i class={p.id}></i>{p.label}<b>{p.ms ? span(p.ms) : '–'}</b></span>{/each}</div>
-				</section>
-				<section class="pls" class:six={t.players.length > 4}>
-					{#each players as ps, k}
-						{#if k}<i class="vs"></i>{/if}
-						{#each ps as p (p.pid)}
-							<div class="p {p.team}" class:slow={p === slow} use:tapTip={who(p)}>
-								<span class="fw"><span class="fc" style="{portraitCss(p.hero)}; --z:{0.62 + 0.38 * (slow?.ms ? p.ms / slow.ms : 0)}"></span></span>
-								<span class="nm">{p.name}</span><b>{span(p.ms)}</b><small>{span(p.avg)} each</small>
-							</div>
-						{/each}
-					{/each}
-				</section>
-				<section class="rds">
-					{#each rounds as r (r.r)}<div class="r" use:tapTip={rnd(r)}><b class:dk={bright(r, minR, maxR)} style:background={heat(r, minR, maxR)}>{Math.max(1, Math.round(r.ms / 60000))}<i>m</i></b><small>R{r.r}</small></div>{/each}
-				</section>
-				<section class="lg">
-					<h4>Longest waits</h4>
-					<ol>{#each t.longest.slice(0, 3) as s}<li><b>{span(s.ms)}</b><span>{stretchLabel(t, s)}</span><small>Round {s.r}, turn {s.t}</small></li>{/each}</ol>
-				</section>
-			</div>
+			<div class="tabs"><button class:on={page === 'game'} on:click={() => (page = 'game')}>The game</button><button class:on={page === 'players'} on:click={() => (page = 'players')}>The players</button></div>
+
+			<section class="sum g" class:off={page !== 'game'}>
+				<div class="kp"><p><b>{span(t.total)}</b><small>first turn to the win</small></p><p><b>{span(t.perTurn)}</b><small>a turn, over {t.turns} turns</small></p></div>
+				<div class="bar">{#each phases as p (p.id)}{#if p.ms}<span class={p.id} style:flex-grow={p.ms} use:tapTip={{ title: `${p.label} · ${pct(p.ms)}`, text: p.note }}></span>{/if}{/each}</div>
+				<div class="ph">
+					<div class="hd"><span></span><small>Time</small><small>Share</small><small>Each time</small></div>
+					{#each phases as p (p.id)}<div class="pc" use:tapTip={{ title: p.label, text: p.note }}><span><i class="hx {p.id}"></i>{p.label}</span><b>{p.n ? span(p.ms) : '–'}</b><em>{p.n ? pct(p.ms) : '–'}</em><em class="ea">{p.n ? span(p.avg) : '–'}<u>&nbsp;each</u></em></div>{/each}
+				</div>
+			</section>
+
+			<section class="pls p" class:off={page !== 'players'} style:--c={cols.length - 1}>
+				<div class="row hd"><h4>Playing cards</h4>{#each cols as c (c.k)}<small use:tapTip={{ title: c.label, text: c.tip }}>{c.label}</small>{/each}</div>
+				{#each players as p (p.pid)}
+					<div class="row pl {p.team}">
+						<span class="art"><img src={heroSplash(p.hero)} alt="" style:object-position={pos(p.hero)} /></span>
+						<span class="nm"><span>{p.name}</span><small>{heroById(p.hero)?.name ?? p.hero}</small></span>
+						{#each cols as c (c.k)}<span class="n {c.k}" class:mx={p[c.k] != null && p[c.k] === top[c.k]}><small>{c.label}</small>{cell(p, c.k)}</span>{/each}
+						<i class="ln" style:transform="scaleX({p.ms / top.ms})"></i>
+					</div>
+				{/each}
+			</section>
+
+			<section class="rds g" class:off={page !== 'game'}>
+				<h4>Round by round</h4>
+				{#each rounds as r (r.r)}
+					<div class="rr"><b class="no">{r.r}</b><div class="trk"><div class="rb" style:width="{(r.ms / maxR) * 100}%">{#each PHASES as p (p.id)}{#if r.by[p.id]}<span class={p.id} style:flex-grow={r.by[p.id]} use:tapTip={{ title: `Round ${r.r} · ${p.label}`, text: span(r.by[p.id]) }}></span>{/if}{/each}</div></div><b>{span(r.ms)}</b></div>
+				{/each}
+			</section>
+
+			<section class="lg g" class:off={page !== 'game'}>
+				<h4>Longest stretches</h4>
+				<ol>{#each t.longest as s}<li><b>{span(s.ms)}</b>{#if s.pid}<i class="fc {teamOf(s.pid)}" style={portraitCss(heroOf(s.pid))}></i>{:else}<i class="hx {s.phase}"></i>{/if}<span>{stretchLabel(t, s)}</span><small>R{s.r} · T{s.t}</small></li>{/each}</ol>
+			</section>
 		{/if}
 	</div>
 </div>
 
 <style>
-	.scrim { --hair: rgba(216, 179, 106, 0.22); --line: rgba(216, 179, 106, 0.6); --hi: #f4dfa8; --ink: #f7f2e6; --ink2: #c3cbd6;
-		position: fixed; inset: 0; z-index: 60; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); place-items: center; padding: 14px; background: rgba(2, 7, 14, 0.8); color: var(--ink); }
-	.tw { position: relative; width: min(560px, 100%); max-height: 100%; min-height: 200px; border: 1px solid var(--line); border-radius: 18px; background: linear-gradient(180deg, #0f2745, #081527 60%); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7); overflow: hidden; }
-	.x { position: absolute; z-index: 2; top: 10px; right: 10px; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--hair); background: rgba(4, 13, 24, 0.72); color: var(--ink); font-size: 16px; cursor: pointer; }
-	.msg { padding: 80px 16px 60px; margin: 0; text-align: center; color: var(--ink2); }
-	b { font-weight: 400; } i { font-style: normal; }
-	.plan { background: #16a39a; } .act { background: #c98f1e; } .level { background: #9a7bea; } .rest { background: #e0527f; }
+	.scrim { --hair: rgba(216, 179, 106, 0.2); --line: rgba(216, 179, 106, 0.6); --hi: #f4dfa8; --gold: #ffd75e; --ink: #f7f2e6; --ink2: #b9c4d2;
+		position: fixed; inset: 0; z-index: 60; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); place-items: center; padding: 14px; background: rgba(2, 7, 14, 0.82); color: var(--ink); font-variant-numeric: tabular-nums; }
+	.tw { width: min(1060px, 100%); max-height: 100%; display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: clamp(10px, 2vh, 20px) 30px; align-items: start; padding: clamp(10px, 2vh, 18px) 24px clamp(14px, 2.6vh, 24px); border: 1px solid var(--line); border-radius: 18px; background: linear-gradient(180deg, #10284a, #0a1a30 32%, #071324); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7); overflow: hidden; }
+	header, .sum, .msg { grid-column: 1 / -1; }
+	b { font-weight: 400; } i, em { font-style: normal; } u { text-decoration: none; } p { margin: 0; }
+	h3 { margin: 0; font-weight: 400; font-size: 25px; line-height: 1; color: var(--hi); white-space: nowrap; }
+	h4 { margin: 0; font-weight: 400; font-size: 17px; line-height: 1.2; color: var(--hi); }
+	header { display: flex; align-items: center; gap: 12px; } .tt { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; } header small { min-width: 0; font-size: 15px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.cp, .x { flex: none; height: 38px; border: 1px solid var(--hair); border-radius: 999px; background: rgba(4, 13, 24, 0.55); color: var(--ink2); font: inherit; font-size: 14px; padding: 0 16px; cursor: pointer; } .x { width: 38px; padding: 0; font-size: 16px; }
+	.msg { padding: 60px 10px; text-align: center; color: var(--ink2); }
+	.plan { background: #16a39a; } .act { background: #c98f1e; } .next { background: #6f8fb0; } .battle { background: #e0527f; } .level { background: #9a7bea; }
+	.hx { flex: none; width: 13px; height: 15px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+	.tabs, .ph .hd { display: none; }
 
-	/* the slowest hero, with the total standing on their painting */
-	.top { position: relative; display: grid; align-content: end; gap: 1px; height: clamp(118px, 25vh, 190px); padding: 0 20px 10px; isolation: isolate; line-height: 1.1; text-shadow: 0 1px 3px #000, 0 0 10px rgba(0, 0, 0, 0.75); }
-	.top img { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
-	.top::after { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(0deg, #0d2340 2%, rgba(9, 24, 44, 0.55) 45%, rgba(9, 24, 44, 0.05)), linear-gradient(90deg, rgba(8, 20, 38, 0.8), transparent 60%); }
-	.top small { font-size: 14px; color: var(--ink); }
-	.top b { font-size: clamp(38px, 7vh, 56px); line-height: 1; color: var(--hi); }
-	.top span { font-size: 15.5px; }
+	.kp { display: flex; gap: 44px; margin-bottom: clamp(6px, 1.4vh, 12px); } .kp p { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+	.kp b { font-size: clamp(30px, 5.4vh, 44px); line-height: 1; } .kp p:first-child b { color: var(--hi); } .kp small { font-size: 15px; color: var(--ink2); }
+	.bar { display: flex; gap: 3px; height: clamp(20px, 3.6vh, 30px); border-radius: 8px; overflow: hidden; } .bar span { flex: 1 1 0; min-width: 4px; }
+	.ph { display: grid; grid-template-columns: 1fr 1fr 1.18fr 1fr 1fr; margin-top: clamp(8px, 1.6vh, 14px); }
+	.pc { display: grid; grid-template-columns: auto auto 1fr; align-items: baseline; gap: 2px 9px; padding-left: 16px; border-left: 1px solid var(--hair); white-space: nowrap; cursor: default; } .pc:nth-child(2) { padding-left: 0; border: 0; }
+	.pc span { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; font-size: 14.5px; color: var(--ink2); }
+	.pc b { grid-column: 1; font-size: 23px; line-height: 1.1; } .pc em { font-size: 15px; } .pc .ea { grid-column: 1 / -1; font-size: 13.5px; color: var(--ink2); }
 
-	.bd { display: grid; gap: clamp(9px, 1.9vh, 17px); padding: 10px 20px clamp(11px, 2vh, 18px); }
-	.bar { display: flex; gap: 2px; height: clamp(22px, 3.4vh, 28px); border-radius: 8px; overflow: hidden; }
-	.bar span { flex: 1 1 0; min-width: 4px; display: grid; place-items: center; overflow: hidden; font-size: 15px; line-height: 1; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
-	.keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1px, 0.5vh, 4px) 26px; margin-top: 7px; font-size: 14.5px; color: var(--ink2); white-space: nowrap; }
-	.keys span { display: flex; align-items: center; gap: 7px; } .keys i { width: 10px; height: 10px; border-radius: 3px; flex: none; } .keys b { margin-left: auto; color: var(--ink); }
+	.row { display: grid; grid-template-columns: minmax(0, 1fr) 84px repeat(var(--c), 68px); align-items: center; padding-right: 14px; }
+	.row > small { text-align: right; font-size: 13.5px; color: var(--ink2); cursor: help; }
+	.pls { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(4px, 0.9vh, 8px); }
+	.pl { --tc: #ef7d22; --tl: #ff9a45; position: relative; height: clamp(44px, 9vh, 66px); border-radius: 10px; border-left: 4px solid var(--tc); background: #0a1a30; overflow: hidden; isolation: isolate; } .pl.blue { --tc: #2f7fe6; --tl: #7db8ff; }
+	.art { position: absolute; z-index: -1; inset: 0 auto 0 0; width: 56%; } .art img { width: 100%; height: 100%; max-width: none; object-fit: cover; }
+	.art::after { content: ''; position: absolute; inset: 0 -2px 0 0; background: linear-gradient(90deg, rgba(10, 26, 48, 0.25), rgba(10, 26, 48, 0.5) 45%, #0a1a30 98%); }
+	.nm { display: grid; padding-left: 14px; line-height: 1.08; min-width: 0; text-shadow: 0 1px 2px #000, 0 0 8px #000, 0 0 3px #000; } .nm > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.nm span { font-size: 19px; color: var(--ink); } .nm small { font-size: 14px; color: var(--tl); }
+	.n { text-align: right; font-size: 15.5px; color: var(--ink); white-space: nowrap; } .n small { display: none; } .n.ms { font-size: 19px; } .n.mx { color: var(--gold); }
+	.ln { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #c98f1e; transform-origin: left; }
 
-	.pls { display: flex; align-items: end; --f: clamp(52px, 10.5vh, 84px); padding-top: clamp(8px, 1.6vh, 14px); border-top: 1px solid var(--hair); }
-	.pls.six { --f: clamp(44px, 9vh, 70px); }
-	.vs { flex: none; align-self: stretch; width: 1px; margin: 4px 3px; background: var(--hair); }
-	.p { --tc: #ef7d22; --tl: #ff9a45; flex: 1 1 0; min-width: 0; display: grid; justify-items: center; line-height: 1.12; text-align: center; white-space: nowrap; cursor: default; } .p.blue { --tc: #2f7fe6; --tl: #7db8ff; }
-	.fw { display: grid; align-items: end; justify-items: center; height: var(--f); margin-bottom: 5px; }
-	.fc { width: calc(var(--f) * var(--z)); height: calc(var(--f) * var(--z)); border-radius: 50%; border: 3px solid var(--tc); background-color: #0a1626; box-shadow: 0 0 0 2px #0a1626, 0 5px 12px rgba(0, 0, 0, 0.5); }
-	.nm { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 14.5px; color: var(--tl); }
-	.p b { font-size: 19px; } .p small { font-size: 12.5px; color: var(--ink2); } .slow b { color: #ffd75e; }
-	.six .p b { font-size: 17px; }
+	.rds { display: grid; gap: clamp(3px, 0.8vh, 8px); }
+	.rr { display: grid; grid-template-columns: 26px minmax(0, 1fr) 66px; align-items: center; gap: 10px; font-size: 15.5px; } .rr > b:last-child { text-align: right; white-space: nowrap; }
+	.no { width: 25px; height: 28px; display: grid; place-items: center; font-size: 14px; color: var(--hi); background: #1d3a5e; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+	.rb { display: flex; gap: 2px; height: 18px; border-radius: 5px; overflow: hidden; } .rb span { flex: 1 1 0; min-width: 2px; }
+	ol { list-style: none; margin: 4px 0 0; padding: 0; }
+	li { display: grid; grid-template-columns: 62px 26px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: clamp(23px, 3.7vh, 30px); font-size: 15px; white-space: nowrap; } li b { color: var(--hi); } li span { overflow: hidden; text-overflow: ellipsis; } li small { font-size: 13px; color: var(--ink2); } li .hx { justify-self: center; }
+	.fc { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #ef7d22; background-color: #0a1626; } .fc.blue { border-color: #2f7fe6; }
+	/* the two right-hand lists share the players' height */
+	.pls { grid-column: 1; grid-row: 3 / 5; } .rds { grid-column: 2; grid-row: 3; } .lg { grid-column: 2; grid-row: 4; border-top: 1px solid var(--hair); padding-top: clamp(6px, 1.3vh, 12px); }
 
-	.rds { display: flex; justify-content: center; gap: clamp(3px, 1.6vw, 14px); padding-top: clamp(8px, 1.6vh, 14px); border-top: 1px solid var(--hair); }
-	.r { flex: 0 1 50px; min-width: 0; display: grid; justify-items: center; gap: 2px; cursor: default; }
-	.r b { width: 100%; max-width: 50px; aspect-ratio: 0.88; display: flex; align-items: center; justify-content: center; font-size: 19px; line-height: 1; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
-	.r b i { font-size: 12px; padding-top: 5px; } .r .dk { color: #241403; } .r small { font-size: 12.5px; color: var(--ink2); }
-
-	.lg { padding-top: clamp(6px, 1.3vh, 12px); border-top: 1px solid var(--hair); }
-	h4 { margin: 0 0 2px; font-weight: 400; font-size: 15px; color: var(--hi); }
-	ol { list-style: none; margin: 0; padding: 0; font-size: 14.5px; }
-	li { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; line-height: 1.45; white-space: nowrap; } li b { color: var(--hi); } li span { overflow: hidden; text-overflow: ellipsis; } li small { font-size: 12.5px; color: var(--ink2); }
-
-	@media (max-width: 480px) {
-		.scrim { padding: 8px; }
-		.top { padding: 0 14px 8px; } .bd { padding-left: 14px; padding-right: 14px; }
-		.keys { font-size: 12.5px; column-gap: 14px; } .keys span { gap: 5px; }
-		.nm { font-size: 13px; } .p b { font-size: 16px; } .p small { font-size: 11.5px; }
-		.pls.six { --f: clamp(40px, 7.5vh, 52px); } .six .nm { font-size: 12px; } .six .p b { font-size: 13.5px; } .six .p small { display: none; }
-		.r b { font-size: 17px; }
+	/* a short laptop window */
+	@media (min-width: 761px) and (max-height: 720px) and (min-height: 521px) {
+		.tw { gap: 9px 28px; padding-top: 10px; padding-bottom: 12px; } .kp { margin-bottom: 5px; } .kp b { font-size: 29px; } .bar { height: 20px; } .ph { margin-top: 7px; } .pc b { font-size: 20px; }
+		.pl { height: clamp(38px, 7.6vh, 56px); } .nm span { font-size: 16.5px; } .nm small { font-size: 13px; } .pls { gap: 4px; } .rds { gap: 2px; } .rb { height: 14px; } .no { width: 20px; height: 22px; font-size: 12.5px; } .rr { font-size: 14.5px; } .lg { padding-top: 6px; } ol { margin-top: 0; } li { min-height: 21px; font-size: 14px; } .fc { width: 20px; height: 20px; }
 	}
-	@media (max-width: 374px) { .keys { font-size: 11.5px; column-gap: 11px; } .six .p b { font-size: 12.5px; } }
-	/* a short window: smaller rounds and the single longest wait */
-	@media (max-height: 640px) and (min-height: 521px) { .r { flex-basis: 40px; } .r b { font-size: 15px; } li { line-height: 1.3; } }
-	@media (max-height: 610px) and (min-height: 521px) { li:nth-child(n + 2) { display: none; } }
-	/* a phone on its side: the painting on the left, the rest beside it */
+
+	/* tablets, upright: one under the other */
+	@media (min-width: 761px) and (max-width: 940px) { .tw { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .pls { grid-column: 1 / -1; grid-row: 3; } .rds { grid-column: 1; grid-row: 4; } .lg { grid-column: 2; grid-row: 4; border: 0; padding: 0; } .pc { padding-left: 10px; } .pc span { font-size: 13px; gap: 5px; } .pc b { font-size: 20px; } }
+
+	/* phones, either way up: two pages of the same size */
+	@media (max-width: 760px), (orientation: landscape) and (max-height: 520px) {
+		.scrim { padding: 0; }
+		.tw { width: 100%; height: 100%; border: 0; border-radius: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr); gap: clamp(8px, 1.8vh, 18px); padding: calc(8px + env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px)); }
+		.off { display: none !important; }
+		header { gap: 9px; } .tt { display: grid; gap: 2px; } h3 { font-size: 20px; } header small { font-size: 13px; } .cp { height: 34px; padding: 0 12px; font-size: 13px; } .x { width: 36px; height: 36px; }
+		.tabs { display: flex; border: 1px solid var(--hair); border-radius: 999px; overflow: hidden; } .tabs button { flex: 1; min-height: 36px; border: 0; background: none; color: var(--ink2); font: inherit; font-size: 15px; cursor: pointer; } .tabs .on { background: rgba(216, 179, 106, 0.2); color: var(--hi); }
+		.sum, .pls, .rds, .lg { grid-column: 1; grid-row: auto; } .rds { align-content: start; } .lg { border-top: 1px solid var(--hair); padding-top: 8px; }
+		.kp { justify-content: space-between; gap: 12px; } .kp p { display: grid; gap: 3px; } .kp b { font-size: clamp(27px, 4.8vh, 40px); } .kp small { font-size: 13px; }
+		.bar { height: clamp(22px, 3.6vh, 32px); }
+		.ph { grid-template-columns: minmax(0, 1fr); } .ph .hd, .pc, .pc:nth-child(2) { display: grid; grid-template-columns: minmax(0, 1fr) 72px 50px 68px; gap: 0; align-items: center; padding: 0; border: 0; } .ph .hd small { text-align: right; font-size: 12px; color: var(--ink2); }
+		.pc, .pc:nth-child(2) { min-height: clamp(23px, 4vh, 36px); border-top: 1px solid rgba(216, 179, 106, 0.13); } .pc span, .pc b, .pc .ea, .pc em { grid-column: auto; text-align: right; } .pc span { font-size: 14.5px; color: var(--ink); } .pc b { font-size: 16px; } .pc em, .pc .ea { font-size: 14px; color: var(--ink2); } .pc u { display: none; }
+		.rb { height: clamp(14px, 2.4vh, 20px); } .rr { font-size: 14px; } .no { width: 22px; height: 25px; font-size: 13px; }
+		/* a player: the name and the total over the painting, the rest in a line of its own */
+		.row.hd { display: none; } .pls { grid-row: 3 / 6; height: 100%; grid-auto-rows: minmax(0, 156px); align-content: start; gap: clamp(5px, 1.1vh, 11px); }
+		.pl { height: auto; grid-template-columns: repeat(var(--c), minmax(0, 1fr)); align-content: space-evenly; padding: 0 0 3px; } .art { width: 78%; }
+		.nm { grid-column: 1 / -2; grid-row: 1; padding: 0 0 0 12px; } .nm span { font-size: 17px; } .nm small { font-size: 13px; }
+		.n.ms { grid-column: -2 / -1; grid-row: 1; padding-right: 12px; font-size: 21px; justify-self: end; } .n.ms small { display: none; }
+		.n:not(.ms) { display: grid; text-align: center; font-size: 15.5px; line-height: 1.12; text-shadow: 0 1px 2px #000, 0 0 5px #000; } .n:not(.ms) small { display: block; font-size: 11px; color: var(--ink2); }
+		li { font-size: 14px; min-height: clamp(21px, 3.4vh, 28px); }
+	}
+	/* a long game (6+ rounds): slimmer rounds, so its longest stretches still fit */
+	@media (max-width: 760px) and (orientation: portrait) { .many .rds { gap: 2px; } .many .no { width: 19px; height: 21px; font-size: 12px; } .many .rb { height: 14px; } }
+	@media (max-width: 380px) and (orientation: portrait) { .ph .hd, .pc, .pc:nth-child(2) { grid-template-columns: minmax(0, 1fr) 62px 42px 62px; } .pc span { font-size: 13px; gap: 5px; } .pc b { font-size: 15px; } }
+	/* short phones: the three longest, then only the first */
+	@media (max-width: 760px) and (max-height: 740px) and (orientation: portrait) { li:nth-child(n + 4) { display: none; } .rds { gap: 2px; } }
+	@media (max-width: 760px) and (max-height: 740px) and (orientation: portrait) { .many li:nth-child(n + 3) { display: none; } .many .pc { min-height: 22px; } .many .no { width: 17px; height: 19px; font-size: 11px; } .many .rds { gap: 1px; } }
+	@media (min-width: 761px) and (max-height: 600px) and (min-height: 521px) { .many li:nth-child(n + 4) { display: none; } }
+	@media (max-width: 760px) and (max-height: 620px) and (orientation: portrait) { .tw { gap: 6px; } li:nth-child(n + 2) { display: none; } .no { width: 18px; height: 20px; font-size: 11.5px; } .pc, .pc:nth-child(2) { min-height: 21px; } .kp b { font-size: 24px; } .bar { height: 18px; } .tabs button { min-height: 32px; } .rds { gap: 1px; } }
 	@media (orientation: landscape) and (max-height: 520px) {
-		.scrim { padding: 8px max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px)); }
-		.tw { width: min(780px, 100%); height: 100%; min-height: 0; display: grid; grid-template-columns: 30% minmax(0, 1fr); }
-		.top { height: 100%; padding: 0 12px 14px; } .top b { font-size: 36px; } .top span { font-size: 13px; }
-		.bd { align-content: space-evenly; gap: 6px; padding: 8px 16px; } .bd section:first-child { padding-right: 40px; }
-		.bar { height: 20px; } .keys { font-size: 12.5px; margin-top: 4px; gap: 0 20px; } .pls, .pls.six { --f: 50px; padding-top: 5px; } .fw { margin-bottom: 2px; } .nm { font-size: 12.5px; } .p b, .six .p b { font-size: 15px; } .p small { font-size: 11px; } .six .p small { display: none; }
-		.rds { padding-top: 5px; } .r { flex-basis: 36px; grid-template-columns: auto; } .r b { font-size: 14px; } .r b i { font-size: 10px; padding-top: 3px; } .r small { font-size: 11px; }
-		.lg { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: baseline; padding-top: 4px; } h4 { margin: 0; font-size: 13.5px; } li { font-size: 13px; grid-template-columns: auto minmax(0, 1fr) auto; } li:nth-child(n + 2) { display: none; } .msg { grid-column: 1 / -1; }
+		.tw { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 7px 24px; padding-top: 6px; padding-bottom: 8px; }
+		header { grid-column: 1 / -1; padding-left: 232px; } .tt { display: flex; align-items: center; gap: 12px; } h3 { font-size: 17px; } .x { width: 32px; height: 32px; } .cp { height: 32px; }
+		.tabs { position: absolute; top: 6px; left: max(14px, env(safe-area-inset-left, 0px)); width: 218px; } .tabs button { min-height: 30px; font-size: 13.5px; }
+		.sum { grid-column: 1; grid-row: 2 / 4; } .pls { grid-column: 1 / -1; grid-row: 2 / 4; } .rds { grid-column: 2; grid-row: 2; gap: 1px; } .lg { grid-column: 2; grid-row: 3; padding-top: 4px; } li:nth-child(n + 4) { display: none; } ol { margin: 0; }
+		.kp { margin-bottom: 5px; } .kp b { font-size: 25px; } .kp small { font-size: 12px; } .bar { height: 18px; } .ph { margin-top: 5px; } .pc, .pc:nth-child(2) { min-height: 25px; } .rb { height: 14px; } .no { width: 20px; height: 22px; font-size: 12px; }
+		.pls { gap: 4px; grid-template-rows: auto; grid-auto-rows: minmax(0, 66px); } .pl { grid-template-columns: minmax(0, 1fr) 84px repeat(var(--c), 74px); align-content: center; padding: 0 14px 0 0; } .row.hd { display: grid; grid-template-columns: minmax(0, 1fr) 84px repeat(var(--c), 74px); padding-right: 14px; } .row.hd > small { font-size: 12.5px; }
+		.nm, .n.ms { grid-column: auto; grid-row: auto; padding: 0 0 0 10px; } .n.ms { padding: 0; font-size: 17px; } .nm span { font-size: 15px; } .nm small { font-size: 12px; } .n:not(.ms) { display: block; text-align: right; font-size: 14.5px; } .n:not(.ms) small { display: none; } .art { width: 50%; }
+		li { min-height: 21px; font-size: 13px; } .fc { width: 19px; height: 19px; }
 	}
 </style>
