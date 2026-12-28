@@ -10,7 +10,7 @@
 	import { sharePct } from '$lib/share'
 	import { tapTip } from './tapTip'
 	import TimeClock from './TimeClock.svelte'
-	import { timingOf, timingText, span, stretchLabel, type Phase, type PlayerTime, type Timing } from '$lib/timing'
+	import { timingOf, span, stretchLabel, type Phase, type PlayerTime, type Timing } from '$lib/timing'
 
 	export let id: string
 	export let title = ''
@@ -23,7 +23,6 @@
 	let closeBtn: HTMLButtonElement
 
 	let page: 'game' | 'players' | 'clock' = 'game'
-	let copied = ''
 
 	onMount(() => {
 		closeBtn?.focus()
@@ -77,11 +76,6 @@
 	const heroOf = (pid: string | null) => t?.players.find((p) => p.pid === pid)?.hero ?? ''
 	const teamOf = (pid: string | null) => t?.players.find((p) => p.pid === pid)?.team ?? ''
 	const colOf = (p: { color: string; team: string } | undefined) => (p?.color ? colorHex(p.color) : p?.team === 'blue' ? '#2f7fe6' : '#ef7d22')
-	async function copy() {
-		if (!t) return
-		try { await navigator.clipboard.writeText(timingText(t, title)); copied = 'Copied' } catch { copied = 'Couldn’t copy' }
-		setTimeout(() => (copied = ''), 2000)
-	}
 </script>
 
 <svelte:window on:keydown={(e) => e.key === 'Escape' && onClose()} />
@@ -90,19 +84,18 @@
 	<div class="tw" class:ck={page === 'clock'} class:six={players.length > 4} class:many={rounds.length > 5} role="dialog" aria-modal="true" aria-label="Time breakdown">
 		<header>
 			<div class="tt"><h3>Time breakdown</h3><small>{title}</small></div>
-			{#if t}<button class="cp sw" on:click={() => (page = page === 'clock' ? 'game' : 'clock')}>{page === 'clock' ? 'Breakdown' : 'Clock'}</button><button class="cp" on:click={copy}>{copied || 'Copy'}</button>{/if}
+			{#if t}<div class="vw"><button class:on={page !== 'clock'} aria-pressed={page !== 'clock'} on:click={() => (page = 'game')}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h9M3 10h14M3 15h6" /></svg>Breakdown</button><button class:on={page === 'clock'} aria-pressed={page === 'clock'} on:click={() => (page = 'clock')}><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.500" /><path d="M10 5.500V10l3 2" /></svg>Clock</button></div>{/if}
 			<button class="x" bind:this={closeBtn} aria-label="Close" on:click={onClose}>✕</button>
 		</header>
 		{#if state !== 'ready' || !t}
 			<p class="msg">{state === 'load' ? 'Loading the game…' : state === 'none' ? 'This game was recorded before turn times were kept.' : 'Couldn’t load this game. Close this and try again.'}</p>
 		{:else}
-			<div class="tabs"><button class:on={page === 'game'} on:click={() => (page = 'game')}>The game</button><button class:on={page === 'players'} on:click={() => (page = 'players')}>The players</button><button class:on={page === 'clock'} on:click={() => (page = 'clock')}>Clock</button></div>
+			<div class="tabs vw"><button class:on={page === 'game'} on:click={() => (page = 'game')}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h9M3 10h14M3 15h6" /></svg>The game</button><button class:on={page === 'players'} on:click={() => (page = 'players')}><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="7" r="3" /><path d="M2 16.500c.5-3 2.300-4.500 5-4.500s4.500 1.500 5 4.500M12.500 4.300a3 3 0 010 5.400M14.500 12.300c2 .6 3.100 2 3.500 4.200" /></svg>The players</button><button class:on={page === 'clock'} on:click={() => (page = 'clock')}><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.500" /><path d="M10 5.500V10l3 2" /></svg>Clock</button></div>
 
 			<section class="sum g" class:off={page !== 'game'}>
 				<div class="kp"><p><b>{span(t.total)}</b><small>first turn to the win</small></p><p><b>{span(t.perTurn)}</b><small>average turn, {t.turns} turns</small></p></div>
 				<div class="bar">{#each phases as p (p.id)}{#if p.ms}<span class={p.id} class:thin={p.ms / t.total < 0.06} style:flex-grow={p.ms} use:tapTip={{ title: `${p.label} · ${pctOf[p.id]}`, text: p.note }}><u>{pctOf[p.id]}</u></span>{/if}{/each}</div>
 				<div class="ph">
-					<div class="hd"><span></span><small>Total</small><small>Average</small></div>
 					{#each phases as p (p.id)}<div class="pc" use:tapTip={{ title: `${p.label} · ${pctOf[p.id]}`, text: p.note }}><span><i class="hx {p.id}"></i>{p.label}</span><b>{p.ms ? span(p.ms) : '–'}</b><em class="ea">{p.unit && p.ms ? `${span(p.avg)} ${p.unit}` : ''}</em></div>{/each}
 				</div>
 			</section>
@@ -147,17 +140,24 @@
 	h3 { margin: 0; font-weight: 400; font-size: 21px; line-height: 1; color: var(--hi); white-space: nowrap; }
 	h4 { margin: 0; font-weight: 400; font-size: 15px; line-height: 1.2; color: var(--hi); }
 	header { display: flex; align-items: center; gap: 12px; } .tt { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; } header small { min-width: 0; font-size: 13px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.cp, .x { flex: none; height: 34px; border: 1px solid var(--hair); border-radius: 999px; background: rgba(4, 13, 24, 0.55); color: var(--ink2); font: inherit; font-size: 13px; padding: 0 16px; cursor: pointer; } .x { width: 34px; padding: 0; font-size: 16px; }
+	.x { flex: none; height: 34px; border: 1px solid var(--hair); border-radius: 999px; background: rgba(4, 13, 24, 0.55); color: var(--ink2); font: inherit; font-size: 13px; padding: 0 16px; cursor: pointer; } .x { width: 34px; padding: 0; font-size: 16px; }
 	.msg { padding: 60px 10px; text-align: center; color: var(--ink2); }
 	.plan { background: #16a39a; } .act { background: #c98f1e; } .rest { background: #6f8fb0; } .level { background: #9a7bea; }
 	.hx { flex: none; width: 13px; height: 15px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
-	.tabs, .ph .hd { display: none; }
+	/* the view switch: a brass-rimmed plate, the open view raised on it like a brass token */
+	.vw { display: flex; gap: 3px; flex: none; padding: 3px; border: 1px solid #b98a3d; border-radius: 12px; background: linear-gradient(180deg, #050e1b, #0d2038); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 233, 180, 0.14); }
+	.vw button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 32px; padding: 0 15px; border: 0; border-radius: 9px; background: none; color: #cdb98d; font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+	.vw svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+	.vw .on { background: linear-gradient(180deg, #ffe9b4, #d5a955 55%, #b8863a); color: #241703; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), inset 0 -2px 0 rgba(90, 55, 10, 0.35), 0 2px 5px rgba(0, 0, 0, 0.55); }
+	.vw button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+	@media (hover: hover) { .vw button:not(.on):hover { background: rgba(216, 179, 106, 0.14); color: var(--hi); } }
+	.tabs { display: none; }
 
 	.kp { display: flex; gap: 44px; margin-bottom: clamp(7px, 1.7vh, 15px); } .kp p { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
 	.kp b { font-size: clamp(25px, 3.9vh, 34px); line-height: 1; } .kp p:first-child b { color: var(--hi); } .kp small { font-size: 13px; color: var(--ink2); }
 	.bar { display: flex; gap: 3px; height: clamp(20px, 3.6vh, 30px); border-radius: 8px; overflow: hidden; } .bar span { flex: 1 1 0; min-width: 4px; display: grid; place-items: center; overflow: hidden; } .bar u { text-decoration: none; font-size: 13px; line-height: 1; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 3px rgba(0, 0, 0, 0.5); }
 	.ph { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: clamp(8px, 1.6vh, 14px); }
-	.pc { display: grid; grid-template-columns: minmax(0, 1fr); align-items: baseline; align-content: start; gap: 2px 9px; padding-left: 16px; border-left: 1px solid var(--hair); white-space: nowrap; cursor: default; } .pc:nth-child(2) { padding-left: 0; border: 0; }
+	.pc { display: grid; grid-template-columns: minmax(0, 1fr); align-items: baseline; align-content: start; gap: 3px; justify-items: center; text-align: center; padding: 0 8px; border-left: 1px solid var(--hair); white-space: nowrap; cursor: default; } .pc:first-child { border: 0; }
 	.pc span { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink2); }
 	.pc b { grid-column: 1; font-size: 18px; line-height: 1.1; } .pc .ea { grid-column: 1 / -1; font-size: 12.5px; color: var(--ink2); }
 
@@ -198,20 +198,19 @@
 	}
 
 	/* tablets, upright: one under the other */
-	@media (min-width: 761px) and (max-width: 940px) { .tw { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .pls { grid-column: 1 / -1; grid-row: 3; } .rds { grid-column: 1; grid-row: 4; } .lg { grid-column: 2; grid-row: 4; border: 0; padding: 0; } .pc { padding-left: 10px; } .pc span { font-size: 12.5px; gap: 5px; } .pc b { font-size: 17px; } }
+	@media (min-width: 761px) and (max-width: 940px) { .tw { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .pls { grid-column: 1 / -1; grid-row: 3; } .rds { grid-column: 1; grid-row: 4; } .lg { grid-column: 2; grid-row: 4; border: 0; padding: 0; } .pc span { font-size: 12.5px; gap: 5px; } .pc b { font-size: 17px; } }
 
 	/* phones, either way up: two pages of the same size */
 	@media (max-width: 760px), (orientation: landscape) and (max-height: 520px) {
 		.scrim { padding: 0; }
 		.tw { width: 100%; height: 100%; border: 0; border-radius: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr); gap: clamp(8px, 1.8vh, 18px); padding: calc(8px + env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px)); }
-		.off { display: none !important; } .sw, .row.grp { display: none; } .clk { grid-column: 1; grid-row: 3 / 6; height: 100%; min-height: 0; }
-		header { gap: 9px; } .tt { display: grid; gap: 2px; } h3 { font-size: 18px; } header small { font-size: 12px; } .thin u { display: none; } .cp { height: 34px; padding: 0 12px; font-size: 13px; } .x { width: 36px; height: 36px; }
-		.tabs { display: flex; border: 1px solid var(--hair); border-radius: 999px; overflow: hidden; } .tabs button { flex: 1; min-height: 36px; border: 0; background: none; color: var(--ink2); font: inherit; font-size: 13.5px; cursor: pointer; } .tabs .on { background: rgba(216, 179, 106, 0.2); color: var(--hi); }
+		.off { display: none !important; } .row.grp { display: none; } .clk { grid-column: 1; grid-row: 3 / 6; height: 100%; min-height: 0; }
+		header { gap: 9px; } .tt { display: grid; gap: 2px; } h3 { font-size: 18px; } header small { font-size: 12px; } .thin u { display: none; } .x { width: 36px; height: 36px; }
+		header .vw { display: none; } .tabs { display: flex; } .tabs button { flex: 1 1 auto; min-height: 34px; padding: 0 6px; font-size: 13.5px; gap: 6px; }
 		.sum, .pls, .rds, .lg { grid-column: 1; grid-row: auto; } .rds { align-content: start; } .lg { border-top: 1px solid var(--hair); padding-top: 8px; }
 		.kp { justify-content: space-between; gap: 12px; } .kp p { display: grid; gap: 3px; } .kp b { font-size: clamp(23px, 3.9vh, 32px); } .kp small { font-size: 12px; }
 		.bar { height: clamp(22px, 3.6vh, 32px); }
-		.ph { grid-template-columns: minmax(0, 1fr); } .ph .hd, .pc, .pc:nth-child(2) { display: grid; grid-template-columns: minmax(0, 1fr) 74px 112px; gap: 0; align-items: center; padding: 0; border: 0; } .ph .hd small { text-align: right; font-size: 12px; color: var(--ink2); }
-		.pc, .pc:nth-child(2) { min-height: clamp(23px, 4vh, 36px); border-top: 1px solid rgba(216, 179, 106, 0.13); } .pc span, .pc b, .pc .ea { grid-column: auto; text-align: right; } .pc span { font-size: 13.5px; color: var(--ink); } .pc b { font-size: 14px; } .pc .ea { font-size: 13px; color: var(--ink2); } 
+		.ph { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(7px, 1.4vh, 14px) 0; } .pc:nth-child(3) { border: 0; } .pc { gap: clamp(1px, 0.3vh, 3px); } .pc b { font-size: 16px; }
 		.rb { height: clamp(14px, 2.4vh, 20px); } .rr { font-size: 13px; } .no { width: 21px; height: 24px; font-size: 12px; }
 		/* a player: the name and the total over the painting, the rest in a line of its own */
 		.row.hd { display: none; } .pls { grid-row: 3 / 6; height: 100%; grid-auto-rows: minmax(0, 156px); align-content: start; gap: clamp(5px, 1.1vh, 11px); }
@@ -224,18 +223,17 @@
 	}
 	/* a long game (6+ rounds): slimmer rounds, so its longest stretches still fit */
 	@media (max-width: 760px) and (orientation: portrait) { .many .rds { gap: 2px; } .many .no { width: 19px; height: 21px; font-size: 12px; } .many .rb { height: 14px; } }
-	@media (max-width: 380px) and (orientation: portrait) { .ph .hd, .pc, .pc:nth-child(2) { grid-template-columns: minmax(0, 1fr) 66px 104px; } .pc span { font-size: 13px; gap: 5px; } .pc b { font-size: 13.5px; } }
 	/* short phones: the three longest, then only the first */
 	@media (max-width: 760px) and (max-height: 740px) and (orientation: portrait) { li:nth-child(n + 4) { display: none; } .rds { gap: 2px; } }
-	@media (max-width: 760px) and (max-height: 740px) and (orientation: portrait) { .many li:nth-child(n + 3) { display: none; } .many .pc { min-height: 22px; } .many .no { width: 17px; height: 19px; font-size: 11px; } .many .rds { gap: 1px; } }
+	@media (max-width: 760px) and (max-height: 740px) and (orientation: portrait) { .many li:nth-child(n + 3) { display: none; } .many .no { width: 17px; height: 19px; font-size: 11px; } .many .rds { gap: 1px; } }
 	@media (min-width: 761px) and (max-height: 600px) and (min-height: 521px) { .many li:nth-child(n + 4) { display: none; } }
-	@media (max-width: 760px) and (max-height: 620px) and (orientation: portrait) { .tw { gap: 6px; } li:nth-child(n + 2) { display: none; } .no { width: 18px; height: 20px; font-size: 11.5px; } .pc, .pc:nth-child(2) { min-height: 21px; } .kp b { font-size: 21px; } .bar { height: 18px; } .tabs button { min-height: 32px; } .rds { gap: 1px; } }
+	@media (max-width: 760px) and (max-height: 620px) and (orientation: portrait) { .tw { gap: 6px; } li:nth-child(n + 2) { display: none; } .no { width: 18px; height: 20px; font-size: 11.5px; } .ph { gap: 4px 0; margin-top: 5px; } .pc { gap: 0; } .pc b { font-size: 14.5px; } .kp b { font-size: 21px; } .bar { height: 18px; } .tabs button { min-height: 28px; } .rds { gap: 1px; } }
 	@media (orientation: landscape) and (max-height: 520px) {
 		.tw { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 7px 24px; padding-top: 6px; padding-bottom: 8px; }
-		header { grid-column: 1 / -1; padding-left: 284px; } .tt { display: flex; align-items: center; gap: 12px; } h3 { font-size: 16px; } .x { width: 32px; height: 32px; } .cp { height: 32px; }
-		.tabs { position: absolute; top: 6px; left: max(14px, env(safe-area-inset-left, 0px)); width: 270px; } .tabs button { min-height: 30px; font-size: 13.5px; }
+		header { grid-column: 1 / -1; padding-left: 330px; } .tt { display: flex; align-items: center; gap: 12px; } h3 { font-size: 16px; } .x { width: 32px; height: 32px; }
+		.tabs { position: absolute; top: 6px; left: max(14px, env(safe-area-inset-left, 0px)); } .tabs button { min-height: 25px; padding: 0 11px; font-size: 13px; }
 		.sum { grid-column: 1; grid-row: 2 / 4; } .pls, .clk { grid-column: 1 / -1; grid-row: 2 / 4; } .fine { display: none; } .rds { grid-column: 2; grid-row: 2; gap: 1px; } .lg { grid-column: 2; grid-row: 3; padding-top: 4px; } li:nth-child(n + 4) { display: none; } ol { margin: 0; }
-		.kp { margin-bottom: 5px; } .kp b { font-size: 21px; } .kp small { font-size: 11.5px; } .bar { height: 18px; } .ph { margin-top: 5px; } .pc, .pc:nth-child(2) { min-height: 25px; } .rb { height: 14px; } .no { width: 20px; height: 22px; font-size: 12px; }
+		.kp { margin-bottom: 5px; } .kp b { font-size: 21px; } .kp small { font-size: 11.5px; } .bar { height: 18px; } .ph { margin-top: 5px; } .ph { gap: 10px 0; } .rb { height: 14px; } .no { width: 20px; height: 22px; font-size: 12px; }
 		.pls { gap: 4px; grid-template-rows: auto; grid-auto-rows: minmax(0, 66px); } .pl { grid-template-columns: minmax(0, 1fr) 84px repeat(var(--c), 88px); align-content: center; padding: 0 14px 0 0; } .row.hd { display: grid; grid-template-columns: minmax(0, 1fr) 84px repeat(var(--c), 88px); padding-right: 14px; } .row.hd > small { font-size: 11.5px; } .l { display: none; } .m { display: inline; }
 		.nm, .n.ms { grid-column: auto; grid-row: auto; padding: 0 0 0 10px; } .n.ms { padding: 0; font-size: 15px; } .nm span { font-size: 15px; } .nm small { font-size: 12px; } .n:not(.ms) { display: block; text-align: right; font-size: 13px; } .n:not(.ms) small { display: none; } .art { width: 50%; }
 		li { min-height: 21px; font-size: 13px; } .fc { width: 19px; height: 19px; }
