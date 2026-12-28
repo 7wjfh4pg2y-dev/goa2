@@ -185,7 +185,7 @@
 									{#if team === 'orange'}
 										<div class="band">
 											<span class="crest" use:tapTip={{ title: WIN_LABEL[c.type], text: winHow(c.winner, c.type) }}><StatToken kind={WIN_TOKEN[c.type]} size={38} /></span>
-											<span class="mid"><b>{TEAM[c.winner]} win</b>{WIN_LABEL[c.type]}{c.rounds ? ` · R${c.rounds}` : ''}</span>
+											<span class="mid"><b class="wl"><img src={emblemUrl(c.winner)} alt="" />{TEAM[c.winner]} win</b>{WIN_LABEL[c.type]}{c.rounds ? ` · R${c.rounds}` : ''}</span>
 											<span class="date">{cardDay(c.at)}<br />{c.table ? 'Table game' : time(c.at)}</span>
 										</div>
 									{/if}
@@ -194,7 +194,7 @@
 							<div class="ba" class:s3={c.side >= 3} style:--art="url({heroSplash(c.mvpHero)})" style:--ap={pos(c.mvpHero)}>
 									<div class="bhd">
 										<span class="crest" use:tapTip={{ title: WIN_LABEL[c.type], text: winHow(c.winner, c.type) }}><StatToken kind={WIN_TOKEN[c.type]} size={34} /></span>
-										<span class="bt"><b>{TEAM[c.winner]} win</b><small>{WIN_LABEL[c.type]}{c.rounds ? ` · round ${c.rounds}` : ''} · {c.table ? 'Table game' : c.map}</small></span>
+										<span class="bt"><b class="wl"><img src={emblemUrl(c.winner)} alt="" />{TEAM[c.winner]} win</b><small>{WIN_LABEL[c.type]}{c.rounds ? ` · round ${c.rounds}` : ''} · {c.table ? 'Table game' : c.map}</small></span>
 										<span class="size bsz">{c.side} v {c.side}</span>
 									</div>
 									<div class="teams">
@@ -233,7 +233,7 @@
 	</div>
 </div>
 
-{#if timed}<TimeWindow id={timed.id} title={`${cardDay(timed.at)} · ${TEAM[timed.winner]} win`} rows={rows as never} onClose={() => (timed = null)} />{/if}
+{#if timed}<TimeWindow id={timed.id} winner={timed.winner} date={cardDay(timed.at)} rows={rows as never} onClose={() => (timed = null)} />{/if}
 
 <style>
 	.mw { --hair: rgba(216, 179, 106, 0.2); --line: rgba(216, 179, 106, 0.55); --brass: #d8b36a; --hi: #f4dfa8; --ink: #f5f1e8; --ink2: #aab6c6; --ink3: #7d8ba0; --or: #ef7d22; --orl: #ff9a45; --bl: #2f7fe6; --bll: #5ea6ff;
@@ -347,6 +347,8 @@
 	.size.bsz { position: static; margin-left: auto; font-size: 13px; padding: 2px 8px; }
 	.band .mid { text-align: center; font-size: 11px; color: var(--ink2); line-height: 1.2; }
 	.band .mid b { display: block; font-weight: 400; font-size: 14px; color: var(--w); }
+	/* the winners' own tie-breaker coin beside '… win', on both faces */
+	.wl { display: flex !important; align-items: center; gap: 5px; white-space: nowrap; } .wl img { width: 1.3em; height: 1.3em; flex: none; } .band .wl { justify-content: center; }
 	.band .date { font-size: 11px; color: var(--ink3); text-align: right; line-height: 1.2; white-space: nowrap; }
 
 	.ba { background: #071222; padding: 10px; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 6px; font-size: 13px; isolation: isolate; }

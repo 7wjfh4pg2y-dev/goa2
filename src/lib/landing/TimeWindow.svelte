@@ -7,13 +7,16 @@
 	import { supabase } from '$lib/supabase'
 	import { heroById, heroSplash, splashFace, portraitCss } from '$lib/heroes'
 	import { colorHex } from '$lib/match'
+	import { emblemUrl } from '$lib/teamEmblem'
 	import { sharePct } from '$lib/share'
 	import { tapTip } from './tapTip'
 	import TimeClock from './TimeClock.svelte'
 	import { timingOf, span, stretchLabel, type Phase, type PlayerTime, type Timing } from '$lib/timing'
 
 	export let id: string
-	export let title = ''
+	export let winner: 'orange' | 'blue'
+	/** the day it was played, as the card shows it */
+	export let date = ''
 	export let onClose: () => void
 	/** games handed in (the local preview page); otherwise this one is read from goa2_games */
 	export let rows: { id: string; ended_at?: string; data?: Record<string, unknown> }[] | null = null
@@ -83,7 +86,7 @@
 <div class="scrim" role="presentation" transition:fade={{ duration: 140 }} on:click|self={onClose}>
 	<div class="tw" class:ck={page === 'clock'} class:six={players.length > 4} class:many={rounds.length > 5} role="dialog" aria-modal="true" aria-label="Time breakdown">
 		<header>
-			<div class="tt"><h3>Time breakdown</h3><small>{title}</small></div>
+			<div class="tt"><h3>Time breakdown</h3><small class="wn {winner}"><img src={emblemUrl(winner)} alt="" /><b>{winner === 'orange' ? 'Atlanteans' : 'Titans'} win</b><span>· {date}</span></small></div>
 			{#if t}<div class="vw"><button class:on={page !== 'clock'} aria-pressed={page !== 'clock'} on:click={() => (page = 'game')}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h9M3 10h14M3 15h6" /></svg>Breakdown</button><button class:on={page === 'clock'} aria-pressed={page === 'clock'} on:click={() => (page = 'clock')}><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.500" /><path d="M10 5.500V10l3 2" /></svg>Clock</button></div>{/if}
 			<button class="x" bind:this={closeBtn} aria-label="Close" on:click={onClose}>✕</button>
 		</header>
@@ -141,6 +144,7 @@
 	h4 { margin: 0; font-weight: 400; font-size: 15px; line-height: 1.2; color: var(--hi); }
 	header { display: flex; align-items: center; gap: 12px; } .tt { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; } header small { min-width: 0; font-size: 13px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.x { flex: none; height: 34px; border: 1px solid var(--hair); border-radius: 999px; background: rgba(4, 13, 24, 0.55); color: var(--ink2); font: inherit; font-size: 13px; padding: 0 16px; cursor: pointer; } .x { width: 34px; padding: 0; font-size: 16px; }
+	.wn { display: flex; align-items: center; gap: 6px; } .wn img { width: 21px; height: 21px; flex: none; } .wn b { font-size: 15px; color: #ff9a45; } .wn.blue b { color: #5ea6ff; } .wn span { overflow: hidden; text-overflow: ellipsis; }
 	.msg { padding: 60px 10px; text-align: center; color: var(--ink2); }
 	.plan { background: #16a39a; } .act { background: #c98f1e; } .rest { background: #6f8fb0; } .level { background: #9a7bea; }
 	.hx { flex: none; width: 13px; height: 15px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
@@ -205,7 +209,7 @@
 		.scrim { padding: 0; }
 		.tw { width: 100%; height: 100%; border: 0; border-radius: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr); gap: clamp(8px, 1.8vh, 18px); padding: calc(8px + env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px)); }
 		.off { display: none !important; } .row.grp { display: none; } .clk { grid-column: 1; grid-row: 3 / 6; height: 100%; min-height: 0; }
-		header { gap: 9px; } .tt { display: grid; gap: 2px; } h3 { font-size: 18px; } header small { font-size: 12px; } .thin u { display: none; } .x { width: 36px; height: 36px; }
+		header { gap: 9px; } .tt { display: grid; gap: 2px; } h3 { font-size: 18px; } header small { font-size: 12px; } .wn b { font-size: 13.5px; } .wn img { width: 17px; height: 17px; } .wn { gap: 5px; } .thin u { display: none; } .x { width: 36px; height: 36px; }
 		header .vw { display: none; } .tabs { display: flex; } .tabs button { flex: 1 1 auto; min-height: 34px; padding: 0 6px; font-size: 13.5px; gap: 6px; }
 		.sum, .pls, .rds, .lg { grid-column: 1; grid-row: auto; } .rds { align-content: start; } .lg { border-top: 1px solid var(--hair); padding-top: 8px; }
 		.kp { justify-content: space-between; gap: 12px; } .kp p { display: grid; gap: 3px; } .kp b { font-size: clamp(23px, 3.9vh, 32px); } .kp small { font-size: 12px; }
@@ -238,4 +242,6 @@
 		.nm, .n.ms { grid-column: auto; grid-row: auto; padding: 0 0 0 10px; } .n.ms { padding: 0; font-size: 15px; } .nm span { font-size: 15px; } .nm small { font-size: 12px; } .n:not(.ms) { display: block; text-align: right; font-size: 13px; } .n:not(.ms) small { display: none; } .art { width: 50%; }
 		li { min-height: 21px; font-size: 13px; } .fc { width: 19px; height: 19px; }
 	}
+	/* a small phone on its side: the winners and the date say enough beside the tabs */
+	@media (orientation: landscape) and (max-height: 520px) and (max-width: 760px) { h3 { display: none; } }
 </style>
