@@ -7,6 +7,7 @@
 	// Motion: transform / opacity only (the glow is a pre-glowed copy fading in); nothing runs once it has settled
 	// but the strips' slow drift and the rail's timer bar.
 	import { onDestroy, onMount } from 'svelte'
+	import { fade } from 'svelte/transition'
 	import Icon from '../ui/Icon.svelte'
 	import { base } from '$app/paths'
 	import { softwareGpu } from '$lib/softGpu'
@@ -38,6 +39,8 @@
 	export let onGM: () => void = () => {}
 	export let onReplay: (id: string) => void = () => {}
 	export let onOpened: () => void = () => {}
+	/** the crest in the corner: back at the title screen */
+	export let onTitle: () => void = () => {}
 	/** false while the games are still loading: no strips or card yet (a refresh used to flash six random heroes first) */
 	export let ready = true
 
@@ -170,17 +173,34 @@
 	}
 	// the island picture the doors carry: painted at the stage size (repainted when the size settles)
 	let paintT: ReturnType<typeof setTimeout> | null = null
-	$: if (gate && phase === 'closed' && W && H && paint) schedulePaint(W, H)
+	$: if (phase === 'closed' && W && H && paint) schedulePaint(W, H)
 	function schedulePaint(w: number, h: number) {
 		const k = `${w}x${h}`
 		if (k === painted) return
 		if (paintT) clearTimeout(paintT)
-		paintT = setTimeout(async () => {
-			const cv = document.createElement('canvas')
-			try {
-				if (paint && (await paint(cv, w, h))) { isle = cv.toDataURL('image/jpeg', 0.86); painted = k }
-			} catch { /* the doors stay plain navy */ }
-		}, isle ? 250 : 0)
+		paintT = setTimeout(() => void paintIsle(w, h), isle ? 250 : 0)
+	}
+	async function paintIsle(w: number, h: number) {
+		const cv = document.createElement('canvas')
+		try {
+			if (paint && (await paint(cv, w, h))) { isle = cv.toDataURL('image/jpeg', 0.86); painted = `${w}x${h}` }
+		} catch { /* the doors stay plain navy */ }
+	}
+	/** the corner crest: shut the doors again (the title screen; 2026-12-28, the user). The island is painted first when
+	 *  this tab came in with the doors already open, so the title never shows without it. */
+	let closing = false
+	async function toTitle() {
+		if (phase !== 'done' || closing) return
+		closing = true
+		if (paint && painted !== `${W}x${H}`) await Promise.race([paintIsle(W, H), new Promise((r) => setTimeout(r, 900))])
+		closing = false
+		timers.forEach(clearTimeout); timers = []
+		if (doorRaf) cancelAnimationFrame(doorRaf)
+		if (rot) { clearInterval(rot); rot = null }
+		shot = null; frozenN = 0; still = true
+		phase = 'closed'
+		onTitle()
+		setTimeout(() => { if (phase === 'closed') cardIn = false }, 300) // under the title once it has faded in
 	}
 
 	function open() {
@@ -351,7 +371,7 @@
 	</div>
 	<div class="vig"></div>
 
-	<button class="corner" aria-label="Guards of Atlantis II"><img src={logo} alt="" /></button>
+	<button class="corner" aria-label="Back to the title screen" on:click={toTitle}><img src={logo} alt="" /></button>
 	<button class="gmlink" class:in={cardIn} on:click={onGM}>{gm ? 'GM tools' : 'GM'}</button>
 
 	<!-- the game's card -->
@@ -433,7 +453,7 @@
 
 	<!-- START: the doors -->
 	{#if phase !== 'done'}
-		<div class="gate" class:glowing={phase !== 'closed'} class:opening={phase === 'open'} role="button" tabindex="0" aria-label="Enter Guards of Atlantis II" on:click={open} on:keydown={onKey}>
+		<div class="gate" in:fade|global={{ duration: reduce || !cardIn ? 0 : 280 }} class:glowing={phase !== 'closed'} class:opening={phase === 'open'} role="button" tabindex="0" aria-label="Enter Guards of Atlantis II" on:click={open} on:keydown={onKey}>
 			<canvas class="doorcv" bind:this={doorCv}></canvas>
 			{#if phase === 'closed' || phase === 'glow'}<div class="door whole"><div class="face">{@render face()}</div></div>{/if}
 			<div class="hint" class:gone={phase !== 'closed'}><span class="dk">Click</span><span class="ph">Tap</span> the crest</div>
@@ -499,7 +519,9 @@
 	/* the game card sits in the bottom band, under the heroes' faces (they are all in the top half of their paintings) */
 	.vig { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg, rgba(2, 7, 14, 0.94), rgba(2, 7, 14, 0.72) 26%, rgba(2, 7, 14, 0.25) 46%, transparent 58%); }
 
-	.corner { position: absolute; left: 34px; top: 26px; width: 110px; z-index: 5; background: none; border: 0; padding: 0; cursor: default; }
+	.corner { position: absolute; left: 34px; top: 26px; width: 110px; z-index: 5; background: none; border: 0; padding: 0; cursor: pointer; border-radius: 14px; }
+	.corner:focus-visible { outline: 2px solid #f4dfa8; outline-offset: 4px; }
+	@media (hover: hover) { .corner img { transition: transform 0.18s; } .corner:hover img { transform: scale(1.05); } }
 	.corner img { width: 100%; display: block; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.6)); }
 	.gmlink { position: absolute; right: 30px; top: 26px; z-index: 6; background: none; border: 1px solid var(--hair); border-radius: 999px; padding: 6px 14px; font-size: 13px; color: var(--ink3); cursor: pointer; opacity: 0; transition: opacity 0.6s; }
 	@media (hover: hover) { .gmlink:hover { color: var(--brass-hi); border-color: var(--line); } }

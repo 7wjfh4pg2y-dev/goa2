@@ -194,6 +194,7 @@
 	let doorsOpen = false;
 	let matchesOpen = false; // the landing's Matches window
 	try { doorsOpen = typeof sessionStorage !== 'undefined' && sessionStorage.getItem(DOORS_KEY) === '1'; } catch { /* private mode */ }
+	function doorsShut() { doorsOpen = false; try { sessionStorage.removeItem(DOORS_KEY); } catch { /* ignore */ } }
 	function doorsOpened() { doorsOpen = true; try { sessionStorage.setItem(DOORS_KEY, '1'); } catch { /* ignore */ } }
 	// the landing waits for the games before it shows any strips (a refresh used to flash six random heroes, then the
 	// real game). The last list is kept, so a refresh shows it at once; the rooms on now get a moment to answer.
@@ -1013,7 +1014,7 @@
 	{#if mode === 'landing'}
 		<Landing items={feed} ready={feedReady} logo={logoImage} paint={paintLanding} gate={!doorsOpen} mobile={mobile || portrait} gm={$role === 'admin' || gmActive()} rejoining={joining ? room : ''}
 			onPlay={() => landTo('create')} onJoin={(c) => landTo('join', c ?? '')} onFlip={landFlip} onLearn={goLearn}
-			onGM={() => (mode = gmActive() ? 'adminhub' : 'admin')} onReplay={(id) => goto(`${base}/replay?game=${encodeURIComponent(id)}`)} onOpened={doorsOpened} onMatches={() => (matchesOpen = true)} covered={matchesOpen} />
+			onGM={() => (mode = gmActive() ? 'adminhub' : 'admin')} onReplay={(id) => goto(`${base}/replay?game=${encodeURIComponent(id)}`)} onOpened={doorsOpened} onTitle={doorsShut} onMatches={() => (matchesOpen = true)} covered={matchesOpen} />
 		{#if matchesOpen}<Matches onClose={() => (matchesOpen = false)} onReplay={(id) => goto(`${base}/replay?game=${encodeURIComponent(id)}`)} />{/if}
 	{:else if family}
 		<!-- role · admin · menu · join: the crest and one column of steps beside the island -->
