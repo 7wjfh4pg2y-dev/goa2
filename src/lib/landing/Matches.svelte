@@ -16,6 +16,7 @@
 	import MinionMark from './MinionMark.svelte'
 	import StatToken from './StatToken.svelte'
 	import MatchStory from './MatchStory.svelte'
+	import TimeWindow from './TimeWindow.svelte'
 	import type { Team } from '$lib/match'
 
 	export let onClose: () => void = () => {}
@@ -25,6 +26,8 @@
 	/** … and the table games to go with them */
 	export let reports: LegacyIn[] = []
 
+	/** the game whose Time breakdown is open */
+	let timed: MatchCard | null = null
 	let cards: MatchCard[] = []
 	let phase: 'loading' | 'ready' | 'error' = 'loading'
 	let size = 0
@@ -80,7 +83,7 @@
 
 	function flip(id: string) { flipped.has(id) ? flipped.delete(id) : flipped.add(id); flipTick++ }
 	function key(e: KeyboardEvent, id: string) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(id) } }
-	function onKey(e: KeyboardEvent) { if (e.key !== 'Escape') return; if (openF) openF = ''; else onClose() }
+	function onKey(e: KeyboardEvent) { if (e.key !== 'Escape' || timed) return; if (openF) openF = ''; else onClose() }
 	const pos = (h: string) => { const [x, y] = splashFace(h); return `${x * 100}% ${y * 100}%` }
 	const time = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 	/** touch screens have no hover: a card's strips run while it is (mostly) on screen instead — 'mostly' measured
@@ -217,8 +220,9 @@
 									{#if c.table}<p class="tnote">Played at the table, so only the players, heroes and result are on record.</p>
 									{:else}<MatchStory story={c.story} moments={c.moments} winner={c.winner} type={c.type} />{/if}
 									<div class="ft">
-									<span class="when">{cardDay(c.at)}{#if c.minutes}<span class="mins"> · {c.minutes} min</span>{/if}</span>
-									{#if !c.table}<button class="rep" disabled={!c.replayable} title={c.replayable ? 'Watch this game again' : 'Recorded before the board was saved'} on:click|stopPropagation={() => onReplay(c.id)}>▶ Replay</button>{/if}
+									<span class="when">{cardDay(c.at)}{#if c.minutes && !c.replayable}<span class="mins"> · {hoursMin(c.minutes)}</span>{/if}</span>
+									<span class="acts">{#if c.replayable && c.minutes}<button class="rep tim" title="Where the time went" aria-label="Time breakdown, {hoursMin(c.minutes)}" on:click|stopPropagation={() => (timed = c)}><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="11.2" r="6.6" /><path d="M10 7.4v3.8l2.6 1.7M8 2h4M10 2v2.600" /></svg>{hoursMin(c.minutes)}</button>{/if}
+									{#if !c.table}<button class="rep" disabled={!c.replayable} title={c.replayable ? 'Watch this game again' : 'Recorded before the board was saved'} on:click|stopPropagation={() => onReplay(c.id)}>▶ Replay</button>{/if}</span>
 								</div>
 							</div>
 						</div>
@@ -228,6 +232,8 @@
 		{/if}
 	</div>
 </div>
+
+{#if timed}<TimeWindow id={timed.id} title={`${cardDay(timed.at)} · ${TEAM[timed.winner]} win`} rows={rows as never} onClose={() => (timed = null)} />{/if}
 
 <style>
 	.mw { --hair: rgba(216, 179, 106, 0.2); --line: rgba(216, 179, 106, 0.55); --brass: #d8b36a; --hi: #f4dfa8; --ink: #f5f1e8; --ink2: #aab6c6; --ink3: #7d8ba0; --or: #ef7d22; --orl: #ff9a45; --bl: #2f7fe6; --bll: #5ea6ff;
@@ -377,6 +383,9 @@
 	.ft { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 	.when { font-size: 12px; color: var(--ink3); }
 	.rep { border: 1px solid var(--line); background: rgba(216, 179, 106, 0.14); color: var(--hi); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; white-space: nowrap; min-height: 36px; cursor: pointer; }
+	.acts { display: flex; gap: 6px; }
+	.tim { display: inline-flex; align-items: center; gap: 5px; padding-left: 10px; padding-right: 12px; }
+	.tim svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 	.rep:disabled { opacity: 0.3; cursor: default; }
 
 	@media (max-width: 760px) {

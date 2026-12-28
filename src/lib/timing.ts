@@ -31,27 +31,30 @@ type P = { name?: string; hero?: string; team?: string; seat?: number }
 const phaseOf = (s: BoardShot): Phase => (s.i === SEG_LEVEL ? 'level' : s.i === SEG_BATTLE ? 'battle' : s.i < 0 ? 'plan' : s.pid ? 'act' : 'next')
 const none = (): Record<Phase, number> => ({ plan: 0, act: 0, next: 0, battle: 0, level: 0 })
 
-/** null = the game was recorded without board shots (before 12 October 2026), so there are no times. */
-export function timingOf(row: Row): Timing | null {
+/** null = the game was recorded without board shots (before 12 October 2026), so there are no times.
+ *  `only` = the same numbers for that one round (`rounds` still lists every round). */
+export function timingOf(row: Row, only: number | null = null): Timing | null {
 	const d = bySeat((row.data ?? {}) as Record<string, unknown>)
 	const shots = ((Array.isArray(d.shots) ? d.shots : []) as BoardShot[]).filter((s) => Number.isFinite(s?.at))
 	if (!shots.length) return null
 	const end = Date.parse(row.ended_at ?? '')
 	const players = (d.players ?? {}) as Record<string, P>
-	const segs: Stretch[] = shots.map((s, k) => {
+	const all: Stretch[] = shots.map((s, k) => {
 		const to = shots[k + 1]?.at ?? (Number.isFinite(end) ? end : s.at)
 		const phase = phaseOf(s)
 		return { r: s.r, t: s.t, phase, pid: phase === 'act' ? s.pid : null, ms: Math.max(0, to - s.at) }
 	})
+	const segs = only == null ? all : all.filter((s) => s.r === only)
 	const total = segs.reduce((n, s) => n + s.ms, 0)
-	const turns = new Set(segs.map((s) => `${s.r}-${s.t}`)).size
+	// a game won as the next round opens leaves an empty turn behind: it doesn't count
+	const turns = new Set(segs.filter((s) => s.ms >= 1000).map((s) => `${s.r}-${s.t}`)).size
 	const rounds = new Map<number, RoundTime>()
-	for (const s of segs) {
+	for (const s of all) {
 		const x = rounds.get(s.r) ?? { r: s.r, ms: 0, by: none() }
 		x.ms += s.ms; x.by[s.phase] += s.ms; rounds.set(s.r, x)
 	}
 	// picking: who put their card down when (a turn counts only once two or more did)
-	const plans = shots.filter((s) => s.i < 0 && s.c && Object.keys(s.c).length > 1)
+	const plans = shots.filter((s) => (only == null || s.r === only) && s.i < 0 && s.c && Object.keys(s.c).length > 1)
 	return {
 		total, turns, perTurn: turns ? total / turns : 0,
 		phases: PHASES.map(({ id }) => {
