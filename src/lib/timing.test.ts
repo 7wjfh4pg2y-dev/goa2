@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 vi.mock('./supabase', () => ({ supabase: {} }))
-import { timingOf, span, timingText } from './timing'
+import { timingOf, span, stretchLabel, timingText } from './timing'
+import { heroCards } from './cards/deck'
 import { journalUpdate, newJournal } from './recorder'
 import type { MatchState } from './match'
 
@@ -78,4 +79,11 @@ it('a game won as the next round opens: the empty turn it leaves behind is not c
 		shots: [at(1, -1, null, 0), at(1, 0, 'a', 40), at(1, 1, 'b', 60), at(2, -1, null, 100), at(2, 0, 'b', 130), at(3, -1, null, 160)] } }
 	const t = timingOf(row)!
 	expect([t.total, t.turns, t.perTurn]).toEqual([160_000, 2, 80_000])
+})
+
+it('a stretch names whose card it was, or what the whole table was doing', () => {
+	const at = (i: number, pid: string | null, card: number | null, s: number) => ({ r: 1, t: 1, i, pid, card, at: s * 1000, p: {} })
+	const t = timingOf({ ended_at: new Date(90_000).toISOString(), data: { players: { a: { name: 'Zara', hero: 'wasp', team: 'orange', seat: 0, color: 'teal' } }, shots: [at(-1, null, null, 0), at(0, 'a', 0, 60), at(1, 'a', null, 80)] } })!
+	expect(t.segs.map((s) => stretchLabel(t, s))).toEqual(['Everyone picking cards', `Zara’s ${heroCards('wasp')[0].name}`, 'Zara’s card'])
+	expect(t.players[0].color).toBe('teal')
 })
