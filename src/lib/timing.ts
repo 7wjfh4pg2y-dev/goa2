@@ -22,6 +22,8 @@ export type RoundTime = { r: number; ms: number; by: Record<Phase, number> }
 export type Stretch = { r: number; t: number; phase: Phase; pid: string | null; ms: number }
 export type Timing = { total: number; turns: number; perTurn: number; phases: { id: Phase; ms: number; n: number; avg: number }[]
 	rounds: RoundTime[]; players: PlayerTime[]; longest: Stretch[]
+	/** every stretch in the order it happened */
+	segs: Stretch[]
 	/** false = an older game: the clock on the first card started at the first thing done after the reveal, not at the reveal */
 	exact: boolean }
 
@@ -72,6 +74,7 @@ export function timingOf(row: Row, only: number | null = null): Timing | null {
 				last: plans.length ? picks.filter((s) => s.c![pid] === Math.max(...Object.values(s.c!))).length : null
 			}
 		}).sort((a, b) => b.ms - a.ms),
+		segs,
 		longest: [...segs].sort((a, b) => b.ms - a.ms).slice(0, 5),
 		exact: shots.some((s) => !!s.c)
 	}
