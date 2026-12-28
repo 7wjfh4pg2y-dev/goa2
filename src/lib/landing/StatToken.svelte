@@ -17,10 +17,10 @@
 		kill: { rim: '#161b24', ink: '#1b2230', mid: '#5d6b80', halo: '#f4f7fb', light: '#e6edf6', pip: '#dfe7f2', face: ['#f7f9fc', '#aebccd', '#5d6b80'], d: ICON_PATHS.swords },
 		death: { rim: '#2a0b0b', ink: '#2a0707', mid: '#7d1610', halo: '#ffd9d2', light: '#ffb7a8', pip: '#ff9d8c', face: ['#ffb4a2', '#d0483a', '#7d1610'], d: ICON_PATHS.skull },
 		// the four ways to win (landing Matches, hero pages, the Hall): throne = violet + a crowned throne, final push =
-		// sea-green + four chevrons, kill victory = copper + a skull on crossed swords, forfeit = slate + a white flag
+		// sea-green + four chevrons, kill victory = crimson + crowned crossed swords, forfeit = slate + a white flag
 		throne: { rim: '#1c0b33', ink: '#24083f', mid: '#4e2385', halo: '#f3e8ff', light: '#e3ccff', pip: '#c9a3ff', face: ['#f1e4ff', '#a46be8', '#4e2385'], d: '' },
 		final: { rim: '#05261c', ink: '#052a1f', mid: '#0d5c44', halo: '#dcfff4', light: '#bff5e2', pip: '#7fe8c3', face: ['#e2fff6', '#2fbf8f', '#0d5c44'], d: '' },
-		killwin: { rim: '#2c1004', ink: '#331002', mid: '#7a2a0c', halo: '#ffe6d2', light: '#ffc9a3', pip: '#ffad7a', face: ['#ffe4cc', '#e0703a', '#7a2a0c'], d: '' },
+		killwin: { rim: '#2b0409', ink: '#34030b', mid: '#7a0a1c', halo: '#ffe0e4', light: '#ffb8c0', pip: '#ff8c99', face: ['#ffd9de', '#dc2438', '#7a0a1c'], d: '' },
 		forfeit: { rim: '#15191f', ink: '#1a2029', mid: '#46515e', halo: '#f4f7fa', light: '#dfe6ee', pip: '#c3ccd7', face: ['#f4f7fa', '#9aa6b4', '#46515e'], d: '' },
 		gold: { rim: '#3a2a00', ink: '#4a3300', mid: '#9c6a00', halo: '#fff8d0', light: '#fff1a0', pip: '#ffe45c', face: ['#fffbe0', '#ffd23a', '#c98a00'], d: '' }
 	}

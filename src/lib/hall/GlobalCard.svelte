@@ -78,7 +78,7 @@
 	.sm { display: flex; justify-content: space-between; gap: 6px; font-size: 11.5px; color: var(--mu); font-variant-numeric: tabular-nums; }
 	.stk { display: flex; height: 20px; border-radius: 4px; overflow: hidden; }
 	.stk i { display: grid; place-items: center; min-width: 0; overflow: hidden; white-space: nowrap; font-style: normal; font-size: 11.5px; font-weight: 700; color: #fff; }
-	.t-throne { background: #8a4fd0; } .t-final { background: #1f9e74; } .t-life { background: #c75d2a; }
+	.t-throne { background: #8a4fd0; } .t-final { background: #1f9e74; } .t-life { background: #c4202f; }
 	.tleg { display: inline-flex; flex-wrap: wrap; gap: 2px 10px; }
 	.tleg span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 	.vs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }

@@ -602,7 +602,7 @@
 	.gstk i { display: grid; place-items: center; min-width: 0; overflow: hidden; white-space: nowrap; font-style: normal; font-size: 10.5px; color: #fff; }
 	.gstk .w0 { background: #8a4fd0; }
 	.gstk .w1 { background: #1f9e74; }
-	.gstk .w2 { background: #c75d2a; }
+	.gstk .w2 { background: #c4202f; }
 	.gstk .w3 { background: #6f7a8c; }
 	.gstk.none, .gsplit.none { background: rgba(255, 255, 255, 0.08); }
 	/* desktop: the four victory types always on ONE line (2026-12-23, the user) — the type shrinks with the panel's width */
