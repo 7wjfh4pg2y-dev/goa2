@@ -42,7 +42,7 @@
 	$: mid = ((): { big: string; a: string; b: string } => {
 		if (sel?.k === 'pid') { const p = player(sel.pid)!; return { big: span(p.ms), a: p.name, b: `${count(p.n, 'card')}, ${span(p.avg)} each` } }
 		if (sel?.k === 'round') { const r = sel.r; return { big: span(rounds.find((x) => x.r === r)?.ms ?? 0), a: `Round ${r}`, b: count(new Set(t.segs.filter((s) => s.r === r && s.ms >= 1000).map((s) => s.t)).size, 'turn') } }
-		if (sel?.k === 'seg') { const s = t.segs[sel.i], go = goOf(t, s); return { big: span(s.ms), a: go?.card ?? stretchLabel(t, s), b: `${go ? `${go.name} · ` : ''}Round ${s.r}, turn ${s.t}` } }
+		if (sel?.k === 'seg') { const s = t.segs[sel.i], go = goOf(t, s); return { big: span(s.ms), a: go?.card ?? stretchLabel(t, s), b: `${go ? `${go.name} · ` : ''}R${s.r}T${s.t}` } }
 		return { big: span(t.total), a: 'Whole game', b: count(t.turns, 'turn') }
 	})()
 	// long card names shrink to stay inside the face

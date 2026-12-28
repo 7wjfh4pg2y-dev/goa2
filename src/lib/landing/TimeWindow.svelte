@@ -126,7 +126,7 @@
 
 			<section class="lg g" class:off={page !== 'game'}>
 				<h4>Longest waits</h4>
-				<ol>{#each t.longest as s}<li><b>{span(s.ms)}</b>{#if s.pid}<i class="fc {teamOf(s.pid)}" style="{portraitCss(heroOf(s.pid))}; --pc:{colOf(t.players.find((p) => p.pid === s.pid))}"></i>{:else}<i class="hx {PARTS.find((p) => p.of.includes(s.phase))?.id}"></i>{/if}<span>{stretchLabel(t, s)}</span><small>Round {s.r}</small></li>{/each}</ol>
+				<ol>{#each t.longest as s}<li><b>{span(s.ms)}</b>{#if s.pid}<i class="fc {teamOf(s.pid)}" style="{portraitCss(heroOf(s.pid))}; --pc:{colOf(t.players.find((p) => p.pid === s.pid))}"></i>{:else}<i class="hx {PARTS.find((p) => p.of.includes(s.phase))?.id}"></i>{/if}<span>{stretchLabel(t, s)}</span><small>R{s.r}T{s.t}</small></li>{/each}</ol>
 			</section>
 
 			{#if page === 'clock'}<section class="clk"><TimeClock {t} {rounds} /></section>{/if}
