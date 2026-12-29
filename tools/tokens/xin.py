@@ -29,3 +29,9 @@ def trail(g,x,y,z,r,a0,tw,w,mt='fog',grow=1.0):
     P=[]
     for k in range(26): f=k/25; a=math.radians(a0+tw*f); q=r*(1-.80*f); P.append((x+q*math.cos(a),y-.12*f,z+q*math.sin(a)*grow))
     return tube('trail',P,[w,w*1.05,w*.8,w*.5,w*.12],g[mt],n=80,seg=16)
+
+def jet(g,p,d,r0,r1,L,bend,seed,n=9,mt='fog'):
+    """smoke out of a hole: begins inside it at the hole's own width, leaves along its axis, swells and bends away"""
+    p,d,bend=V(p),V(d).normalized(),V(bend); c=[]
+    for k in range(n): f=(k/(n-1))**1.35; c.append((p+d*(L*f*(1-.35*f)-r0*.5)+bend*L*f*f,r0*.82+(r1-r0*.82)*f))
+    for k,(q,r) in enumerate(c): billow(g,q.x,q.y,q.z,r,seed+k,mt,n=6 if k<2 else 16)

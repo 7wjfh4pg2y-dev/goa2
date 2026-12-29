@@ -38,10 +38,10 @@ def badge(g,k=1.18):
     O.append(plate(g,ey,'fire',1.074,.004,'eye'))
     for a in (25,65,115,155): t=math.radians(a); x,z=math.cos(t)*.42*k,(.17+math.sin(t)*.325)*k; O.append(ball('riv',(x*1.15,-math.sqrt(1-x*x-z*z)*1.15,z*1.15),(.034,.034,.034),g['steel']))
     return O
-def straps(g,n=3,R=1.0):
+def straps(g,n=3,R=1.0,off=.3):
     O=[]
     for k in range(n):
-        pts=[(0,math.sin(a)*R*1.01,math.cos(a)*R*1.01) for a in [2*math.pi*j/60 for j in range(61)]]; o=tube('strap',pts,[.085,.085],g['brass'],n=140,seg=10,flat=1,cap=False,nrm=(1,0,0)); o.matrix_world=M.Rotation(math.pi*k/n+.3,4,'Z'); O.append(o)
+        pts=[(0,math.sin(a)*R*1.01,math.cos(a)*R*1.01) for a in [2*math.pi*j/60 for j in range(61)]]; o=tube('strap',pts,[.085,.085],g['brass'],n=140,seg=10,flat=1,cap=False,nrm=(1,0,0)); o.matrix_world=M.Rotation(math.pi*k/n+off,4,'Z'); O.append(o)
     return O
 def puff(g,L,seed=1):
     """the Dud's puff, more of it: few round lobes, one outline each"""
