@@ -3,7 +3,7 @@
 A piece is sculpted in Blender, then drawn in 2D from the sculpt's layers (colour, light, normals, depth, ids).
 
     python3.13 -m venv v && v/bin/pip install bpy numpy pillow OpenEXR opencv-python-headless scipy
-    v/bin/python shot.py mside 1600 8      # Pyro's scenes: crest, side, mside (shot2.py: tside, tfront, twhole; shot3.py: mskull, msign, mbomb = Min's face-down mine; shot5.py: marm, mboom = Blast, mdaisy, mfizz = Dud; shot6.py: gdeath, gholy = Grenade, gsmoke, gvanish = Smoke Bomb, all four turned down; ncomet, niron, nserp, nshh turned down too: they left the family; shot7.py: kskull, kpetal = Grenade, kvent, kspill = Smoke Bomb, too plain; shot8.py: xdeath = Grenade, xsmoke = Smoke Bomb, at Pyro's level of detail; shot9.py + nat.py: xtree = Tree, xrock = Rock, xice = Ice, then `badge.py` prints the -1 hourglass on it; shot10.py + trees.py: xpalm, xsprout, xwalk = three Trees for Wuk)
+    v/bin/python shot.py mside 1600 8      # Pyro's scenes: crest, side, mside (shot2.py: tside, tfront, twhole; shot3.py: mskull, msign, mbomb = Min's face-down mine; shot5.py: marm, mboom = Blast, mdaisy, mfizz = Dud; shot6.py: gdeath, gholy = Grenade, gsmoke, gvanish = Smoke Bomb, all four turned down; ncomet, niron, nserp, nshh turned down too: they left the family; shot7.py: kskull, kpetal = Grenade, kvent, kspill = Smoke Bomb, too plain; shot8.py: xdeath = Grenade, xsmoke = Smoke Bomb, at Pyro's level of detail; shot9.py + nat.py: xtree = Tree, xrock = Rock, xice = Ice, then `badge.py` prints the -1 hourglass on it; shot10.py + trees.py: xpalm, xsprout, xwalk = three Trees for Wuk, turned down (smooth separate tubes read as plastic); shot11.py + wood.py: xa, xb, xc = the Trees again)
     v/bin/python styles.py manga mside     # -> full-manga-mside.png (also: glass crest|side)
 
 - `lib.py` sculpting + render helpers · `model.py` Pyro's parts · `tur.py` the Turret's parts · `s_*.py` one scene each
@@ -14,3 +14,5 @@ A piece is sculpted in Blender, then drawn in 2D from the sculpt's layers (colou
 - Chosen: Pyro = manga `mside`; the Turret = manga `twhole`; the Blast = manga `marm`, the Dud = manga `mfizz`, the Grenade = manga `xdeath`, the Smoke Bomb = manga `xsmoke`; Min's face-down mine = manga `msign` with `SKULL=A` (the default; B howler, C troublemaker; the painted cloud is `decal.py`).
 
 - **Material names:** Blender renames a repeated name (`smoke` -> `smoke.001`) and the painter then misses it: give a new material a name `bd.py` / `tur.py` do not use yet.
+- **Wood and other grown things (`wood.py`):** melt every limb into ONE mesh with carved bark (separate tubes each get an outline and look like sausages); ink the grooves from the depth, not with contour hatching; crowns are one mesh of real leaves.
+- **Work in rounds:** render, open it beside the card art and an approved token, list what is wrong, fix, at least four times, before showing it.
