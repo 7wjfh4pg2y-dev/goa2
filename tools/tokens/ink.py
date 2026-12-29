@@ -47,6 +47,7 @@ def go(n,ret=False):
     sid=idx.copy(); base={m:min(i for i,q in names.items() if q==m) for m in set(names.values())}
     for i,m in names.items():
         if m=='spot': sid[idx==i]=-9
+        if m=='paint': sid[idx==i]=base['paint']
         if m=='pupil': sid[idx==i]=min((j for j,q in names.items() if q=='lens'),key=lambda j:abs(j-i))
     from scipy import ndimage as nd; _,(iy,ix)=nd.distance_transform_edt(sid==-9,return_indices=True); sid=sid[iy,ix]
     sid=cv2.medianBlur(sid.astype(np.uint16),5).astype(np.int32); fire0=M('fire','glow')

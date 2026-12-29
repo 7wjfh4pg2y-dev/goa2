@@ -2,7 +2,7 @@ import sys,numpy as np,cv2; from PIL import Image, ImageDraw
 import ink; from ink import hx,st,P
 from scipy import ndimage as nd
 SC=sys.argv[2] if len(sys.argv)>2 else 'crest'; d=ink.go(SC,ret=True); c,al,C,idx,sid,names,alb,lit,z,fm,M,S,H,W,edge=[d[k] for k in 'c al C idx sid names alb lit z fm M S H W edge'.split()]
-if SC in('side','mside'):   # snip the hair-thin fire tips, close pinholes in the mouth
+if SC in('side','mside','mskull','mbomb'):   # snip the hair-thin fire tips, close pinholes in the mouth
     f0=fm>0; k7=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(int(17*S)|1,)*2); f1=cv2.morphologyEx(f0.astype(np.uint8),cv2.MORPH_OPEN,k7)>0
     Lf,nf=nd.label(f1); sz=nd.sum(f1,Lf,range(1,nf+1)); f1=np.isin(Lf,[j+1 for j in range(nf) if sz[j]>900*S*S]); rm=f0&~f1; al=np.where(rm,0,al); fm=f1.astype(np.uint8)
     fl,fn_=nd.label(al>.5); fs_=nd.sum(al>.5,fl,range(1,fn_+1)); al=np.where(np.isin(fl,[j+1 for j in range(fn_) if fs_[j]<700*S*S]),0,al)
@@ -84,13 +84,13 @@ def manga():
             ax=cv2.remap(vx.astype(np.float32),px,py,cv2.INTER_LINEAR); ay=cv2.remap(vy.astype(np.float32),px,py,cv2.INTER_LINEAR); px=px+sg*ax*2.0*S; py=py+sg*ay*2.0*S; acc+=cv2.remap(n0,px,py,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REFLECT)
     acc/=2*N_+1; mu=blur(acc,9*S); sd=np.sqrt(blur((acc-mu)**2,9*S)); h=(acc-mu)/(sd+1e-5)          # evenly dense strokes
     fire=(fm>0)|M('lens','pupil','furn'); dens=np.where(tone<.12,-.05,np.where(tone<.55,-.40-(tone-.12)*1.3,-1.12-(tone-.55)*2.6)); dens=blur(dens,2*S)
-    hat=st(dens-h,-.10,.18)*(~fire)*(al>.5)*(1-(SC!='crest')*(.62*M('horn')+.35*(M('horn')&(yy>H*.6))))
+    hat=st(dens-h,-.10,.18)*(~fire)*(al>.5)*(1-(SC!='crest')*(.62*M('horn','gold','tooth')+.35*(M('horn')&(yy>H*.6))))
     if SC[0]=='t': hat=hat*(1-M('plate','rust','wood')*st(tone,.10,.45)*.93)*(1-.6*M('steel'))
     # flat anime colour, two tones + deep blacks
     hv=cv2.cvtColor(alb,cv2.COLOR_RGB2HSV)
     def sh(ds,dv,mx,t): q=hv.copy(); q[...,1]=np.clip(q[...,1]*ds,0,1); q[...,2]=np.clip(q[...,2]*dv,0,1); a=cv2.cvtColor(q,cv2.COLOR_HSV2RGB); return a*(1-mx)+hx(t)*mx
     b1=st(tone,.30,.34)[...,None]; b2=st(tone,.80,.84)[...,None]; col=sh(1.1,.62,.16,'#1a1446')*(1-b1)+sh(1.12,1.04,0,'#000000')*b1; col=col*(1-b2)+sh(.62,1.35,.18,'#ffffff')*b2
-    q=(M('bone','helm','dark','iron','dsteel','hole','bore')*(1-st(tone,.16,.22)))[...,None]; col=col*(1-q)+hx('#0c0914')*q
+    q=(M('bone','helm','dark','iron','dsteel','hole','bore','shell')*(1-st(tone,.16,.22)))[...,None]; col=col*(1-q)+hx('#0c0914')*q
     deep=(1-st(tone,.02,.05))*blur((C[...,2]<.45)*(al>.5),2*S)*(~fire); col=col*(1-.9*deep[...,None])+hx('#0c0914')*.9*deep[...,None]
     if SC[0]=='t':   # weathered iron: dark rust blooms, a paler flake inside, bare steel where the edges knock
         mm_=M('plate','rust'); n1_=noise(17*S)+.55*noise(5*S); q=(st(n1_,1.12,1.20)*mm_)[...,None]; col=col*(1-q)+col*np.array([.60,.42,.40],np.float32)*q
@@ -110,7 +110,12 @@ def manga():
     n1=d['nb'] if 'nb' in d else None
     # fire & lens
     dd=cv2.distanceTransform((fm>0).astype(np.uint8),cv2.DIST_L2,5)/S; dd=dd+3*noise(7*S); f=np.zeros_like(col)+hx('#e8280c')
-    for a,co in ((5,'#ff8a10'),(12,'#ffd42e'),(21,'#ffffff')): q=st(dd,a-.7,a+.7)[...,None]; f=f*(1-q)+hx(co)*q
+    big=fm>0
+    if SC=='mskull':
+        fl_,_n=nd.label(fm); z_=np.bincount(fl_.ravel()); big=z_[fl_]>40000*S*S; f=np.where((big&(fm>0))[...,None],hx('#8a0f2c'),f)
+        for a,co in ((9,'#e0241c'),(26,'#ff7a14'),(50,'#ffc62e'),(84,'#fff0a0')): q=(st(dd+5*noise(16*S),a-.8,a+.8)*big)[...,None]; f=f*(1-q)+hx(co)*q
+        big=~big
+    for a,co in ((5,'#ff8a10'),(12,'#ffd42e'),(21,'#ffffff')): q=(big*st(dd,a-.7,a+.7))[...,None]; f=f*(1-q)+hx(co)*q
     col=np.where((fm>0)[...,None],f,col)
     L=M('lens','pupil'); LL,ln=nd.label(nd.binary_dilation(L,iterations=int(3*S))); lc=np.zeros_like(col)+hx('#ffd21a')
     for i in range(1,ln+1):
@@ -132,7 +137,7 @@ def manga():
     u=(xx+yy)/(9*S)*.7071,(xx-yy)/(9*S)*.7071; dot=np.hypot((u[0]%1)-.5,(u[1]%1)-.5); q=(dot<np.clip((rad-120)/520,0,.46))[...,None]; bg=np.where(q,bg*np.array([.86,.52,.42],np.float32),bg)
     k=360; ai=((a+np.pi)/(2*np.pi)*k); i=np.floor(ai).astype(int)%k; r0=125+rs.rand(k)**1.3*330; wd=(.10+.42*rs.rand(k))[i]*np.clip((rad-r0[i])/260,0,1); sp=(np.abs(ai%1-.5)<wd)&(rs.rand(k)[i]<.62); bg=np.where(sp[...,None],inkc,bg)
     if SC!='crest':   # manga cover: paper, a red sun, ink focus lines
-        fx,fy={'mside':(W*.66,H*.60),'tside':(W*.70,H*.40),'tfront':(W*.5,H*.52),'twhole':(W*.60,H*.36)}[SC]; PAL={'mside':('#e8541a','#a3231c','#ff9d1f','#ffd44a','#fff6cf','#f2741a'),'tside':('#0e6474','#083a4c','#1fa9a6','#8ee6d2','#fffbe4','#14858c'),'tfront':('#3a2468','#1c1040','#7a45b8','#ffd23a','#fff7c4','#5c2f96'),'twhole':('#1b6fae','#0f437c','#41b4e0','#b4ecf4','#fffdf0','#2a90c8')}[SC]; a=np.arctan2(yy-fy,xx-fx); rad=np.hypot(xx-fx,yy-fy)/S   # a blast of heat from the jaws: no disc, a torn comic burst
+        fx,fy={'mside':(W*.66,H*.60),'tside':(W*.70,H*.40),'tfront':(W*.5,H*.52),'twhole':(W*.60,H*.36),'mskull':(W*.5,H*.48),'msign':(W*.5,H*.40),'mbomb':(W*.66,H*.40)}[SC]; PAL={'mskull':('#3b1a6e','#1d0c44','#8a2fc0','#f05ab4','#ffe6f2','#6a25a0'),'msign':('#b3261e','#6e1020','#f0642a','#ffc23c','#fff2c4','#d8421f'),'mbomb':('#12603a','#083a28','#35b04a','#b8ee4e','#fbffd8','#1f8440'),'mside':('#e8541a','#a3231c','#ff9d1f','#ffd44a','#fff6cf','#f2741a'),'tside':('#0e6474','#083a4c','#1fa9a6','#8ee6d2','#fffbe4','#14858c'),'tfront':('#3a2468','#1c1040','#7a45b8','#ffd23a','#fff7c4','#5c2f96'),'twhole':('#1b6fae','#0f437c','#41b4e0','#b4ecf4','#fffdf0','#2a90c8')}[SC]; a=np.arctan2(yy-fy,xx-fx); rad=np.hypot(xx-fx,yy-fy)/S   # a blast of heat from the jaws: no disc, a torn comic burst
         k=26; ph=(a+np.pi)/(2*np.pi)*k; i=np.floor(ph).astype(int)%k; f_=np.abs(ph%1-.5)*2; jr=rs.rand(k)
         def star(r,d): e=r+d*(f_**1.3)*(.55+.9*jr[i]); return 1-st(rad,e-1.2,e+1.2)
         bg=np.zeros_like(col)+hx(PAL[0]); u2=dot<np.clip((rad-210)/420,.05,.47); bg=np.where(u2[...,None],hx(PAL[1]),bg)
