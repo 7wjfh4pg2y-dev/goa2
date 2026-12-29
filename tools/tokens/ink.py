@@ -46,8 +46,9 @@ def go(n,ret=False):
     # ink: where one thing passes in front of another, or a surface folds hard
     sid=idx.copy(); base={m:min(i for i,q in names.items() if q==m) for m in set(names.values())}
     for i,m in names.items():
-        if m=='spot': sid[idx==i]=-9
+        if m in('spot','grid'): sid[idx==i]=-9
         if m in('paint','shade'): sid[idx==i]=base['paint']
+        if m in('b1','b2','b3','b4'): sid[idx==i]=base['b1']
         if m=='dark' and n=='msign': sid[idx==i]=base['dark']
         if m=='pupil': sid[idx==i]=min((j for j,q in names.items() if q=='lens'),key=lambda j:abs(j-i))
     from scipy import ndimage as nd; _,(iy,ix)=nd.distance_transform_edt(sid==-9,return_indices=True); sid=sid[iy,ix]

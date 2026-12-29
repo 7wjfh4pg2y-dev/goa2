@@ -3,7 +3,7 @@
 A piece is sculpted in Blender, then drawn in 2D from the sculpt's layers (colour, light, normals, depth, ids).
 
     python3.13 -m venv v && v/bin/pip install bpy numpy pillow OpenEXR opencv-python-headless scipy
-    v/bin/python shot.py mside 1600 8      # Pyro's scenes: crest, side, mside (shot2.py: tside, tfront, twhole; shot3.py: mskull, msign, mbomb = Min's face-down mine)
+    v/bin/python shot.py mside 1600 8      # Pyro's scenes: crest, side, mside (shot2.py: tside, tfront, twhole; shot3.py: mskull, msign, mbomb = Min's face-down mine; shot5.py: marm, mboom = Blast, mdaisy, mfizz = Dud)
     v/bin/python styles.py manga mside     # -> full-manga-mside.png (also: glass crest|side)
 
 - `lib.py` sculpting + render helpers · `model.py` Pyro's parts · `tur.py` the Turret's parts · `s_*.py` one scene each

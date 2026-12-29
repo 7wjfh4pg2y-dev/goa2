@@ -1,7 +1,7 @@
 """a flat painted picture on the sign: smooth blobs of paint, cut from a raster and laid down as thin faces"""
 import cv2,numpy as np; from lib import *
 from mathutils.geometry import tessellate_polygon
-K=900; W_,H_=int(2.0*K),int(1.7*K); X0,Z1=-1.0,1.05
+K=900; W_,H_=int(2.0*K),int(2.0*K); X0,Z1=-1.0,1.35
 px=lambda x,z:(int(round((x-X0)*K*16)),int(round((Z1-z)*K*16)))
 def new(): return np.zeros((H_,W_),np.uint8)
 def ellp(m,x,z,rx,rz,rot=0,v=255): cv2.ellipse(m,px(x,z),(int(rx*K*16),int(rz*K*16)),-rot,0,360,v,-1,cv2.LINE_AA,4); return m
