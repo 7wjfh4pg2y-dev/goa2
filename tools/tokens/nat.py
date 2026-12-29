@@ -26,7 +26,7 @@ def vein(g,objs,pts,w,frm=(0,-1,.12),mt='lume',lift=.012):
         for k in range(8): f=k/8; P.append((pts[i][0]*(1-f)+pts[i+1][0]*f,pts[i][1]*(1-f)+pts[i+1][1]*f,(i+f)/(n-1)))
     P.append((*pts[-1],1.0)); L=[]
     for i,(x,z,f) in enumerate(P):
-        a,b=P[max(i-1,0)],P[min(i+1,len(P)-1)]; dx,dz=b[0]-a[0],b[1]-a[1]; h=math.hypot(dx,dz) or 1; ww=w*(1-f)**.7+.004; row=[]
+        a,b=P[max(i-1,0)],P[min(i+1,len(P)-1)]; dx,dz=b[0]-a[0],b[1]-a[1]; h=math.hypot(dx,dz) or 1; ww=w*(1-f)**.7*min(1,f*4.5+.03)**.8+.003; row=[]
         for s in (1,-1):
             q=V((x-s*dz/h*ww,0,z+s*dx/h*ww)); best=None
             for t in T:
