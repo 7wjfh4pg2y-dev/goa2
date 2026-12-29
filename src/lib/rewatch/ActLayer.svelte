@@ -8,7 +8,7 @@
 	// minion or token went, a green ring on a hero who came back. `pre` = the moment before a fight ends (the outcome
 	// is not drawn yet). Spartan on purpose: one short fade-in, nothing else moves.
 	import type { Step } from '$lib/replay';
-	import StatToken from '$lib/landing/StatToken.svelte';
+	import { STAT_ART } from '$lib/landing/StatToken.svelte';
 
 	export let step: Step;
 	export let size = 60;
@@ -93,7 +93,7 @@
 			{#each step.fell as f (f.id)}
 				{@const c = at(f.hex)}
 				<!-- the same death token as the Matches cards and the replay's timeline -->
-				<g transform="translate({c.x} {c.y}) rotate({-rot}) translate({-size * 1.05} {-size * 1.05})"><StatToken kind="death" size={size * 2.1} /></g>
+				<g transform="translate({c.x} {c.y}) rotate({-rot}) translate({-size * 1.05} {-size * 1.05})"><image href={STAT_ART.death} width={size * 2.1} height={size * 2.1} /></g>
 			{/each}
 			{#each step.came as id (id)}
 				{#if kindOf(id) === 'hero'}
