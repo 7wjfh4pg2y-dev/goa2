@@ -2,7 +2,7 @@
 from six import *
 def rm_():
     g=sm_()
-    for n,c in (('obs','#2c3550'),('warm','#b08a68'),('gemm','#d050d0'),('gemb','#7a2aa0')): g[n]=mat(n,c)
+    for n,c in (('obs','#2c3550'),('warm','#b08a68'),('gemm','#d050d0'),('gemb','#7a2aa0'),('glac','#4fc0d8'),('glab','#2f86b8')): g[n]=mat(n,c)
     return g
 def rnd(): return V((random.gauss(0,1),random.gauss(0,1),random.gauss(0,1))).normalized()
 def cut(bm,co,no):

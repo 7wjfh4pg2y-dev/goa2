@@ -37,13 +37,13 @@ def nail(g,T,c,n,up,w,l,mt='slateb'):
     for lay,(k,h) in enumerate(((1.0,.0),(.90,.030))):
         for j in range(K): t=2*math.pi*j/K; a,b=math.cos(t),math.sin(t); a=math.copysign(abs(a)**.45,a); b=math.copysign(abs(b)**.7,b); v.append(V(c)+s*a*w*k*(1+.12*b)+up*b*l*k+n*(h-.10*(a*a)*w))
     f=[tuple(range(K,2*K))]+[(j,(j+1)%K,K+(j+1)%K,K+j) for j in range(K)]; o=mesh('nail',v,f,g[mt]); o.matrix_world=T; return o
-def fissure(g,S,a,b,w,seed,n=7,amp=.055,kids=2):
+def fissure(g,S,a,b,w,seed,n=7,amp=.055,kids=2,mt='lume'):
     """a glowing break wandering from a to b, thinnest at its ends, hairlines leaving it"""
     random.seed(seed); dx,dz=b[0]-a[0],b[1]-a[1]; h=math.hypot(dx,dz); nx,nz=-dz/h,dx/h; P=[]
     for i in range(n+1): f=i/n; k=(1 if i%2 else -1)*amp*random.uniform(.35,1.25)*(0 if i in(0,n) else 1); P.append((a[0]+dx*f+nx*k,a[1]+dz*f+nz*k))
-    vein(g,S,P,w)
+    vein(g,S,P,w,mt=mt)
     for k in range(kids):
-        i=2+k*2; s=1 if k%2 else -1; p=P[i]; q=(p[0]+dx/h*.09+nx*s*.10,p[1]+dz/h*.09+nz*s*.10); vein(g,S,[p,q,(q[0]+dx/h*.10+nx*s*.02,q[1]+dz/h*.10+nz*s*.02)],w*.55)
+        i=2+k*2; s=1 if k%2 else -1; p=P[i]; q=(p[0]+dx/h*.09+nx*s*.10,p[1]+dz/h*.09+nz*s*.10); vein(g,S,[p,q,(q[0]+dx/h*.10+nx*s*.02,q[1]+dz/h*.10+nz*s*.02)],w*.55,mt=mt)
 def cuff(g,T,z,rx,ry,h=.10,cy=.05):
     c=[(math.cos(t),math.sin(t)) for t in [2*math.pi*i/40 for i in range(41)]]
     for dz,r,mt,k in ((h,.062,'au',1),(-h,.062,'au',1.03),(0,.080,'aud',.985)): b=tube('cuff',[(x*rx*k,cy+y*ry*k,z+dz) for x,y in c],[r]*41,g[mt],n=110,seg=10); b.matrix_world=T
