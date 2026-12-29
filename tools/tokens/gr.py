@@ -2,7 +2,7 @@ from bd import *
 def gm_():
     g=bm_(); g['glass']=mat('glass','#2f8a96',col2='#123a52',axis=2,a0=-1,a1=1); g['rimg']=mat('rimg','#7fd8de'); g['bone2']=mat('bone2','#f0dcb0'); g['au']=mat('au','#ffcf3a',col2='#e08a14',axis=2,a0=-1,a1=1); g['aud']=mat('aud','#c9780f'); g['pearl']=mat('pearl','#fff0f4'); g['gem']=mat('gem','#ff3b5c')
     for i,(c,e) in enumerate((('#d7e0fb','#9fb0ea'),('#c2cffa','#8798e0'),('#f0f4ff','#bccaf6'))): g[f's{i}']=mat(f's{i}',c,col2=e,axis=2,a0=-1.0,a1=.9)
-    g['ball']=mat('ball','#4a5270'); g['hat']=mat('hat','#5a4436',col2='#33241f',axis=2,a0=-.3,a1=.6); g['hair']=mat('hair','#d61f2b'); g['shadow']=mat('shadow','#150f1c'); g['eye']=mat('eye','#fff27a'); return g
+    g['ball']=mat('ball','#4a5270'); g['hat']=mat('hat','#5a4436',col2='#33241f',axis=2,a0=-.3,a1=.6); g['hair']=mat('hair','#d61f2b'); g['fog']=mat('fog','#fbfcf4'); g['fog2']=mat('fog2','#9fc0c8'); g['shadow']=mat('shadow','#150f1c'); g['eye']=mat('eye','#fff27a'); return g
 def skullhead(g,mt='bone2',jaw=.36,ember=True):
     O=[]; sk=[((0,.05,.36),(.66,.70,.58)),((0,-.30,.36),(.52,.40,.40)),((0,-.36,-.24),(.34,.28,.20)),((0,-.30,-.02),(.46,.34,.26))]
     for s in (1,-1): sk+=[((s*.44,-.38,-.10),(.17,.24,.13),(0,s*-20,0)),((s*.52,.0,.10),(.14,.34,.24))]
