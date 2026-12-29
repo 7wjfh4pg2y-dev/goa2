@@ -603,7 +603,7 @@
 	.gstk .w0 { background: #8a4fd0; }
 	.gstk .w1 { background: #1f9e74; }
 	.gstk .w2 { background: #c4202f; }
-	.gstk .w3 { background: #6f7a8c; }
+	.gstk .w3 { background: #5a6f96; }
 	.gstk.none, .gsplit.none { background: rgba(255, 255, 255, 0.08); }
 	/* desktop: the four victory types always on ONE line (2026-12-23, the user) — the type shrinks with the panel's width */
 	.gleg { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 2px 6px; font-size: 11px; color: var(--ink-3); container-type: inline-size; }

@@ -253,7 +253,7 @@
 	/* each symbol on its own dark disc with a pale rim, so it stands off a bar of its own colour */
 	.sg img, .sg :global(.stk) { flex: none; width: 20px; height: 20px; object-fit: contain; border-radius: 50%; background: #0a1424; box-shadow: 0 0 0 1px rgba(255, 246, 220, 0.8); }
 	.sg.orange { background: #cf6414; } .sg.blue { background: #2b6fd0; }
-	.sg.throne { background: #8a4fd0; } .sg.final { background: #1b8a65; } .sg.life { background: #bb1f2e; } .sg.other { background: #66727f; }
+	.sg.throne { background: #8a4fd0; } .sg.final { background: #1b8a65; } .sg.life { background: #bb1f2e; } .sg.other { background: #53678c; }
 	@media (max-width: 1100px) { .kp b { font-size: 18px; } .kp small { font-size: 11.5px; } .sbar { height: 21px; } .sg { font-size: 13px; padding: 0 4px; gap: 3px; } .sg img, .sg :global(.stk) { width: 16px; height: 16px; } }
 	@media (max-width: 960px) { .kp { padding: 7px 4px; } .kp small { font-size: 11px; } .kp.wins { flex-grow: 1.6; } .kp.types { flex-grow: 3; padding-left: 6px; padding-right: 6px; } .sg { padding: 0 3px; font-size: 12.5px; } }
 	.x { margin-left: auto; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--hair); background: rgba(4, 13, 24, 0.6); color: var(--ink2); font-size: 18px; cursor: pointer; }
