@@ -9,6 +9,7 @@
 	// counter-rotated by the board's rotation; `rot` turns just the frame back.) The painted
 	// art is a flat-topped hex of its own, so it is drawn a little larger and clipped to the frame.
 	import { tokenImg, isMarkerArt } from './tokenArt';
+	import { COMP_ART, COMP_HALF } from './compArt';
 	export let x = 0;
 	export let y = 0;
 	/** the map's hex size (centre → corner); the token is sized from it */
@@ -24,7 +25,7 @@
 	export let mine: 'down' | 'up' | undefined = undefined;
 	/** the owner's private reminder of which mine this is */
 	export let peek: string | undefined = undefined;
-	/** a companion with no painted art: T = Trinkets' Turret, P = Widget's Pyro */
+	/** a companion: T = Trinkets' Turret, P = Widget's Pyro (painted in compArt, else a drawn crest) */
 	export let letter: string | undefined = undefined;
 	export let label: string | undefined = undefined;
 	export let sym: string | undefined = undefined;
@@ -45,6 +46,8 @@
 	$: band = color ?? TEAM[team] ?? '#9aa4b2';
 	$: edge = sel ? '#fde047' : '#0d1118';
 	$: img = tokenImg(token) ?? sym;
+	$: comp = letter ? COMP_ART[letter] : undefined;
+	$: ch = size * FACE * COMP_HALF;
 	$: round = !letter && mine !== 'down' && isMarkerArt(token);
 </script>
 
@@ -65,6 +68,8 @@
 	<!-- what is on it: always upright on screen -->
 	{#if mine === 'down'}
 		<use href="#crest-skull" x={x - size * 0.53} y={y - size * 0.53} width={size * 1.06} height={size * 1.06} pointer-events="none" />
+	{:else if comp}
+		<image href={comp} x={x - ch} y={y - ch} width={ch * 2} height={ch * 2} clip-path="url(#kt-{uid})" pointer-events="none" />
 	{:else if letter === 'T'}
 		<use href="#crest-gun" x={x - size * 0.58} y={y - size * 0.58} width={size * 1.16} height={size * 1.16} pointer-events="none" />
 	{:else if letter === 'P'}

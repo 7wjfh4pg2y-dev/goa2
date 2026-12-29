@@ -1,0 +1,148 @@
+import sys,numpy as np,cv2; from PIL import Image, ImageDraw
+import ink; from ink import hx,st,P
+from scipy import ndimage as nd
+SC=sys.argv[2] if len(sys.argv)>2 else 'crest'; d=ink.go(SC,ret=True); c,al,C,idx,sid,names,alb,lit,z,fm,M,S,H,W,edge=[d[k] for k in 'c al C idx sid names alb lit z fm M S H W edge'.split()]
+if SC in('side','mside'):   # snip the hair-thin fire tips, close pinholes in the mouth
+    f0=fm>0; k7=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(int(17*S)|1,)*2); f1=cv2.morphologyEx(f0.astype(np.uint8),cv2.MORPH_OPEN,k7)>0
+    Lf,nf=nd.label(f1); sz=nd.sum(f1,Lf,range(1,nf+1)); f1=np.isin(Lf,[j+1 for j in range(nf) if sz[j]>900*S*S]); rm=f0&~f1; al=np.where(rm,0,al); fm=f1.astype(np.uint8)
+    fl,fn_=nd.label(al>.5); fs_=nd.sum(al>.5,fl,range(1,fn_+1)); al=np.where(np.isin(fl,[j+1 for j in range(fn_) if fs_[j]<700*S*S]),0,al)
+    hl,hn_=nd.label(al<.5); hs_=nd.sum(al<.5,hl,range(1,hn_+1)); hole=np.isin(hl,[j+1 for j in range(hn_) if hs_[j]<9000*S*S])
+    mid_=min([i for i,m in names.items() if m=='maw'] or [min(names)]); al=np.where(hole,1,al).astype(np.float32); sid=np.where(hole,mid_,np.where(rm,0,sid)); idx=np.where(hole,mid_,np.where(rm,0,idx)); alb=np.where(hole[...,None],hx('#6a0a12'),alb).astype(np.float32); c=np.where(hole[...,None],hx('#4a0810'),c).astype(np.float32); lit=np.where(hole,.4,lit).astype(np.float32); M=lambda *q:np.isin(idx,[i for i,m in names.items() if m in q])
+yy,xx=np.mgrid[0:H,0:W].astype(np.float32); rs=np.random.RandomState(7)
+R=68/176*W; cx=cy=W/2
+# face hexagon: distance to the frame, and mask
+hd=np.min([R*np.cos(np.pi/6)-((xx-cx)*np.cos(a)+(yy-cy)*np.sin(a)) for a in np.pi/3*np.arange(6)],axis=0)
+def blur(a,s): return cv2.GaussianBlur(a.astype(np.float32),(0,0),s)
+def noise(s,sx=None): n=blur(rs.randn(H//2,W//2),s/2) if sx is None else cv2.GaussianBlur(rs.randn(H//2,W//2).astype(np.float32),(0,0),sigmaX=sx/2,sigmaY=s/2); n=cv2.resize(n,(W,H)); return n/n.std()
+def save(rgb,name): Image.fromarray((np.dstack([np.clip(rgb,0,1),np.ones((H,W))])*255).astype(np.uint8)).save(P+f'full-{name}{"" if SC=="crest" else "-"+SC}.png')
+def glass():
+    ar={i:int(((sid==i)&(al>.5)).sum())/S/S for i in names}; TINY=[i for i,m in names.items() if ar[i]<(330 if m in('tooth','purple','brass','horn') else 420)]; NOS=np.isin(idx,[i for i,m in names.items() if m=='dark'])&((np.abs(yy/H-.573)<.022)&(np.abs(xx/W-.5)<.07)|(SC!='crest')&(xx/W>.72)); TINY+=[i for i,m in names.items() if m=='dark' and ar[i]<1200]
+    lab=np.zeros((H,W),np.int32); nx=1; keep=[]   # one label per pane
+    fx,fy={'crest':(W*.5,H*.40)}.get(SC,(W*.62,H*.56)); ang=np.arctan2(yy-fy,xx-fx); rad=np.hypot(xx-fx,yy-fy)
+    bg=al<.5; w=ang+.05*np.sin(rad/(70*S)); sec=np.floor((w+np.pi)/(2*np.pi)*22).astype(int); ring=np.digitize(rad+22*S*np.sin(sec*2.4),[190*S,300*S,400*S]); lab[bg]=1+(sec*4+ring)[bg]; nx=200
+    size={'skin':1500,'jaw':1500,'helm':3400,'wing':5200,'bone':4200,'horn':99999,'steel':5000,'leather':2500,'purple':99999,'tooth':99999,'brass':99999,'lens':99999,'glow':1500,'fire':1500,'tongue':99999,'maw':99999,'dark':99999}
+    for i,m in names.items():
+        if m in('spot','pupil') or i in TINY: continue
+        q=(sid==i)&(al>=.5); a=int(q.sum())
+        if a<(330 if m in('tooth','purple','brass','horn') else 420)*S*S: continue
+        ys,xs=np.nonzero(q); F=np.stack([xs/S,ys/S],1); k=max(1,round(a/S/S/size.get(m,3000)))
+        if m=='horn':       # a pane per ring of the horn
+            dark=blur((alb.mean(-1)<.42)&q,1.2*S)>.3; body=nd.binary_opening(q&~dark,iterations=int(2*S)); L,n=nd.label(body); 
+            if n: 
+                sz=nd.sum(body,L,range(1,n+1)); L=np.where(np.isin(L,[j+1 for j in range(n) if sz[j]>260*S*S]),L,0)
+                _,(iy,ix)=nd.distance_transform_edt(L==0,return_indices=True); L=L[iy,ix]; lab[q]=nx+L[q]; nx+=n+2
+            else: lab[q]=nx; nx+=1
+            continue
+        if k==1: lab[q]=nx; nx+=1; continue
+        ft=np.concatenate([F,C[q]*np.sqrt(size[m])*.55,lit[q][:,None]*np.sqrt(size[m])*.45],1).astype(np.float32); st_=ft[::max(1,len(ft)//9000)]; cv2.setRNGSeed(5)
+        _,_,ct=cv2.kmeans(st_,k,None,(3,30,.5),2,cv2.KMEANS_PP_CENTERS); D=((ft[:,None,:2]-ct[None,:,:2])**2).sum(-1) if len(ft)*k<4e6 else None
+        best=np.zeros(len(ft),int); bd=np.full(len(ft),1e18,np.float32)
+        for j in range(k): dj=((ft-ct[j])**2).sum(1); q2=dj<bd; best[q2]=j; bd[q2]=dj[q2]
+        lab[q]=nx+best; nx+=k+1
+    # round off the cuts, swallow slivers
+    for sm in (7,5):
+        best=np.zeros((H,W),np.int32); bv=np.zeros((H,W),np.float32)
+        for l,o in enumerate(nd.find_objects(lab+1)):
+            if o is None or l==0: continue
+            p=int(4*sm*S); o=(slice(max(0,o[0].start-p),o[0].stop+p),slice(max(0,o[1].start-p),o[1].stop+p)); v=blur(lab[o]==l,sm*S*.62); q=v>bv[o]; bv[o][q]=v[q]; best[o][q]=l
+        lab=best
+        cc=np.zeros_like(lab); n0=0
+        for l,o in enumerate(nd.find_objects(lab+1)):
+            if o is None: continue
+            L,n=nd.label(lab[o]==l); cc[o][L>0]=L[L>0]+n0; n0+=n
+        sz=np.bincount(cc.ravel()); small=sz[cc]<150*S*S; _,(iy,ix)=nd.distance_transform_edt(small,return_indices=True); lab=cc[iy,ix]
+    n=lab.max()+1; cnt=np.maximum(np.bincount(lab.ravel(),minlength=n),1); mean=lambda a:np.bincount(lab.ravel(),a.ravel(),n)/cnt
+    base=c.copy(); bgc=np.zeros((H,W,3),np.float32); t=np.clip(rad/(430*S),0,1)[...,None]
+    bgc=np.where(t<.45,hx('#fff0a0')*(1-t/.45)+hx('#ffb02e')*t/.45,hx('#ffb02e')*(1-(t-.45)/.55)+hx('#c2410f')*(t-.45)/.55); 
+    if SC!='crest': bgc=np.where(t<.35,hx('#ff8a3a')*(1-t/.35)+hx('#d3222f')*t/.35,hx('#d3222f')*(1-(t-.35)/.65)+hx('#5a1040')*(t-.35)/.65)
+    base=np.where((al<.5)[...,None],bgc,base)
+    col=np.stack([mean(base[...,k]) for k in range(3)],1).astype(np.float32); hs=cv2.cvtColor(col[None],cv2.COLOR_RGB2HSV)[0]
+    j=rs.randn(n,3); hs[:,0]=(hs[:,0]+j[:,0]*5)%360; hs[:,1]=np.clip(hs[:,1]*1.25+.04*j[:,1],0,1); own=np.zeros(n,int); vals=[(np.bincount(lab[(sid==i)&(al>.5)],minlength=n),m) for i,m in names.items()]; top=np.argmax(np.stack([v for v,_ in vals]),0); mm=np.array([m for _,m in vals])[top]; lift=np.array([{'tooth':.97,'horn':.84,'jaw':.92,'skin':.76,'wing':.76,'purple':.74,'helm':.52,'bone':.36,'lens':.97,'glow':.95,'fire':.95,'brass':.85,'steel':.74}.get(m,.2) for m in mm]); lift=np.where(np.stack([v for v,_ in vals]).max(0)<cnt*.4,.2,lift); hs[:,2]=np.clip(np.maximum(hs[:,2]*1.12+.05,lift+.35*(hs[:,2]-.5))+j[:,2]*.075,.17,1); hs[:,0]=np.where(mm=='tooth',42,hs[:,0]); hs[:,1]=np.where(mm=='tooth',.2,hs[:,1]); col=cv2.cvtColor(hs[None].astype(np.float32),cv2.COLOR_HSV2RGB)[0]
+    g=col[lab]
+    # light through hand-made glass: a tilt per pane, streaks, seeds, a burn at the lead
+    mx,my=mean(xx),mean(yy); th=rs.rand(n)*6.28; rr=np.sqrt(cnt/np.pi); tilt=((xx-mx[lab])*np.cos(th)[lab]+(yy-my[lab])*np.sin(th)[lab])/rr[lab]; g=g*(1+.16*tilt[...,None])
+    s1,s2,s3=noise(5*S,34*S),noise(34*S,5*S),noise(15*S); w3=rs.randint(0,3,n)[lab]; sw=np.where(w3==0,s1,np.where(w3==1,s2,s3)); bl=noise(20*S); g=g*(1+.11*sw+.10*bl)[...,None]; 
+    e=np.zeros((H,W),bool); e[:,1:]|=lab[:,1:]!=lab[:,:-1]; e[1:]|=lab[1:]!=lab[:-1]; dl=cv2.distanceTransform((~e).astype(np.uint8),cv2.DIST_L2,5)/S
+    mid=np.clip(dl/16,0,1)[...,None]; g=g*(.62+.38*mid)+.10*mid*mid*hx('#fff4d0')*g.max(-1,keepdims=True)
+    g*= (1.14-.24*np.clip(np.hypot(xx-cx,yy-cy*.92)/(480*S),0,1)**2)[...,None]
+    # painted-on detail: pupils, nostrils, snout spots
+    for m,co in (('pupil','#1b0610'),('spot','#3a1788'),('nos','#120620')): q=st(blur(nd.binary_dilation(NOS,iterations=int(6*S)) if m=='nos' else M(m),1.6*S),.35,.65)[...,None]; g=g*(1-q)+hx(co)*q
+    # lead came: heavier round the silhouettes, rounded, catching light
+    os=np.where(al<.5,0,np.where(np.isin(sid,TINY),-1,sid)); _,(iy,ix)=nd.distance_transform_edt(os==-1,return_indices=True); os=os[iy,ix]; oe=edge(os); od=cv2.distanceTransform((~oe).astype(np.uint8),cv2.DIST_L2,5)/S; wv=1+.12*noise(9*S)
+    l1=1-st(dl,2.9,3.5); l2=1-st(od/wv,5.2,5.9); lead=np.maximum(l1,l2); hgt=np.maximum(np.sqrt(np.clip(1-(dl/3.6)**2,0,1))*.7,np.sqrt(np.clip(1-(od/6)**2,0,1))); hgt=blur(hgt,.8*S)
+    gy,gx=np.gradient(hgt); sp=st(np.clip(-(gx+gy)*S*4,0,1),.45,.9); lc=hx('#120e16')+sp[...,None]*hx('#8d93a8')*.5; g=g*(1-lead[...,None])+lc*lead[...,None]
+    glow=np.dstack([blur(np.clip(g[...,k]-.55,0,1)*(1-lead),16*S) for k in range(3)]); g=1-(1-np.clip(g,0,1))*(1-.75*glow)
+    save(g,'glass')
+def manga():
+    li=lit+.10*noise(8*S)*0; tone=np.clip(li,0,1)
+    # pen direction: round the form
+    vx,vy=-C[...,1],-C[...,0]; vx=blur(vx,3*S); vy=blur(vy,3*S); m=np.hypot(vx,vy)+1e-5; flat=m<.12; vx=np.where(flat,.7,vx/m); vy=np.where(flat,-.7,vy/m)
+    n0=cv2.resize(rs.rand(int(H/2.1/S*1),int(W/2.1/S*1)).astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR); acc=n0.copy(); N_=22
+    for sg in (1,-1):
+        px,py=xx.copy(),yy.copy()
+        for k in range(N_):
+            ax=cv2.remap(vx.astype(np.float32),px,py,cv2.INTER_LINEAR); ay=cv2.remap(vy.astype(np.float32),px,py,cv2.INTER_LINEAR); px=px+sg*ax*2.0*S; py=py+sg*ay*2.0*S; acc+=cv2.remap(n0,px,py,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REFLECT)
+    acc/=2*N_+1; mu=blur(acc,9*S); sd=np.sqrt(blur((acc-mu)**2,9*S)); h=(acc-mu)/(sd+1e-5)          # evenly dense strokes
+    fire=(fm>0)|M('lens','pupil','furn'); dens=np.where(tone<.12,-.05,np.where(tone<.55,-.40-(tone-.12)*1.3,-1.12-(tone-.55)*2.6)); dens=blur(dens,2*S)
+    hat=st(dens-h,-.10,.18)*(~fire)*(al>.5)*(1-(SC!='crest')*(.62*M('horn')+.35*(M('horn')&(yy>H*.6))))
+    if SC[0]=='t': hat=hat*(1-M('plate','rust','wood')*st(tone,.10,.45)*.93)*(1-.6*M('steel'))
+    # flat anime colour, two tones + deep blacks
+    hv=cv2.cvtColor(alb,cv2.COLOR_RGB2HSV)
+    def sh(ds,dv,mx,t): q=hv.copy(); q[...,1]=np.clip(q[...,1]*ds,0,1); q[...,2]=np.clip(q[...,2]*dv,0,1); a=cv2.cvtColor(q,cv2.COLOR_HSV2RGB); return a*(1-mx)+hx(t)*mx
+    b1=st(tone,.30,.34)[...,None]; b2=st(tone,.80,.84)[...,None]; col=sh(1.1,.62,.16,'#1a1446')*(1-b1)+sh(1.12,1.04,0,'#000000')*b1; col=col*(1-b2)+sh(.62,1.35,.18,'#ffffff')*b2
+    q=(M('bone','helm','dark','iron','dsteel','hole','bore')*(1-st(tone,.16,.22)))[...,None]; col=col*(1-q)+hx('#0c0914')*q
+    deep=(1-st(tone,.02,.05))*blur((C[...,2]<.45)*(al>.5),2*S)*(~fire); col=col*(1-.9*deep[...,None])+hx('#0c0914')*.9*deep[...,None]
+    if SC[0]=='t':   # weathered iron: dark rust blooms, a paler flake inside, bare steel where the edges knock
+        mm_=M('plate','rust'); n1_=noise(17*S)+.55*noise(5*S); q=(st(n1_,1.12,1.20)*mm_)[...,None]; col=col*(1-q)+col*np.array([.60,.42,.40],np.float32)*q
+        q=(st(n1_,2.05,2.12)*mm_)[...,None]; col=col*(1-.75*q)+hx('#f0a04a')*.75*q
+        ee=edge(sid); de=cv2.distanceTransform((~ee).astype(np.uint8),cv2.DIST_L2,5)/S; q=((st(de,3.0,3.8)*(1-st(de+2.6*noise(6*S),7.5,8.5)))*mm_*(tone>.45))[...,None]; col=col*(1-q)+hx('#ffd9a8')*q
+        q=M('furn')[...,None]; f3=np.clip((yy-H*.2)/(H*.5),0,1)[...,None]; col=np.where(q,np.maximum(col,hx('#ffcf2a')),col)
+    # hard white glints
+    k=np.array([-.42,.52,.74]); k/=np.linalg.norm(k); r=C@k
+    for ms,a in ((M('helm','bone','steel','brass','iron','dsteel'),.978),(M('horn','tooth','purple'),.982),(M('skin','jaw'),.988)): q=st(r,a,a+.004)*ms; col=col*(1-q[...,None])+q[...,None]
+    # skin: every scale ruled off
+    g1=alb.mean(-1); dg=blur(g1,3.2*S)-blur(g1,.8*S); sc=st(dg,.016,.034)*M('skin','jaw')*(1-.75*st(tone,.85,.95)); rg=st(blur((alb.mean(-1)<.42)*M('horn'),.9*S),.3,.6)
+    # wing: veins and torn creases from noise ridges
+    v=noise(13*S,20*S); ve=np.zeros((H,W),np.float32)
+    for jx,jy,sd0 in () if SC[0]=='t' else (((.279,.342,0),(.719,.342,1)) if SC=='crest' else ((.27,.45,2),)):
+        q=(xx<W/2) if sd0==0 else (xx>=W/2) if sd0==1 else (xx>-1); a_=np.arctan2(yy-jy*H,xx-jx*W)+.03*noise(24*S); r_=np.hypot(xx-jx*W,yy-jy*H)/S; kk=150; ai=(a_+np.pi)/(2*np.pi)*kk; ii=np.floor(ai).astype(int)%kk; s0=30+rs.rand(kk)*190; ln=50+rs.rand(kk)*150; u_=np.clip((r_-s0[ii])/ln[ii],0,1); w_=.34*np.sin(np.pi*u_)*(rs.rand(kk)[ii]<.7); w_=np.minimum(w_,2.6/np.maximum(r_*2*np.pi/kk,.5)); ve=np.maximum(ve,((np.abs(ai%1-.5)<w_)&q)*1.)
+    ve=blur(ve,.7*S)*M('wing'); scr=st(noise(1.3*S,20*S),1.9,2.4)*M('helm','steel')*(tone>.2); ve=np.maximum(ve,scr); mt_=M('plate','rust','wood'); pit=st(noise(2.2*S),1.95,2.3)*st(noise(26*S),.1,.9)*mt_; gash=st(noise(1.2*S,13*S),2.7,3.0)*mt_; ve=np.maximum(ve,np.maximum(pit,gash)*.9)
+    n1=d['nb'] if 'nb' in d else None
+    # fire & lens
+    dd=cv2.distanceTransform((fm>0).astype(np.uint8),cv2.DIST_L2,5)/S; dd=dd+3*noise(7*S); f=np.zeros_like(col)+hx('#e8280c')
+    for a,co in ((5,'#ff8a10'),(12,'#ffd42e'),(21,'#ffffff')): q=st(dd,a-.7,a+.7)[...,None]; f=f*(1-q)+hx(co)*q
+    col=np.where((fm>0)[...,None],f,col)
+    L=M('lens','pupil'); LL,ln=nd.label(nd.binary_dilation(L,iterations=int(3*S))); lc=np.zeros_like(col)+hx('#ffd21a')
+    for i in range(1,ln+1):
+        q=LL==i; ys,xs=np.nonzero(q); mx_,my_=xs.mean(),ys.mean(); a=np.arctan2(yy-my_,xx-mx_); rr=np.hypot(xx-mx_,yy-my_)/S; iris=(np.sin(a*46+3*np.sin(a*5))>.45)&(rr>16)&(rr<46+10*np.sin(a*17)); lc=np.where((q&iris)[...,None],hx('#d4600a'),lc); lc=np.where((q&(yy<my_-17*S+.0*xx))[...,None],lc*.62+hx('#7a2408')*.2,lc); gl=np.hypot(xx-(mx_-26*S),yy-(my_-6*S))<8*S; lc=np.where((q&gl)[...,None],1,lc)
+    inkc_=hx('#0c0914')
+    if SC=='mside':
+        ys,xs=np.nonzero(L); y0,y1=ys.min(),ys.max(); LP=nd.binary_closing(L,iterations=int(8*S)); tp=np.where(LP.any(0),LP.argmax(0),0); bt=np.where(LP.any(0),H-LP[::-1].argmax(0),1); fc_=np.clip((yy-tp[None])/np.maximum(bt-tp,1)[None],0,1); f_=fc_[...,None]; lc=hx('#fff25a')*(1-f_)+hx('#ffb400')*f_; e_=cv2.distanceTransform(L.astype(np.uint8),cv2.DIST_L2,5)/S; lc=np.where((e_<3.2)[...,None],hx('#d8480a'),lc)
+        lid=fc_-(.02+.46*np.clip((xx-xs.min())/(xs.max()-xs.min()),0,1)**1.2); lc=np.where((lid<0)[...,None],inkc_,lc); lc=np.where(((lid>0)&(lid<.10))[...,None],hx('#d8480a'),lc)
+        px_,py_=[v.mean() for v in np.nonzero(M('pupil'))][::-1]; lc=np.where((np.hypot((xx-px_-15*S)/1.3,yy-py_-3*S)<5*S)[...,None],1,lc)
+    col=np.where(L[...,None],lc,col); col=np.where(M('pupil')[...,None],hx('#0c0410'),col)
+    inkc=hx('#0c0914'); 
+    # outline: swelling pen line, heavier on the shadow side
+    wv=1+.45*noise(26*S); wv=np.clip(wv,.35,1.9); se=edge(np.where(al<.5,0,sid)); od=cv2.distanceTransform((~se).astype(np.uint8),cv2.DIST_L2,5)/S; si=edge((al>.5).astype(np.uint8)); sd_=cv2.distanceTransform((~si).astype(np.uint8),cv2.DIST_L2,5)/S
+    if SC!='crest': nf_=blur(cv2.dilate(fm,np.ones((int(21*S),)*2,np.uint8)),3*S); sd_=sd_+nf_*3.0
+    line=np.maximum(1-st(od,1.7*wv,1.7*wv+1.1),1-st(sd_,4.2+1.2*wv,5.4+1.2*wv)); cr=d['cr']&(al>.9)&~fire; line=np.maximum(line,st(blur(cv2.dilate((cr&M('steel','brass','leather','helm')).astype(np.uint8),np.ones((3,3))),1*S),.3,.6)*.9)
+    pen=np.maximum.reduce([hat*.96,sc*.8,rg,ve*.85,line]); col=col*(1-pen[...,None])+inkc*pen[...,None]
+    # behind: burst colour, dot tone, speed lines
+    fx,fy=W*.5,H*.44; a=np.arctan2(yy-fy,xx-fx); rad=np.hypot(xx-fx,yy-fy)/S; t=np.clip((rad-90)/250,0,1)[...,None]; bg=hx('#fff3c0')*(1-t)+hx('#ff9a1e')*t; t2=np.clip((rad-240)/200,0,1)[...,None]; bg=bg*(1-t2)+hx('#e2340f')*t2
+    u=(xx+yy)/(9*S)*.7071,(xx-yy)/(9*S)*.7071; dot=np.hypot((u[0]%1)-.5,(u[1]%1)-.5); q=(dot<np.clip((rad-120)/520,0,.46))[...,None]; bg=np.where(q,bg*np.array([.86,.52,.42],np.float32),bg)
+    k=360; ai=((a+np.pi)/(2*np.pi)*k); i=np.floor(ai).astype(int)%k; r0=125+rs.rand(k)**1.3*330; wd=(.10+.42*rs.rand(k))[i]*np.clip((rad-r0[i])/260,0,1); sp=(np.abs(ai%1-.5)<wd)&(rs.rand(k)[i]<.62); bg=np.where(sp[...,None],inkc,bg)
+    if SC!='crest':   # manga cover: paper, a red sun, ink focus lines
+        fx,fy={'mside':(W*.66,H*.60),'tside':(W*.70,H*.40),'tfront':(W*.5,H*.52),'twhole':(W*.60,H*.36)}[SC]; PAL={'mside':('#e8541a','#a3231c','#ff9d1f','#ffd44a','#fff6cf','#f2741a'),'tside':('#0e6474','#083a4c','#1fa9a6','#8ee6d2','#fffbe4','#14858c'),'tfront':('#3a2468','#1c1040','#7a45b8','#ffd23a','#fff7c4','#5c2f96'),'twhole':('#1b6fae','#0f437c','#41b4e0','#b4ecf4','#fffdf0','#2a90c8')}[SC]; a=np.arctan2(yy-fy,xx-fx); rad=np.hypot(xx-fx,yy-fy)/S   # a blast of heat from the jaws: no disc, a torn comic burst
+        k=26; ph=(a+np.pi)/(2*np.pi)*k; i=np.floor(ph).astype(int)%k; f_=np.abs(ph%1-.5)*2; jr=rs.rand(k)
+        def star(r,d): e=r+d*(f_**1.3)*(.55+.9*jr[i]); return 1-st(rad,e-1.2,e+1.2)
+        bg=np.zeros_like(col)+hx(PAL[0]); u2=dot<np.clip((rad-210)/420,.05,.47); bg=np.where(u2[...,None],hx(PAL[1]),bg)
+        for r_,d_,co in ((250,150,PAL[2]),(175,120,PAL[3]),(110,80,PAL[4])): q=star(r_,d_)[...,None]; bg=bg*(1-q)+hx(co)*q
+        dk=(dot<np.clip((rad-150)/600,0,.30))&(star(250,150)>.5)&(star(175,120)<.5); bg=np.where(dk[...,None],hx(PAL[5]),bg)
+        k=300; ai=(a+np.pi)/(2*np.pi)*k; i=np.floor(ai).astype(int)%k; r0=300+rs.rand(k)**1.1*260; wd=(.12+.38*rs.rand(k))[i]*np.clip((rad-r0[i])/200,0,1); sp=(np.abs(ai%1-.5)<wd)&(rs.rand(k)[i]<.72); bg=np.where(sp[...,None],inkc,bg)
+    halo=st(sd_,6.5,7.5); bg=np.where(((sd_<10))[...,None],1-(1-bg)*.0,bg)
+    A=np.maximum(st(al,.3,.7),1-st(sd_,4.2+1.2*wv,5.4+1.2*wv)); col=col*A[...,None]+bg*(1-A[...,None])
+    if SC=='mside':   # the eye burns a trail as the head whips round
+        ys,xs=np.nonzero(L|M('pupil')); ex,ey=xs.min()+10*S,ys.mean()+3*S; ux,uy=-.93,-.36; u_=((xx-ex)*ux+(yy-ey)*uy)/S; v_=((xx-ex)*-uy+(yy-ey)*ux)/S+.0011*u_**2; ln=215; f_=np.clip(1-u_/ln,0,1)*(u_>-14); 
+        for w_,co,o in ((15,'#ff5a00',.55),(9,'#ffc400',.9),(3.6,'#ffffff',.95)): q=(1-st(np.abs(v_),w_*f_*.72,w_*f_+.01))*(f_>0)*st(f_,0,.25)*o; q=q*(~(L|M('pupil'))); col=col*(1-q[...,None])+hx(co)*q[...,None]
+    save(col,'manga')
+{'glass':glass,'manga':manga}[sys.argv[1]]()

@@ -5,6 +5,7 @@
 	// cards are considered revealed and flip face-up simultaneously on every client
 	// — nothing to desync. Committing/advancing route through the host (single
 	// writer for the card map). Advancing locks the turn's cards into their slots.
+	import { COMP_ART, COMP_HALF } from '$lib/board/compArt';
 	import { teamName } from '$lib/teams';
 	import type { Readable } from 'svelte/store';
 	import type { MatchSession, MatchState, Player } from '$lib/match';
@@ -1399,7 +1400,7 @@
 	<svg class="compico" viewBox="-50 -50 100 100" aria-hidden="true">
 		<polygon points="0,-48 41.6,-24 41.6,24 0,48 -41.6,24 -41.6,-24" fill={colorHex(myColor)} stroke="#0b1220" stroke-width="3" stroke-linejoin="round" />
 		<polygon points="0,-40 34.6,-20 34.6,20 0,40 -34.6,20 -34.6,-20" fill="#0d1118" />
-		{#if letter === 'T'}<use href="#crest-gun" x="-29" y="-29" width="58" height="58" />{:else if letter === 'P'}<use href="#crest-dragon" x="-29" y="-29" width="58" height="58" />{:else}<text x="0" y="0" text-anchor="middle" dominant-baseline="central" font-size="40" fill="#f6ead2">{letter}</text>{/if}
+		{#if COMP_ART[letter]}<clipPath id="compico-hex"><polygon points="0,-40 34.6,-20 34.6,20 0,40 -34.6,20 -34.6,-20" /></clipPath><image href={COMP_ART[letter]} x={-40 * COMP_HALF} y={-40 * COMP_HALF} width={80 * COMP_HALF} height={80 * COMP_HALF} clip-path="url(#compico-hex)" />{:else if letter === 'T'}<use href="#crest-gun" x="-29" y="-29" width="58" height="58" />{:else if letter === 'P'}<use href="#crest-dragon" x="-29" y="-29" width="58" height="58" />{:else}<text x="0" y="0" text-anchor="middle" dominant-baseline="central" font-size="40" fill="#f6ead2">{letter}</text>{/if}
 	</svg>
 {/snippet}
 {#snippet tokenCtl()}
