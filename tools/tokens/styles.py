@@ -74,7 +74,9 @@ def glass():
     glow=np.dstack([blur(np.clip(g[...,k]-.55,0,1)*(1-lead),16*S) for k in range(3)]); g=1-(1-np.clip(g,0,1))*(1-.75*glow)
     save(g,'glass')
 def manga():
-    li=lit+.10*noise(8*S)*0; tone=np.clip(li,0,1)
+    li=lit+.10*noise(8*S)*0;
+    if SC[0]=='g': li=np.where(M('hair'),np.maximum(li,.62),np.where(M('eye'),1,li)).astype(np.float32)
+    tone=np.clip(li,0,1)
     # pen direction: round the form
     vx,vy=-C[...,1],-C[...,0]; vx=blur(vx,3*S); vy=blur(vy,3*S); m=np.hypot(vx,vy)+1e-5; flat=m<.12; vx=np.where(flat,.7,vx/m); vy=np.where(flat,-.7,vy/m)
     n0=cv2.resize(rs.rand(int(H/2.1/S*1),int(W/2.1/S*1)).astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR); acc=n0.copy(); N_=22
@@ -86,7 +88,7 @@ def manga():
     fire=(fm>0)|M('lens','pupil','furn'); dens=np.where(tone<.12,-.05,np.where(tone<.55,-.40-(tone-.12)*1.3,-1.12-(tone-.55)*2.6)); dens=blur(dens,2*S)
     hat=st(dens-h,-.10,.18)*(~fire)*(al>.5)*(1-(SC!='crest')*(.62*M('horn','gold','tooth')+.35*(M('horn')&(yy>H*.6))))
     if SC[0]=='t': hat=hat*(1-M('plate','rust','wood')*st(tone,.10,.45)*.93)*(1-.6*M('steel'))
-    if SC in('marm','mfizz'): hat=hat*(1-M('hull','trim','panel','iron','orb','dead','steel')*np.where(tone>.16,1,.35))*(1-.5*M('dirt','sand'))
+    if SC in('marm','mfizz','gdeath','gholy','gsmoke','gvanish'): hat=hat*np.clip(1-M('hull','trim','panel','iron','orb','dead','steel','au','aud','ball','brass','glass','rimg','pearl','bone2','hair')*np.where(tone>.16,1,.35)-M('s0','s1','s2','shadow','eye','hair')*1.0,0,1)*(1-.5*M('dirt','sand'))
     hat=hat*(1-.85*M('paint','shade','petal','puff')-M('b0','b1','b2','b3','b4','orb','yolk','bolt')*1.0)
     # flat anime colour, two tones + deep blacks
     hv=cv2.cvtColor(alb,cv2.COLOR_RGB2HSV)
@@ -99,9 +101,10 @@ def manga():
         q=(st(n1_,2.05,2.12)*mm_)[...,None]; col=col*(1-.75*q)+hx('#f0a04a')*.75*q
         ee=edge(sid); de=cv2.distanceTransform((~ee).astype(np.uint8),cv2.DIST_L2,5)/S; q=((st(de,3.0,3.8)*(1-st(de+2.6*noise(6*S),7.5,8.5)))*mm_*(tone>.45))[...,None]; col=col*(1-q)+hx('#ffd9a8')*q
         q=M('furn')[...,None]; f3=np.clip((yy-H*.2)/(H*.5),0,1)[...,None]; col=np.where(q,np.maximum(col,hx('#ffcf2a')),col)
+    if SC[0]=='g': q=(M('s0','s1','s2')*(1-b1[...,0])*.62)[...,None]; col=col*(1-q)+np.clip(alb*np.array([.80,.80,.98],np.float32),0,1)*q
     # hard white glints
     k=np.array([-.42,.52,.74]); k/=np.linalg.norm(k); r=C@k
-    for ms,a in ((M('helm','bone','steel','brass','iron','dsteel'),.978),(M('horn','tooth','purple','orb','dead','hull','trim','yolk'),.982),(M('skin','jaw'),.988)): q=st(r,a,a+.004)*ms; col=col*(1-q[...,None])+q[...,None]
+    for ms,a in ((M('helm','bone','steel','brass','iron','dsteel'),.978),(M('horn','tooth','purple','orb','dead','hull','trim','yolk','au','aud','ball','pearl','gem','rimg'),.982),(M('skin','jaw'),.988)): q=st(r,a,a+.004)*ms; col=col*(1-q[...,None])+q[...,None]
     # skin: every scale ruled off
     g1=alb.mean(-1); dg=blur(g1,3.2*S)-blur(g1,.8*S); sc=st(dg,.016,.034)*M('skin','jaw')*(1-.75*st(tone,.85,.95)); rg=st(blur((alb.mean(-1)<.42)*M('horn'),.9*S),.3,.6)
     # wing: veins and torn creases from noise ridges
@@ -132,7 +135,7 @@ def manga():
     # outline: swelling pen line, heavier on the shadow side
     wv=1+.45*noise(26*S); wv=np.clip(wv,.35,1.9); se=edge(np.where(al<.5,0,sid)); od=cv2.distanceTransform((~se).astype(np.uint8),cv2.DIST_L2,5)/S; si=edge((al>.5).astype(np.uint8)); sd_=cv2.distanceTransform((~si).astype(np.uint8),cv2.DIST_L2,5)/S
     if SC!='crest': nf_=blur(cv2.dilate(fm,np.ones((int(21*S),)*2,np.uint8)),3*S); sd_=sd_+nf_*3.0
-    NEW=SC in('marm','mboom','mdaisy','mfizz'); BO=cv2.dilate(M('bolt').astype(np.uint8),np.ones((3,3)))>0
+    NEW=SC in('marm','mboom','mdaisy','mfizz','gdeath','gholy','gsmoke','gvanish'); BO=cv2.dilate(M('bolt').astype(np.uint8),np.ones((3,3)))>0
     if NEW: sd_=sd_+(al>.5)*2.7*(1-.0*sd_); sd_=np.where(BO,99,sd_); od=np.where(BO,99,od)
     line=np.maximum(1-st(od,1.7*wv,1.7*wv+1.1),1-st(sd_,4.2+1.2*wv,5.4+1.2*wv)); cr=d['cr']&(al>.9)&~fire; line=np.maximum(line,st(blur(cv2.dilate((cr&M('steel','brass','leather','helm')).astype(np.uint8),np.ones((3,3))),1*S),.3,.6)*.9)
     pen=np.maximum.reduce([hat*.96,sc*.8,rg,ve*.85,line]); col=col*(1-pen[...,None])+inkc*pen[...,None]
@@ -143,7 +146,7 @@ def manga():
     u=(xx+yy)/(9*S)*.7071,(xx-yy)/(9*S)*.7071; dot=np.hypot((u[0]%1)-.5,(u[1]%1)-.5); q=(dot<np.clip((rad-120)/520,0,.46))[...,None]; bg=np.where(q,bg*np.array([.86,.52,.42],np.float32),bg)
     k=360; ai=((a+np.pi)/(2*np.pi)*k); i=np.floor(ai).astype(int)%k; r0=125+rs.rand(k)**1.3*330; wd=(.10+.42*rs.rand(k))[i]*np.clip((rad-r0[i])/260,0,1); sp=(np.abs(ai%1-.5)<wd)&(rs.rand(k)[i]<.62); bg=np.where(sp[...,None],inkc,bg)
     if SC!='crest':   # manga cover: paper, a red sun, ink focus lines
-        fx,fy={'mside':(W*.66,H*.60),'tside':(W*.70,H*.40),'tfront':(W*.5,H*.52),'twhole':(W*.60,H*.36),'mskull':(W*.5,H*.48),'msign':(W*.5,H*.40),'marm':(W*.468,H*.385),'mboom':(W*.5,H*.42),'mdaisy':(W*.5,H*.40),'mfizz':(W*.5,H*.40),'mbomb':(W*.66,H*.40)}[SC]; PAL={'marm':('#c21f4a','#7a0f3a','#ff5a3c','#ffc83a','#fffbe0','#e23a48'),'mboom':('#3a1766','#1f0c40','#6d2a9c','#b44cc0','#ffd9f0','#552080'),'mdaisy':('#3fb3e6','#2a9ad4','#7fd4f2','#bdeefb','#ffffff','#5cc3ec'),'mfizz':('#7fa8c4','#6a94b2','#a3c6da','#cfe4ec','#f6fbfb','#90b6cf'),'mskull':('#3b1a6e','#1d0c44','#8a2fc0','#f05ab4','#ffe6f2','#6a25a0'),'msign':('#b3261e','#6e1020','#f0642a','#ffc23c','#fff2c4','#d8421f'),'mbomb':('#12603a','#083a28','#35b04a','#b8ee4e','#fbffd8','#1f8440'),'mside':('#e8541a','#a3231c','#ff9d1f','#ffd44a','#fff6cf','#f2741a'),'tside':('#0e6474','#083a4c','#1fa9a6','#8ee6d2','#fffbe4','#14858c'),'tfront':('#3a2468','#1c1040','#7a45b8','#ffd23a','#fff7c4','#5c2f96'),'twhole':('#1b6fae','#0f437c','#41b4e0','#b4ecf4','#fffdf0','#2a90c8')}[SC]; a=np.arctan2(yy-fy,xx-fx); rad=np.hypot(xx-fx,yy-fy)/S   # a blast of heat from the jaws: no disc, a torn comic burst
+        fx,fy={'mside':(W*.66,H*.60),'tside':(W*.70,H*.40),'tfront':(W*.5,H*.52),'twhole':(W*.60,H*.36),'mskull':(W*.5,H*.48),'msign':(W*.5,H*.40),'marm':(W*.468,H*.385),'mboom':(W*.5,H*.42),'mdaisy':(W*.5,H*.40),'gdeath':(W*.5,H*.5),'gholy':(W*.5,H*.42),'gsmoke':(W*.5,H*.42),'gvanish':(W*.5,H*.36),'mfizz':(W*.5,H*.40),'mbomb':(W*.66,H*.40)}[SC]; PAL={'gdeath':('#2a0d2e','#160618','#6a1030','#b3182c','#ff7a2a','#4a0f34'),'gholy':('#2f8fe0','#1f74c4','#7cc6f6','#ffe98a','#fffdf0','#4fa8ea'),'gsmoke':('#1f6a4a','#145238','#3f9a5e','#8fd07a','#e6f7c8','#2c7f54'),'gvanish':('#2c2a68','#1c1a4a','#4a4aa0','#8a86d8','#dcd8ff','#3a3888'),'marm':('#c21f4a','#7a0f3a','#ff5a3c','#ffc83a','#fffbe0','#e23a48'),'mboom':('#3a1766','#1f0c40','#6d2a9c','#b44cc0','#ffd9f0','#552080'),'mdaisy':('#3fb3e6','#2a9ad4','#7fd4f2','#bdeefb','#ffffff','#5cc3ec'),'mfizz':('#7fa8c4','#6a94b2','#a3c6da','#cfe4ec','#f6fbfb','#90b6cf'),'mskull':('#3b1a6e','#1d0c44','#8a2fc0','#f05ab4','#ffe6f2','#6a25a0'),'msign':('#b3261e','#6e1020','#f0642a','#ffc23c','#fff2c4','#d8421f'),'mbomb':('#12603a','#083a28','#35b04a','#b8ee4e','#fbffd8','#1f8440'),'mside':('#e8541a','#a3231c','#ff9d1f','#ffd44a','#fff6cf','#f2741a'),'tside':('#0e6474','#083a4c','#1fa9a6','#8ee6d2','#fffbe4','#14858c'),'tfront':('#3a2468','#1c1040','#7a45b8','#ffd23a','#fff7c4','#5c2f96'),'twhole':('#1b6fae','#0f437c','#41b4e0','#b4ecf4','#fffdf0','#2a90c8')}[SC]; a=np.arctan2(yy-fy,xx-fx); rad=np.hypot(xx-fx,yy-fy)/S   # a blast of heat from the jaws: no disc, a torn comic burst
         k=26; ph=(a+np.pi)/(2*np.pi)*k; i=np.floor(ph).astype(int)%k; f_=np.abs(ph%1-.5)*2; jr=rs.rand(k)
         def star(r,d): e=r+d*(f_**1.3)*(.55+.9*jr[i]); return 1-st(rad,e-1.2,e+1.2)
         bg=np.zeros_like(col)+hx(PAL[0]); u2=dot<np.clip((rad-210)/420,.05,.47); bg=np.where(u2[...,None],hx(PAL[1]),bg)
@@ -159,6 +162,8 @@ def manga():
     if SC=='marm':
         k_=(GL*(1-A))[...,None]; col=col*(1-k_)+hx('#d6fbff')*k_; ys,xs=np.nonzero(M('orb')); ox,oy,oR=xs.mean(),ys.mean(),(xs.max()-xs.min())/2
         q=(np.clip(1-np.hypot(xx-ox+oR*.12,yy-oy+oR*.10)/(oR*.86),0,1)**.8*M('orb'))[...,None]; col=col*(1-q)+hx('#f4ffff')*q   # white-hot heart
+    if SC=='gvanish':   # eyes burning in the dark under the brim
+        em=M('eye').astype(np.float32); k_=(np.clip(blur(em,17*S)*1.5+blur(em,6*S)*.6,0,.85)*M('shadow')*(1-em))[...,None]; col=col*(1-k_)+hx('#ff9a1e')*k_; dd_=cv2.distanceTransform(em.astype(np.uint8),cv2.DIST_L2,5)/S; e3=em[...,None]; q=st(dd_,4,9)[...,None]; col=col*(1-e3)+(hx('#ffd21e')*(1-q)+hx('#fffbe0')*q)*e3
     if SC=='mside':   # the eye burns a trail as the head whips round
         ys,xs=np.nonzero(L|M('pupil')); ex,ey=xs.min()+10*S,ys.mean()+3*S; ux,uy=-.93,-.36; u_=((xx-ex)*ux+(yy-ey)*uy)/S; v_=((xx-ex)*-uy+(yy-ey)*ux)/S+.0011*u_**2; ln=215; f_=np.clip(1-u_/ln,0,1)*(u_>-14); 
         for w_,co,o in ((15,'#ff5a00',.55),(9,'#ffc400',.9),(3.6,'#ffffff',.95)): q=(1-st(np.abs(v_),w_*f_*.72,w_*f_+.01))*(f_>0)*st(f_,0,.25)*o; q=q*(~(L|M('pupil'))); col=col*(1-q[...,None])+hx(co)*q[...,None]
