@@ -3,7 +3,7 @@
 A piece is sculpted in Blender, then drawn in 2D from the sculpt's layers (colour, light, normals, depth, ids).
 
     python3.13 -m venv v && v/bin/pip install bpy numpy pillow OpenEXR opencv-python-headless scipy
-    v/bin/python shot.py mside 1600 8      # Pyro's scenes: crest, side, mside (shot2.py: tside, tfront, twhole; shot3.py: mskull, msign, mbomb = Min's face-down mine; shot5.py: marm, mboom = Blast, mdaisy, mfizz = Dud; shot6.py: gdeath, gholy = Grenade, gsmoke, gvanish = Smoke Bomb, all four turned down; ncomet, niron, nserp, nshh turned down too: they left the family; shot7.py: kskull, kpetal = Grenade, kvent, kspill = Smoke Bomb, too plain; shot8.py: xdeath = Grenade, xsmoke = Smoke Bomb, at Pyro's level of detail; shot9.py + nat.py: xtree = Tree, xrock = Rock, xice = Ice, then `badge.py` prints the -1 hourglass on it)
+    v/bin/python shot.py mside 1600 8      # Pyro's scenes: crest, side, mside (shot2.py: tside, tfront, twhole; shot3.py: mskull, msign, mbomb = Min's face-down mine; shot5.py: marm, mboom = Blast, mdaisy, mfizz = Dud; shot6.py: gdeath, gholy = Grenade, gsmoke, gvanish = Smoke Bomb, all four turned down; ncomet, niron, nserp, nshh turned down too: they left the family; shot7.py: kskull, kpetal = Grenade, kvent, kspill = Smoke Bomb, too plain; shot8.py: xdeath = Grenade, xsmoke = Smoke Bomb, at Pyro's level of detail; shot9.py + nat.py: xtree = Tree, xrock = Rock, xice = Ice, then `badge.py` prints the -1 hourglass on it; shot10.py + trees.py: xpalm, xsprout, xwalk = three Trees for Wuk)
     v/bin/python styles.py manga mside     # -> full-manga-mside.png (also: glass crest|side)
 
 - `lib.py` sculpting + render helpers · `model.py` Pyro's parts · `tur.py` the Turret's parts · `s_*.py` one scene each
