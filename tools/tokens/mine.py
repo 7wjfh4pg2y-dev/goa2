@@ -1,7 +1,7 @@
 from tur import *
 from model import mats,flame,cone
 def mm():
-    g=mats(); t=tmats(); g.update({k:v for k,v in t.items() if k not in g}); g['lacq']=mat('lacq','#d3222b'); g['rope']=mat('rope','#c79a5e'); g['gold']=mat('gold','#f0b23c',col2='#c47a1c',axis=2,a0=-.8,a1=.8); g['bronze']=mat('bronze','#6fae98',col2='#c08a34',axis=1,a0=-.05,a1=.62); g['grass']=mat('grass','#4fae3a'); g['dirt']=mat('dirt','#7a4a2c'); g['paint']=mat('paint','#fff1d6'); g['plank']=mat('plank','#b5673a'); g['plank2']=mat('plank2','#9a5230'); g['shell']=mat('shell','#4a5168'); return g
+    g=mats(); t=tmats(); g.update({k:v for k,v in t.items() if k not in g}); g['lacq']=mat('lacq','#d3222b'); g['rope']=mat('rope','#c79a5e'); g['gold']=mat('gold','#f0b23c',col2='#c47a1c',axis=2,a0=-.8,a1=.8); g['bronze']=mat('bronze','#6fae98',col2='#c08a34',axis=1,a0=-.05,a1=.62); g['grass']=mat('grass','#4fae3a'); g['dirt']=mat('dirt','#7a4a2c'); g['shade']=mat('shade','#d8b98c'); g['paint']=mat('paint','#fff1d6'); g['plank']=mat('plank','#b5673a'); g['plank2']=mat('plank2','#9a5230'); g['shell']=mat('shell','#4a5168'); return g
 def fuse(g,pts,r=.075,seed=3,big=1.0):
     """a twisted rope with a spitting end"""
     P=spline(pts,60); O=[]

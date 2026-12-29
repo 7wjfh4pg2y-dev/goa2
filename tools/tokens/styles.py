@@ -86,7 +86,7 @@ def manga():
     fire=(fm>0)|M('lens','pupil','furn'); dens=np.where(tone<.12,-.05,np.where(tone<.55,-.40-(tone-.12)*1.3,-1.12-(tone-.55)*2.6)); dens=blur(dens,2*S)
     hat=st(dens-h,-.10,.18)*(~fire)*(al>.5)*(1-(SC!='crest')*(.62*M('horn','gold','tooth')+.35*(M('horn')&(yy>H*.6))))
     if SC[0]=='t': hat=hat*(1-M('plate','rust','wood')*st(tone,.10,.45)*.93)*(1-.6*M('steel'))
-    hat=hat*(1-.75*M('paint'))
+    hat=hat*(1-.85*M('paint','shade'))
     # flat anime colour, two tones + deep blacks
     hv=cv2.cvtColor(alb,cv2.COLOR_RGB2HSV)
     def sh(ds,dv,mx,t): q=hv.copy(); q[...,1]=np.clip(q[...,1]*ds,0,1); q[...,2]=np.clip(q[...,2]*dv,0,1); a=cv2.cvtColor(q,cv2.COLOR_HSV2RGB); return a*(1-mx)+hx(t)*mx
