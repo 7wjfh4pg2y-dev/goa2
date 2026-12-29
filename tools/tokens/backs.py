@@ -271,8 +271,89 @@ def heaps(rgb):
         b.hatch(m*st(dep,.12,.42)*.62,-24,INK,.030,.30,.75,1); b.mix(b.edge(m,.0095,.6),INK)
     drift([(-1.4,.18),(-1.0,.24),(-.78,.26),(-.55,.42),(-.36,.62),(-.2,.70),(.2,.74)],3,1); drift([(-.2,.76),(.2,.70),(.36,.58),(.54,.38),(.74,.24),(1.0,.22),(1.4,.16)],5,1)
     drift([(-1.4,.40),(-1.0,.44),(-.74,.48),(-.50,.60),(-.26,.70),(-.02,.67),(.24,.71),(.46,.60),(.70,.46),(.95,.42),(1.4,.38)],8); return b.c
+def xta(W):   # the desert after a battle: hard ochre bands, smoke trails coming down
+    b=B(W,51,'#f3b04a'); f=b.y+.03*b.n(.2,.8)
+    for y,co in ((-.62,'#f7c25e'),(-.30,'#fbd57c'),(-.02,'#ffe6a4')): b.mix(b.soft(f-y),co)
+    r=np.random.RandomState(3)
+    for x0,x1,w in ((-.95,-.45,.085),(-.35,.05,.065),(.55,.98,.075)):   # falling trails
+        t=np.clip((b.y+1.2)/1.15,0,1); cx=x0+(x1-x0)*t**.8; wd=w*(1.25-t)*(1+.35*b.n(.05)); m=b.soft(wd-np.abs(b.x-cx))*(b.y<-.05); b.shape(m,'#8a5a4a',.008); b.mix(m*b.soft(cx-b.x+.01-wd*.2),'#6a3c3c'); 
+    for i,(y,co,sh,pk) in enumerate(((.10,'#d98a3a','#b0642a',[(-.8,.18,.5),(.5,.22,.6)]),(.34,'#b8622c','#8a4222',[(.9,.2,.5),(-.3,.14,.5)]),(.60,'#8a4224','#5e2a1c',[(-.9,.12,.5)]))):
+        m=b.poly(ridge(b,y,.05,.4,70+i,peaks=pk)); b.shape(m,co,.010); g_=(b.y-y)/.055+1.2*np.sin(b.x*3+i)+.5*b.n(.2); b.mix((1-st(np.abs(g_%1-.5),.06,.14))*m*st(b.y-y,.0,.05),sh,.8)
+    b.fr('#3a1410',.85,1.35,.55); return b.c
+def xtb(W):   # searchlights sweeping a purple night
+    b=B(W,52,'#241046'); b.mix(b.soft(b.y+.2+.05*b.n(.2,.8)),'#321660'); b.dots(st(b.y,.3,-1.0)*.42,'#140830',.036)
+    for a,w,co in ((-58,.10,'#6a3a8e'),(58,.10,'#6a3a8e'),(-30,.13,'#a8662e'),(31,.13,'#a8662e'),(0,.17,'#f0b43a')):
+        t=np.radians(a); u=b.x*np.sin(t)-(b.y-.75)*np.cos(t); v=b.x*np.cos(t)+(b.y-.75)*np.sin(t); m=b.soft(.05+u*w-np.abs(v))*(u>0); b.mix(m,co); b.mix(b.soft(.02+u*w*.55-np.abs(v))*(u>0),'#ffe27a' if a==0 else '#d8923a' if abs(a)<40 else '#8a4e9a')
+    r=np.random.RandomState(5)
+    for k in range(60): x,y=r.uniform(-1.1,1.1),r.uniform(-1.1,.5); q=.006+.012*r.rand()**2; b.mix(b.soft(q-np.abs(b.x-x)-np.abs(b.y-y)*.7),'#ffe9a0')
+    b.fr('#0c0420',.85,1.35,.55); return b.c
+def xtc(W):   # a hot blue sky with the smoke of three fires in it
+    b=B(W,53,'#2f8fd0'); f=b.y+.02*b.n(.2,.8)
+    for y,co in ((-.60,'#4aa6de'),(-.25,'#74c0e8'),(.08,'#a8dcf2')): b.mix(b.soft(f-y),co)
+    b.dots(st(b.y,-.1,-1.1)*.40,'#1f6fb0',.036)
+    for x0,sw,w in ((-.78,.30,.12),(.80,-.26,.13)):
+        t=np.clip((.6-b.y)/1.7,0,1); cx=x0+sw*t+.07*np.sin(b.y*7+x0*5); wd=w*(.35+1.25*t)*(1+.14*np.sin(b.y*19+x0*9)+.10*b.n(.05)); m=b.soft(wd-np.abs(b.x-cx)); b.shape(m,'#3a3450',.012); b.mix(m*b.soft(cx-b.x-wd*.10+.02*b.n(.05)),'#5e5470'); b.mix(m*b.soft(cx-b.x-wd*.60+.02*b.n(.05)),'#8e8298')
+    m=b.poly(ridge(b,.46,.05,.4,81,peaks=[(-.6,.14,.5),(.7,.16,.5)])); b.shape(m,'#e0a040',.010)
+    b.fr('#0c2a50',.85,1.35,.5); return b.c
+xtd=xte=xtf=xtc
+def xtg(W):   # flat: three skies, two smokes, one dune
+    b=B(W,61,'#2c86c8')
+    for y,co in ((-.42,'#4fa8de'),(.02,'#86caec')): b.mix(b.soft(b.y-y-.03*np.sin(b.x*2)),co)
+    for x0,sw,w in ((-.78,.30,.12),(.80,-.26,.13)):
+        t=np.clip((.6-b.y)/1.7,0,1); cx=x0+sw*t+.07*np.sin(b.y*6+x0*5); wd=w*(.35+1.25*t)*(1+.10*np.sin(b.y*15+x0*9)); m=b.soft(wd-np.abs(b.x-cx)); b.mix(m,'#5a5078'); b.mix(m*b.soft(cx-b.x+wd*.15),'#7d739c')
+    b.mix(b.soft(b.y-.46+.06*np.sin(b.x*3+1)),'#f0b048'); b.mix(b.soft(b.y-.66+.05*np.sin(b.x*4)),'#d8923a'); return b.c
+def pyre(b,cols,seed,glow=1):
+    """boiling smoke: billows on billows on billows, folded by turbulence, lit from the upper left, fire under it"""
+    r=np.random.RandomState(seed); W=b.W; h=b.h; Z=np.full((W,W),-9.,np.float32); I=np.zeros((W,W),np.int32); C0=np.zeros((W,W),np.float32); cnt=[0]
+    wx=.012*b.n(.11)+.0045*b.n(.030)+.0016*b.n(.010); wy=.012*b.n(.11)+.0045*b.n(.030)+.0016*b.n(.010); X,Y=b.x+wx,b.y+wy
+    def ball(x,y,z,q,big):
+        cnt[0]+=1; p=q+.11; x0,x1=[int(np.clip((v)*h+W/2,0,W)) for v in(x-p,x+p)]; y0,y1=[int(np.clip((v)*h+W/2,0,W)) for v in(y-p,y+p)]
+        if x1-x0<2 or y1-y0<2: return
+        s=np.s_[y0:y1,x0:x1]; d2=(X[s]-x)**2+(Y[s]-y)**2; k=q*q-d2; zz=np.where(k>0,z+np.sqrt(np.maximum(k,0)),-9); m=zz>Z[s]; Z[s]=np.where(m,zz,Z[s]); I[s]=np.where(m,cnt[0],I[s]); C0[s]=np.where(m,big,C0[s])
+    for ci,(x0,y0,x1,y1,w0,w1) in enumerate(cols):
+        n=24
+        for k in range(n):
+            t=k/(n-1); wd=w0+(w1-w0)*t**1.1; cx=x0+(x1-x0)*t**1.25+.05*np.sin(t*9+ci*2); cy=y0+(y1-y0)*t
+            for _ in range(2):
+                q=wd*r.uniform(.36,.56); bx,by,bz=cx+r.uniform(-.5,.5)*wd,cy+r.uniform(-.05,.05),r.uniform(-.06,.10); big=cnt[0]+1; ball(bx,by,bz,q,big)
+                for _ in range(9):    # shoulders of the billow, thrown up and outward
+                    a=r.uniform(0,6.283); e=r.uniform(.45,1.02); q2=q*r.uniform(.34,.58); mx_,my_=bx+np.cos(a)*q*e,by+np.sin(a)*q*e-q*.10; mz=bz+q*np.sqrt(max(0,1-min(1,e*e)))*.96; ball(mx_,my_,mz,q2,big)
+                    for _ in range(6): a2=r.uniform(0,6.283); e2=r.uniform(.5,1.05); q3=q2*r.uniform(.30,.52); ball(mx_+np.cos(a2)*q2*e2,my_+np.sin(a2)*q2*e2,mz+q2*np.sqrt(max(0,1-min(1,e2*e2)))*.96,q3,big)
+    on=Z>-5; Zf=np.where(on,Z,0).astype(np.float32); w_=on.astype(np.float32); bl=lambda s_:cv2.GaussianBlur(Zf,(0,0),s_*h)/np.maximum(cv2.GaussianBlur(w_,(0,0),s_*h),1e-3)
+    def lit(s_): g=bl(s_); gy,gx=np.gradient(g*h); nz=1/np.sqrt(gx*gx+gy*gy+1); return np.clip((.58*gx+.66*gy)*nz+.42*nz,-1,1)          # light from the upper left
+    fine=lit(.0016); mid=lit(.014); wide=lit(.05); ao=np.clip((bl(.045)-Zf)/.055,0,1); L=.34*fine+.36*mid+.34*wide-.42*ao-.03
+    A=cv2.GaussianBlur(w_,(0,0),1.0); P=('#0d0a18','#221d36','#3b3553','#5d5579','#8b82a6','#c9c1d8'); lv=(-.02,.17,.36,.55,.73); c=np.zeros((W,W,3),np.float32)+hx(P[0])
+    for t_,co in zip(lv,P[1:]): q=st(L+.018*b.n(.012),t_-.012,t_+.012)[...,None]; c=c*(1-q)+hx(co)*q
+    if glow:   # firelight from below, caught on whatever faces down
+        gy=np.gradient(bl(.006)*h,axis=0); dn=np.clip(-gy*1.1,0,1); hot=np.clip((b.y+.56+.05*b.n(.10))/.74,0,1)**1.4*(.25+.75*dn)*np.clip(1.25-ao*.5,0,1)
+        for t_,co in ((.16,'#5a1c26'),(.30,'#a8381e'),(.46,'#ee7a22'),(.64,'#ffc850')): q=st(hot,t_-.015,t_+.015)[...,None]; c=c*(1-q)+hx(co)*q
+    else: hot=0*L
+    # pen: folds where one billow lies over another, heavier the deeper the step; strokes laid across the half-tones
+    M=lambda f_,s_:np.maximum(np.abs(f_-np.roll(f_,s_,0)),np.abs(f_-np.roll(f_,s_,1))); s1=max(1,int(.0022*h)); step=M(Zf,s1); ed=(M(I.astype(np.float32),1)>0); dz=cv2.dilate((ed&(step>.012)).astype(np.uint8),np.ones((2,2),np.uint8)); hv=cv2.dilate((ed&(step>.045)).astype(np.uint8),cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(max(3,int(.0065*h))|1,)*2)); pen=np.maximum(cv2.GaussianBlur(dz.astype(np.float32),(0,0),.7)*.9,cv2.GaussianBlur(hv.astype(np.float32),(0,0),.8))
+    gx_=np.gradient(bl(.012)*h,axis=1); gy_=np.gradient(bl(.012)*h,axis=0)
+    def strokes(ang,gap,w): a=np.radians(ang); u=(b.x*-np.sin(a)+b.y*np.cos(a))/gap+1.5*(Zf*0+bl(.02))/.05*.5; return 1-st(np.abs(u%1-.5)-w,-.05,.05)
+    pen=np.maximum(pen,strokes(-40,.0115,np.clip(.34-1.0*L,0,.26))*(L<.34)*(hot<.16)*.9); pen=np.maximum(pen,strokes(38,.0125,np.clip(.16-1.0*L,0,.24))*(L<.13)*(hot<.16)*.9)
+    pen=np.clip(pen,0,1)[...,None]; c=c*(1-pen)+INK*pen
+    a=A[...,None]; b.c=b.c*(1-a)+c*a; b.mix(b.edge(w_,.0065,.6),INK)
+    # shreds torn off the edges
+    for k in range(26):
+        ci=r.randint(len(cols)); x0,y0,x1,y1,w0,w1=cols[ci]; t=r.uniform(.15,.8); wd=w0+(w1-w0)*t**1.1; sd=r.choice((-1,1)); x=x0+(x1-x0)*t**1.25+sd*wd*r.uniform(.62,.85); y=y0+(y1-y0)*t; q=r.uniform(.008,.022); m=b.soft(q-np.hypot((X-x)*.7,(Y-y)*1.2)); b.shape(m,P[1+k%3],.004)
+def xth(W):   # the same sky under a fine pen: engraved smoke, focus lines, birds going round
+    b=B(W,62,'#1c5fa6'); f=b.y+.03*b.n(.12,.6)
+    for y,co in ((-.66,'#2f7fc4'),(-.34,'#58a8de'),(-.04,'#94cdee'),(.20,'#d4ecf6')): b.mix(b.soft(f-y),co)
+    N_=b.n(.02); sl=lambda q:np.roll(N_,(int(q*131)%b.W,int(q*77)%b.W),(0,1)); r=np.random.RandomState(6); an=np.arctan2(b.y+.10,b.x); rd=np.hypot(b.x,b.y+.10); k=260; ai=(an+np.pi)/(2*np.pi)*k; i_=np.floor(ai).astype(int)%k; r0=.62+.42*r.rand(k); w_=(.06+.26*r.rand(k))[i_]*np.clip((rd-r0[i_])/.5,0,1); b.mix((np.abs(ai%1-.5)<w_)*(r.rand(k)[i_]<.7)*1.,'#0e2c5c',.9)
+    # cloud banks
+    for x,y,s_ in ((-.70,.18,.26),(.72,.12,.28),(-.30,.30,.2),(.34,.28,.2)):
+        m=np.zeros_like(b.x); li=np.zeros_like(b.x)
+        for q in range(9): a=r.rand()*6.28; z=s_*(.30+.32*r.rand()); cx,cy=x+np.cos(a)*s_*.8,y+np.sin(a)*s_*.30; h=z-np.hypot(b.x-cx,b.y-cy)+.004*sl(q); m=np.maximum(m,b.soft(h)); li=np.maximum(li,b.soft(h)*b.soft(-(b.x-cx)*.5-(b.y-cy)*.85-z*.05))
+        b.shape(m,'#9fc4e4',.006); b.mix(m*li,'#f6fbff'); b.hatch(m*(1-li)*.7,-38,hx('#1c3f74'),.020,.34,.9,1)
+    pyre(b,((-.60,.52,-.86,-1.30,.150,.62),(.66,.48,.80,-1.30,.150,.62)),17)
+    for x,y,s_ in ((-.40,-.62,.055),(.50,-.70,.045),(.34,-.40,.035),(-.55,-.30,.035)): m=np.maximum(b.poly([(x-s_*1.6,y-s_*.5),(x-s_*.5,y-s_*.55),(x,y),(x-s_*.4,y-s_*.22)]),b.poly([(x+s_*1.6,y-s_*.6),(x+s_*.5,y-s_*.55),(x,y),(x+s_*.4,y-s_*.2)])); b.mix(m,INK)
+    m=b.poly(ridge(b,.44,.05,.45,81,peaks=[(-.6,.14,.5),(.7,.16,.5)])); b.shape(m,'#d8903a',.009); g_=(b.y-.44)/.030+1.6*np.sin(b.x*3.1)+.8*b.n(.10,.3); b.mix((1-st(np.abs(g_%1-.5),.05,.13))*m,'#6e3a1c',.95); b.hatch(m*st(b.x,-.2,1.2)*.8,52,INK,.022,.34,.9,1)
+    for k in range(70): x,y=r.uniform(-1.1,1.1,2); q=.004+.012*r.rand()**2; b.mix(b.soft(q-np.abs(b.x-x)-np.abs(b.y-y)*.7),'#ffb84a' if k%3 else '#ffffff')
+    b.fr('#060818',.80,1.3,.6); return b.c
 if __name__=='__main__':
     for s in sys.argv[1:] or 'mside twhole msign xdeath xsmoke xr x8 xz6'.split():
         d=np.load(f'cut-{s}.npz'); f=d['b'].astype(np.float32)/65535; a=(d['a'].astype(np.float32)/65535)[...,None]
         if os.environ.get('HALF'): f=cv2.resize(f,None,fx=.5,fy=.5,interpolation=cv2.INTER_AREA); a=cv2.resize(a,None,fx=.5,fy=.5,interpolation=cv2.INTER_AREA)[...,None]
-        g=globals()[s](a.shape[0]); W=a.shape[0]; n_,L_,S_,_c=cv2.connectedComponentsWithStats((a[...,0]<.5).astype(np.uint8)); pin=(S_[L_,4]<1500*(W/1500)**2)&(L_>0); g=np.where(pin[...,None],INK,g); e=cv2.distanceTransform((a[...,0]<.5).astype(np.uint8),cv2.DIST_L2,5)*1500/W; k=((1-st(e,4.6,6.2))*~pin)[...,None]; g=g*(1-k)+k; o=np.clip(over(f+g*(1-a),s),0,1); Image.fromarray((o*255+.5).astype(np.uint8)).save(f'full-new-{s}.png')
+        W=a.shape[0]; g=np.load(f'bg-{s}.npy') if os.path.exists(f'bg-{s}.npy') and np.load(f'bg-{s}.npy',mmap_mode='r').shape[0]==W and os.environ.get('BGC') else globals()[s](W); n_,L_,S_,_c=cv2.connectedComponentsWithStats((a[...,0]<.5).astype(np.uint8)); pin=(S_[L_,4]<1500*(W/1500)**2)&(L_>0); g=np.where(pin[...,None],INK,g); e=cv2.distanceTransform((a[...,0]<.5).astype(np.uint8),cv2.DIST_L2,5)*1500/W; k=((1-st(e,4.6,6.2))*~pin)[...,None]; g=g*(1-k)+k; o=np.clip(over(f+g*(1-a),s),0,1); Image.fromarray((o*255+.5).astype(np.uint8)).save(f'full-new-{s}.png')
