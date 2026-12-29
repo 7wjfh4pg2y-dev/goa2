@@ -106,6 +106,13 @@
 	const darkHex = (h: string) => { const m = /^#?([0-9a-f]{6})$/i.exec(h ?? ''); if (!m) return false; const n = parseInt(m[1], 16); return 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255) < 60 }
 	const best = (c: MatchCard) => Math.max(0, ...[...c.orange, ...c.blue].map(mvpScore).filter(Number.isFinite))
 	/** a player's impact = their MVP score as a share of the game's best (a short stub, never nothing, for a score at or below 0) */
+	// the four scores stand in the same columns on every row (and every card): kills / defeats / minions are sized for one
+	// digit and gold for two; a card with a longer number widens that column for all its rows
+	const scoreCols = (c: MatchCard) => {
+		const all = [...c.orange, ...c.blue]
+		const w = (v: (p: CardPlayer) => number | null | undefined, least: number) => `calc(17px + ${(Math.max(least, ...all.map((p) => String(v(p) ?? '').length)) * 0.74).toFixed(2)}em)`
+		return [w((p) => p.kills, 1), w((p) => p.deaths, 1), w((p) => p.minions, 1), w((p) => p.coins, 2)].join(' ')
+	}
 	const impact = (c: MatchCard, p: CardPlayer) => { const b = best(c), s = mvpScore(p); return b > 0 && Number.isFinite(s) ? Math.min(1, Math.max(0.06, s / b)) : 0 }
 	const impactText = (c: MatchCard, p: CardPlayer) => { const b = best(c), s = mvpScore(p); return b > 0 && Number.isFinite(s) ? `Impact: ${Math.max(0, Math.round((s / b) * 100))}% of the MVP's score` : '' }
 </script>
@@ -197,7 +204,7 @@
 										<span class="bt"><b class="wl"><img src={emblemUrl(c.winner)} alt="" />{TEAM[c.winner]} win</b><small>{WIN_LABEL[c.type]}{c.rounds ? ` · round ${c.rounds}` : ''} · {c.table ? 'Table game' : c.map}</small></span>
 										<span class="size bsz">{c.side} v {c.side}</span>
 									</div>
-									<div class="teams">
+									<div class="teams" style:--cols={scoreCols(c)}>
 										{#each sides(c) as { team, ps }}
 											<div class="tm {team}" class:won={c.winner === team}>
 												<span class="cap"><span>{TEAM[team]}</span>{#if c.winner === team}<span class="wtag">Victory</span>{/if}</span>
@@ -371,7 +378,7 @@
 	.nm { display: grid; line-height: 1.1; }
 	.who { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.nm small { color: var(--ink2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-	.st { display: flex; gap: 4px; font-variant-numeric: tabular-nums; }
+	.st { display: grid; grid-template-columns: var(--cols); font-size: 12px; column-gap: 5px; font-variant-numeric: tabular-nums; }
 	.st i { font-style: normal; display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: var(--ink); min-width: 0; }
 	.st :global(.stk) { width: 15px; height: 15px; }
 	.st :global(.mm) { width: 15px; height: 15px; }
