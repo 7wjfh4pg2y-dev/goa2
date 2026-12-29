@@ -9,7 +9,7 @@
 	// counter-rotated by the board's rotation; `rot` turns just the frame back.) The painted
 	// art is a flat-topped hex of its own, so it is drawn a little larger and clipped to the frame.
 	import { tokenImg, isMarkerArt } from './tokenArt';
-	import { COMP_ART, COMP_HALF, MINE_BACK } from './compArt';
+	import { COMP_ART, COMP_HALF, MINE_BACK, TOKEN_ART } from './compArt';
 	export let x = 0;
 	export let y = 0;
 	/** the map's hex size (centre → corner); the token is sized from it */
@@ -46,7 +46,7 @@
 	$: band = color ?? TEAM[team] ?? '#9aa4b2';
 	$: edge = sel ? '#fde047' : '#0d1118';
 	$: img = tokenImg(token) ?? sym;
-	$: comp = mine === 'down' ? MINE_BACK : letter ? COMP_ART[letter] : undefined;
+	$: comp = mine === 'down' ? MINE_BACK : letter ? COMP_ART[letter] : token ? TOKEN_ART[token] : undefined;
 	$: ch = size * FACE * COMP_HALF;
 	$: round = !letter && mine !== 'down' && isMarkerArt(token);
 </script>

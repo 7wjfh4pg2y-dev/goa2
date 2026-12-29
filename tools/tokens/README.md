@@ -8,5 +8,5 @@ A piece is sculpted in Blender, then drawn in 2D from the sculpt's layers (colou
 
 - `lib.py` sculpting + render helpers · `model.py` Pyro's parts · `tur.py` the Turret's parts · `s_*.py` one scene each
 - `ink.py` the plain inked look · `styles.py` manga and stained glass (backgrounds per scene in `PAL`) · `comp*.py` the hex frame for previews
-- In the game: crop the middle 140/176 of the picture, 480 px webp, into `src/lib/images/companions/`, and list it in `src/lib/board/compArt.ts`.
-- Chosen: Pyro = manga `mside`; the Turret = manga `twhole`; Min's face-down mine = manga `msign` with `SKULL=A` (the default; B howler, C troublemaker; the painted cloud is `decal.py`).
+- In the game: crop the middle 140/176 of the picture, 480 px webp, into `src/lib/images/companions/`, and list it in `src/lib/board/compArt.ts` (`COMP_ART` by letter, `TOKEN_ART` by token name).
+- Chosen: Pyro = manga `mside`; the Turret = manga `twhole`; the Blast = manga `marm`, the Dud = manga `mfizz`; Min's face-down mine = manga `msign` with `SKULL=A` (the default; B howler, C troublemaker; the painted cloud is `decal.py`).
