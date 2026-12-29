@@ -5,6 +5,7 @@ import pyro from '../images/companions/pyro.webp'
 import barrier from '../images/companions/barrier.webp'
 import blast from '../images/companions/blast.webp'
 import dud from '../images/companions/dud.webp'
+import familiar from '../images/companions/familiar.webp'
 import grenade from '../images/companions/grenade.webp'
 import smoke from '../images/companions/smoke_bomb.webp'
 import ice from '../images/companions/ice.webp'
@@ -16,7 +17,7 @@ import turret from '../images/companions/turret.webp'
 
 export const COMP_ART: Record<string, string | undefined> = { P: pyro, T: turret }
 /** tokens redrawn in the same style, by the token's name (the others keep their painted art, tokenArt) */
-export const TOKEN_ART: Record<string, string | undefined> = { token_barrier: barrier, token_blast: blast, token_dud: dud, token_grenade: grenade, token_smoke_bomb: smoke, token_tree: tree, token_rock: rock, token_ice: ice, token_totem: totem }
+export const TOKEN_ART: Record<string, string | undefined> = { token_barrier: barrier, token_blast: blast, token_dud: dud, token_grenade: grenade, token_smoke_bomb: smoke, token_tree: tree, token_rock: rock, token_ice: ice, token_totem: totem, token_familiar: familiar }
 /** the back of Min's mines: the same picture for a Blast and a Dud */
 export const MINE_BACK = mine
 export const COMP_HALF = 70 / 68
