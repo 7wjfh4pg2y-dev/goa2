@@ -4,12 +4,14 @@
 import pyro from '../images/companions/pyro.webp'
 import blast from '../images/companions/blast.webp'
 import dud from '../images/companions/dud.webp'
+import grenade from '../images/companions/grenade.webp'
+import smoke from '../images/companions/smoke_bomb.webp'
 import mine from '../images/companions/mine.webp'
 import turret from '../images/companions/turret.webp'
 
 export const COMP_ART: Record<string, string | undefined> = { P: pyro, T: turret }
 /** tokens redrawn in the same style, by the token's name (the others keep their painted art, tokenArt) */
-export const TOKEN_ART: Record<string, string | undefined> = { token_blast: blast, token_dud: dud }
+export const TOKEN_ART: Record<string, string | undefined> = { token_blast: blast, token_dud: dud, token_grenade: grenade, token_smoke_bomb: smoke }
 /** the back of Min's mines: the same picture for a Blast and a Dud */
 export const MINE_BACK = mine
 export const COMP_HALF = 70 / 68

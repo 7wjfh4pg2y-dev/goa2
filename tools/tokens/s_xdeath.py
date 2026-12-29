@@ -23,7 +23,7 @@ def go(g):
     # spikes, each in a bolted socket
     for az,el,l in ((-172,8,.50),(-8,8,.50),(-160,46,.46),(-20,46,.46),(-158,-34,.40),(-22,-34,.40),(-128,58,.36),(-52,58,.36),(180,30,.4),(0,30,.4)):
         a,t=math.radians(az),math.radians(el); d=V((math.cos(a)*math.cos(t),math.sin(a)*math.cos(t),math.sin(t))); O.append(lathe('sock',[(-.03,.19),(.05,.19),(.09,.13)],g['iron'],8,.5,along(d*.97,d))); O.append(cone('spike',d*1.02,d,l*.9,.125,g['steel'],n=16,seg=16))
-    O+=collar(g,(0,.0,.95),(0,0,1),.34)+fuse(g,[(0,0,1.34),(.10,-.05,1.44),(.30,-.15,1.42),(.46,-.25,1.30)],.075,5,.95)
-    group(O,M.Translation((0,0,.42))@M.Rotation(math.radians(8),4,'Y')@M.Rotation(math.radians(-15),4,'X')@M.Rotation(math.radians(-17),4,'Z'))
+    O+=collar(g,(0,.0,.95),(0,0,1),.34)+fuse(g,[(0,0,1.32),(.02,-.02,1.52),(.20,-.08,1.68),(.42,-.14,1.62),(.55,-.20,1.45),(.62,-.26,1.32)],.085,8,.85)
+    group(O,M.Translation((0,0,.42))@M.Rotation(math.radians(-7),4,'Y')@M.Rotation(math.radians(-15),4,'X')@M.Rotation(math.radians(-17),4,'Z'))
     ground(g); chunks(g,5,18,lambda i:((-1 if i%2 else 1)*random.uniform(1.0,1.7),random.uniform(-.9,.4),random.uniform(-.55,1.5)),g['dirt'],(.04,.13))
-    camera((0,-7.8,2.6),(0,0,.46),(0,0,1),4.12)
+    camera((0,-7.8,2.6),(.04,0,.62),(0,0,1),4.42)
