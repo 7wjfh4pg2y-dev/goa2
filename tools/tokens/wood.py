@@ -27,11 +27,11 @@ def wood(g,limbs,mt,vox=.017,ridges=9,deep=.30,twist=2.2,name='wood',smooth=1,se
     o=mesh(name,vs,fs,g[mt],True); m=o.modifiers.new('r','REMESH'); m.mode='VOXEL'; m.voxel_size=vox; m.use_smooth_shade=True
     if smooth: s=o.modifiers.new('s','SMOOTH'); s.iterations=smooth; s.factor=.5
     return o
-def leaves(g,C,seed,mt,ll=.17,den=230,droop=.5,wind=(0,0,0),name='leaf'):
+def leaves(g,C,seed,mt,ll=.17,den=230,droop=.5,wind=(0,0,0),name='leaf',core=.80):
     """one crown out of many heads [(centre, radius)]: single body, leaf edges only where they show"""
     random.seed(seed); v=[];f=[]; W=V(wind); ga=math.pi*(3-math.sqrt(5)); u_,q_=UV_,UF_
     for c,r in C:
-        c=V(c); k=len(v); v+=[V(p)*r*.80+c for p in u_]; f+=[tuple(int(i)+k for i in q) for q in q_]; n=int(den*(r/.4)**2)
+        c=V(c); k=len(v); v+=[V(p)*r*core+c for p in u_]; f+=[tuple(int(i)+k for i in q) for q in q_]; n=int(den*(r/.4)**2)
         for i in range(n):
             z=1-2*(i+.5)/n; q=math.sqrt(1-z*z); t=ga*i+random.uniform(-.5,.5); u=V((q*math.cos(t),q*math.sin(t),z))
             if u.y>.35: continue

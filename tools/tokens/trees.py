@@ -12,11 +12,11 @@ def frond(g,b,out,L,h,dr,seed,mt,n=17,ln=.46):
         for k in (1,-1):
             d=(s*k*.85+T*(.45+.7*t)+V((0,0,-.42))).normalized(); e=T*w; j=len(v); v+=[p-e,p+e,p+d*l*.55+e*1.25,p+d*l,p+d*l*.55-e*1.25,p+d*l*.5+up*w*.7]; q+=[(j,j+5,j+4),(j,j+1,j+5),(j+1,j+2,j+5),(j+5,j+2,j+3),(j+5,j+3,j+4)]
     mesh('frond',v,q,g[mt]); tube('rib',[f(k/6) for k in range(7)],[.045,.034,.012],g['leafc'],n=30,seg=8)
-def blade(g,b,d,L,w,droop,mt,nrm=(0,-1,.4),n=9):
+def blade(g,b,d,L,w,droop,mt,nrm=(0,-1,.4),n=9,pt=.9):
     """one broad leaf, folded along its rib, tip hanging"""
     b=V(b); d=V(d).normalized(); N=V(nrm); s=d.cross(N).normalized(); up=s.cross(d).normalized(); v=[];f=[]
     for i in range(n+1):
-        t=i/n; p=b+d*L*t+V((0,0,-droop*L*t*t)); ww=w*math.sin(math.pi*min(1,t**.75))**.9+.002; v+=[p+s*ww+up*ww*.35,p,p-s*ww+up*ww*.35]
+        t=i/n; p=b+d*L*t+V((0,0,-droop*L*t*t)); ww=w*math.sin(math.pi*min(1,t**.75))**pt+.002; v+=[p+s*ww+up*ww*.35,p,p-s*ww+up*ww*.35]
         if i: k=3*i; f+=[(k-3,k-2,k+1,k),(k-2,k-1,k+2,k+1)]
     return mesh('blade',v,f,g[mt])
 def coil(g,pts,c,r,a0,tw,w,mt,n=22,y=0):
