@@ -216,7 +216,7 @@
 															<i title="Kills"><StatToken kind="kill" size={16} />{p.kills ?? '–'}</i>
 															<i class="dd" title="Defeats"><StatToken kind="death" size={16} />{p.deaths ?? '–'}</i>
 															<i title="Minions"><MinionMark size={16} />{p.minions ?? '–'}</i>
-															<i class="gd" title="Gold"><StatToken kind="gold" size={16} />{p.coins ?? '–'}</i>
+															<i class="gd" title="Gold"><StatToken kind="gold" size={16} /><span>{#if p.coins != null && p.coins >= 0 && p.coins < 10}<span class="z0" aria-hidden="true">0</span>{/if}{p.coins ?? '–'}</span></i>
 														</span>
 														<span class="imp"></span>{/if}
 													</div>
@@ -383,6 +383,7 @@
 	.st :global(.stk) { width: 15px; height: 15px; }
 	.st :global(.mm) { width: 15px; height: 15px; }
 	.st .gd { color: #ffe39a; }
+	.st .z0 { opacity: 0.45; }
 	.imp { position: absolute; left: 36px; right: 3px; bottom: 0; height: 2px; border-radius: 2px; background: var(--c); transform-origin: left; transform: scaleX(var(--v)); opacity: 0.85; }
 	.mvp { color: #ffd65c; margin-right: 3px; }
 	.pr.star .who { color: var(--hi); }
