@@ -13,7 +13,7 @@ def lathe(name,prof,mt,seg=8,rot=0,mtx=None,cap=True):
     bmesh.ops.recalc_face_normals(bm,faces=bm.faces); o=obj(name,bm,mt,smooth=seg>12)
     if mtx is not None: o.matrix_world=mtx
     return o
-def ball(name,c,r,mt,rot=(0,0,0)): bm=bmesh.new(); ell(bm,c,r,rot,u=20,v=12); return obj(name,bm,mt)
+def ball(name,c,r,mt,rot=(0,0,0)): bm=bmesh.new(); ell(bm,c,r,rot,u=(20 if max(r if hasattr(r,'__len__') else (r,))<.8 else 72),v=(12 if max(r if hasattr(r,'__len__') else (r,))<.8 else 44)); return obj(name,bm,mt)
 def along(p,d,up=(0,0,1)):
     d=V(d).normalized(); q=d.to_track_quat('Z','Y'); return M.Translation(p)@q.to_matrix().to_4x4()
 def gear(name,mtx,r,mt,teeth=12,spokes=5,th=.06):
