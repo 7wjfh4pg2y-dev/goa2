@@ -3,7 +3,7 @@
 A piece is sculpted in Blender, then drawn in 2D from the sculpt's layers (colour, light, normals, depth, ids).
 
     python3.13 -m venv v && v/bin/pip install bpy numpy pillow OpenEXR opencv-python-headless scipy
-    v/bin/python shot.py mside 1600 8      # Pyro's scenes: crest, side, mside (shot2.py: tside, tfront, twhole; shot3.py: mskull, msign, mbomb = Min's face-down mine; shot5.py: marm, mboom = Blast, mdaisy, mfizz = Dud; shot6.py: gdeath, gholy = Grenade, gsmoke, gvanish = Smoke Bomb, all four turned down; ncomet, niron, nserp, nshh turned down too: they left the family; shot7.py: kskull, kpetal = Grenade, kvent, kspill = Smoke Bomb, too plain; shot8.py: xdeath = Grenade, xsmoke = Smoke Bomb, at Pyro's level of detail)
+    v/bin/python shot.py mside 1600 8      # Pyro's scenes: crest, side, mside (shot2.py: tside, tfront, twhole; shot3.py: mskull, msign, mbomb = Min's face-down mine; shot5.py: marm, mboom = Blast, mdaisy, mfizz = Dud; shot6.py: gdeath, gholy = Grenade, gsmoke, gvanish = Smoke Bomb, all four turned down; ncomet, niron, nserp, nshh turned down too: they left the family; shot7.py: kskull, kpetal = Grenade, kvent, kspill = Smoke Bomb, too plain; shot8.py: xdeath = Grenade, xsmoke = Smoke Bomb, at Pyro's level of detail; shot9.py + nat.py: xtree = Tree, xrock = Rock, xice = Ice, then `badge.py` prints the -1 hourglass on it)
     v/bin/python styles.py manga mside     # -> full-manga-mside.png (also: glass crest|side)
 
 - `lib.py` sculpting + render helpers · `model.py` Pyro's parts · `tur.py` the Turret's parts · `s_*.py` one scene each
@@ -12,3 +12,5 @@ A piece is sculpted in Blender, then drawn in 2D from the sculpt's layers (colou
 - `paint2d.py` hand-drawn layers (flames, smoke, cracks, faces) over or behind the sculpt, for the `n…` scenes: faces and smoke look far better drawn than sculpted.
 - In the game: crop the middle 140/176 of the picture, 480 px webp, into `src/lib/images/companions/`, and list it in `src/lib/board/compArt.ts` (`COMP_ART` by letter, `TOKEN_ART` by token name).
 - Chosen: Pyro = manga `mside`; the Turret = manga `twhole`; the Blast = manga `marm`, the Dud = manga `mfizz`, the Grenade = manga `xdeath`, the Smoke Bomb = manga `xsmoke`; Min's face-down mine = manga `msign` with `SKULL=A` (the default; B howler, C troublemaker; the painted cloud is `decal.py`).
+
+- **Material names:** Blender renames a repeated name (`smoke` -> `smoke.001`) and the painter then misses it: give a new material a name `bd.py` / `tur.py` do not use yet.
