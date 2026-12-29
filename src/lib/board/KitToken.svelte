@@ -9,7 +9,7 @@
 	// counter-rotated by the board's rotation; `rot` turns just the frame back.) The painted
 	// art is a flat-topped hex of its own, so it is drawn a little larger and clipped to the frame.
 	import { tokenImg, isMarkerArt } from './tokenArt';
-	import { COMP_ART, COMP_HALF } from './compArt';
+	import { COMP_ART, COMP_HALF, MINE_BACK } from './compArt';
 	export let x = 0;
 	export let y = 0;
 	/** the map's hex size (centre → corner); the token is sized from it */
@@ -21,7 +21,7 @@
 	export let team: string = 'neutral';
 	/** picked up: the edge turns yellow */
 	export let sel = false;
-	/** Min's mines: 'down' = skull side up (what it is stays secret) */
+	/** Min's mines: 'down' = the warning sign up (what it is stays secret) */
 	export let mine: 'down' | 'up' | undefined = undefined;
 	/** the owner's private reminder of which mine this is */
 	export let peek: string | undefined = undefined;
@@ -46,7 +46,7 @@
 	$: band = color ?? TEAM[team] ?? '#9aa4b2';
 	$: edge = sel ? '#fde047' : '#0d1118';
 	$: img = tokenImg(token) ?? sym;
-	$: comp = letter ? COMP_ART[letter] : undefined;
+	$: comp = mine === 'down' ? MINE_BACK : letter ? COMP_ART[letter] : undefined;
 	$: ch = size * FACE * COMP_HALF;
 	$: round = !letter && mine !== 'down' && isMarkerArt(token);
 </script>
@@ -62,13 +62,11 @@
 		<polygon points={hex(x, y, size * 0.8)} fill={edge} stroke={edge} stroke-width={size * 0.03} stroke-linejoin="round" />
 		<polygon points={hex(x, y, size * 0.75)} fill={band} />
 		<polygon points={hex(x, y, size * 0.705)} fill="none" stroke="#fff" stroke-opacity=".26" stroke-width={size * 0.025} stroke-linejoin="round" pointer-events="none" />
-		<polygon points={hex(x, y, size * (FACE + 0.012))} fill={mine === 'down' ? 'none' : '#0d1118'} stroke={mine === 'down' ? '#3a2a12' : 'none'} stroke-opacity=".5" stroke-width={size * 0.035} stroke-linejoin="round" />
+		<polygon points={hex(x, y, size * (FACE + 0.012))} fill="#0d1118" />
 	</g>
 	<clipPath id="kt-{uid}"><polygon points={hex(x, y, size * FACE)} transform={turn} /></clipPath>
 	<!-- what is on it: always upright on screen -->
-	{#if mine === 'down'}
-		<use href="#crest-skull" x={x - size * 0.53} y={y - size * 0.53} width={size * 1.06} height={size * 1.06} pointer-events="none" />
-	{:else if comp}
+	{#if comp}
 		<image href={comp} x={x - ch} y={y - ch} width={ch * 2} height={ch * 2} clip-path="url(#kt-{uid})" pointer-events="none" />
 	{:else if letter === 'T'}
 		<use href="#crest-gun" x={x - size * 0.58} y={y - size * 0.58} width={size * 1.16} height={size * 1.16} pointer-events="none" />
