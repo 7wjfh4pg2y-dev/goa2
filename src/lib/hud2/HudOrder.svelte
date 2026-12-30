@@ -50,7 +50,7 @@
 	}
 	function click(k: number, e: OrderEntry) {
 		if (canPoint && k !== acting) onPoint(k);
-		else if (e.pid === me) onRead(e.pid, e.hero, e.idx);
+		else if (e.pid === me) e.idx >= 0 && onRead(e.pid, e.hero, e.idx);
 		else onNudge(e.pid);
 	}
 	// a reversed turn (the user, 2026-10-20): the banners keep their usual places — highest initiative on the LEFT — and
@@ -77,7 +77,7 @@
 			{#if sep}{#if tied && (tieImg || tieArt)}<img class="ctie" src={tieImg ?? tieArt} alt="Tie" title="A tie: the coin's holders went first, then it flipped" />{:else}<i class="cchev">{reversed ? '‹' : '›'}</i>{/if}{/if}
 			<button class="ce is-{e.team}" class:done={k < acting} class:now={k === acting} on:click={() => click(k, e)} title={tip(k, e)}>
 				<span class="cfc" style="--pc:{e.color}; {e.portrait}"></span>
-				<span class="ch">{e.heroName}</span>{#if runeAt[e.pid]}<RuneMark rune={runeAt[e.pid]} size={14} on fx={false} />{/if}<b class="ci">{e.ini}</b>{#if e.pid === me}<em class="cyou">you</em>{/if}
+				<span class="ch">{e.heroName}</span>{#if runeAt[e.pid]}<RuneMark rune={runeAt[e.pid]} size={14} on fx={false} />{/if}<b class="ci">{e.idx >= 0 ? e.ini : '–'}</b>{#if e.pid === me}<em class="cyou">you</em>{/if}
 			</button>
 		{/each}
 	{/if}
@@ -96,10 +96,10 @@
 			{@const a = act(e)}
 			{#if sep}{#if tied}<img class="tiemark" src={tieImg ?? tieArt} alt="Tie" title="A tie: the coin's holders went first, then it flipped" />{:else}<i class="chev" class:rv={reversed}>{reversed ? '‹' : '›'}</i>{/if}{/if}
 			<button class="ban is-{e.team}" class:done={k < acting} class:now={k === acting} style="--c:{COL[c?.color ?? ''] ?? '#666'}; --art:url({artOf(e.hero, e.idx)})" on:click={() => click(k, e)} title={tip(k, e)}>
-				<span class="bini">{e.ini}</span>
+				<span class="bini">{c ? e.ini : '–'}</span>
 				{#if runeAt[e.pid]}<span class="brune"><RuneMark rune={runeAt[e.pid]} size={20} on fx={false} /></span>{/if}
 				<span class="bbody">
-					<span class="bname">{c?.name ?? ''}</span>
+					<span class="bname">{c?.name ?? 'No card'}</span>
 					<span class="bline">
 						<span class="bwho">{e.heroName}{#if !small}<em class="bpl">{e.player}</em>{/if}</span>
 						{#if a.icon}<span class="bact"><img src={a.icon} alt={a.label} />{#if a.value != null}<b>{a.value}</b>{/if}</span>{#if a.bonus}<span class="bplus">+{a.bonus}</span>{/if}{/if}

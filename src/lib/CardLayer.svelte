@@ -43,7 +43,7 @@
 	import { heroAvatar, heroLogo, heroSplash } from '$lib/heroes';
 	import { detectDuration, endOf, effectLabel, DUR_LABEL, type Effect, type EffectDur } from '$lib/effects';
 	import { HERO_KIT, COMPANIONS, MINES, statusFrom, toggleStatusMarker, tokenName, tokensLeft, type ArmToken } from '$lib/tokens';
-	import { PASS, isHidden, statDeltas, levelOf, levelCost, ultimateIndex, mustLevel, canPick, canAfford, swapSource, twinOf, allowedMoves, type PlayerCardState, type StatKey, type CardZone } from '$lib/cards/cardstate';
+	import { PASS, openSlot, isHidden, statDeltas, levelOf, levelCost, ultimateIndex, mustLevel, canPick, canAfford, swapSource, twinOf, allowedMoves, type PlayerCardState, type StatKey, type CardZone } from '$lib/cards/cardstate';
 	import LevelConfirm from '$lib/LevelConfirm.svelte';
 	import TurnSplash from '$lib/TurnSplash.svelte';
 	import RevealCurtain, { type RevealEntry } from '$lib/RevealCurtain.svelte';
@@ -818,9 +818,10 @@
 	export function showCard(hid: string, idx: number, pid?: string, list?: ExCard[]) { examine = { hid, idx, pid, list }; }
 	// the phone's turn order (top bar): every card in play this turn, in order, opened at the one acting
 	export function showOrder() {
-		if (!h2order.length) return;
-		const list = h2order.map((e) => ({ hid: e.hero, idx: e.idx, pid: e.pid }));
-		const at = list[Math.min(Math.max(0, actAt), list.length - 1)];
+		const shown = h2order.filter((e) => e.idx >= 0); // (not a gap left by a retrieved card)
+		if (!shown.length) return;
+		const list = shown.map((e) => ({ hid: e.hero, idx: e.idx, pid: e.pid }));
+		const at = list.find((e) => e.pid === h2order[Math.max(0, actAt)]?.pid) ?? list[list.length - 1];
 		examine = { hid: at.hid, idx: at.idx, pid: at.pid, list };
 	}
 	// phone top bar: the Ultimate button opens the unlock confirmation once it's affordable
@@ -1195,12 +1196,21 @@
 	let armed: number | null = null;
 	// what the armed card is for: commit (a click on a hand card, or Commit in its preview) or discard (Discard in the
 	// preview — the ring then asks to confirm: "Discard <card>")
-	let armedKind: 'commit' | 'discard' = 'commit';
-	$: if (armed != null && (!mine || !mine.hand.includes(armed) || (armedKind === 'commit' && !canCommit))) armed = null;
-	function armFor(kind: 'commit' | 'discard', idx: number) { armed = idx; armedKind = kind; selected = null; playedArm = null; orderArm = null; }
+	let armedKind: 'commit' | 'discard' | 'place' = 'commit';
+	// a card you retrieved left a gap in your turn slots: another hand card may take it, this turn only (× = leave it)
+	$: gap = mine && revealed && !battlePhase ? openSlot(mine, turnIdx) : null;
+	$: gapKey = gap != null ? `${$ms.round}-${$ms.turn}-${gap}-${mine?.open?.[gap]}` : '';
+	let gapNo = '';
+	$: canPlace = gap != null && !!mine?.hand.length;
+	$: placing_ = canPlace && gapNo !== gapKey && !myAttack && !myForced; // hand taps pick the card for it
+	function skipGap() { gapNo = gapKey; }
+	function placeTake(idx: number) { if (!placing_ || (armed === idx && armedKind === 'place')) return false; armFor('place', idx); return true; }
+	$: if (armed != null && (!mine || !mine.hand.includes(armed) || (armedKind === 'commit' && !canCommit) || (armedKind === 'place' && !canPlace))) armed = null;
+	function armFor(kind: 'commit' | 'discard' | 'place', idx: number) { armed = idx; armedKind = kind; selected = null; playedArm = null; orderArm = null; }
 	// Takahide's swap offer catches a hand pick from any hand style (fan, banners, the docked rack): true = taken
 	function mateTake(idx: number) {
 		if (em2Take(idx)) return true;
+		if (placeTake(idx)) return true;
 		if (!mateOff || (powerArm?.op === 'mateSwap' && powerArm.idx === idx)) return false;
 		armMateSwap(idx, 'hand');
 		return true;
@@ -1208,6 +1218,7 @@
 	function handCardClick2(idx: number) {
 		if (autoRetract && !handUp && !dockHand) { handUp = true; return; }
 		if (em2Take(idx)) return; // Alternative Timelines: this one is the second card
+		if (placeTake(idx)) return;
 		// Takahide offers a swap: a hand card goes in for the card you have in play (the ring confirms)
 		if (mateOff && !(powerArm?.op === 'mateSwap' && powerArm.idx === idx)) { armMateSwap(idx, 'hand'); return; }
 		if (canCommit && armed !== idx) { armed = idx; armedKind = 'commit'; playedArm = null; orderArm = null; return; }
@@ -1251,6 +1262,7 @@
 		}
 		// a card chosen in its preview to discard (any time — a defence, or an effect): the ring asks once more
 		if (armed != null && armedKind === 'discard' && mine) { const i = armed; return { label: 'Discard', sub: heroCards(mine.hero)[i]?.name, card: true, kind: 'bad', pulse: true, run: () => { defend(i); armed = null; }, cancel: () => (armed = null) }; }
+		if (armed != null && armedKind === 'place' && mine && gap != null) { const i = armed; return { label: 'Place', sub: heroCards(mine.hero)[i]?.name, card: true, kind: 'go', pulse: true, run: () => { session.cardAction({ kind: 'place', pid: clientId, idx: i }); armed = null; }, cancel: () => (armed = null) }; }
 		if (iCanRespawn) return { label: 'Respawn', kind: 'team', pulse: true, run: onRespawn };
 		if (iMustEnter) return { label: 'Spawn hero', kind: 'team', pulse: true, run: onEnter };
 		// attacked: Defeated until you discard a card (your defence); then the ring splits — Defended | Defeated
@@ -1282,6 +1294,8 @@
 				}
 				return { label: 'Waiting', sub: `${heroName(cards[em2Pick]?.hero ?? '')} · choosing`, kind: 'wait', alt: iAmHost ? { label: 'Keep the first', run: () => em2Keep(1, em2Pick!) } : undefined };
 			}
+			// you retrieved a played card: another may take its slot (× = leave it empty)
+			if (placing_ && gap != null) return { label: 'Place', sub: `Turn ${gap + 1}`, kind: 'wait', cancel: skipGap };
 			// Emmitt's gold: Reverse time? (× = not this time)
 			if (emAsk && actor === clientId) return { label: 'Reverse time', short: 'Reverse', sub: 'Next turn', card: true /* the phone pill keeps just the label */, kind: 'go', tint: true, pulse: true, run: () => session.cardAction({ kind: 'power', pid: clientId, op: 'emReverse' }), cancel: declineEm };
 			// Time Capsule / Future Proof: take back this turn's discards? (× = no)
@@ -2056,6 +2070,7 @@
 			{:else}
 				<!-- 2.0 HUD: the choice goes to the action ring, which asks to confirm; classic: straight away -->
 				{#if canCommit}<button class="act tohand" style={teamVars(myTeam)} on:click={() => (hud2 || phone2 ? armFor('commit', selected!) : commit(selected!))}>Commit{hud2 || phone2 ? '' : ` · Turn ${$ms.turn}`}</button>{/if}
+				{#if canPlace && gap != null && mine?.hand.includes(selected!)}<button class="act tohand" style={teamVars(myTeam)} on:click={() => armFor('place', selected!)}>Place · Turn {gap + 1}</button>{/if}
 				<!-- discard any time, as often as effects demand -->
 				{#if mine?.hand.includes(selected!)}<button class="act discard" on:click={() => (hud2 || phone2 ? armFor('discard', selected!) : defend(selected!))}>Discard</button>{/if}
 			{/if}

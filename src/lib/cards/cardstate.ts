@@ -52,6 +52,12 @@ export interface PlayerCardState {
 	/** Emmitt's ultimate (Alternative Timelines): a SECOND face-down card for this turn. Both are revealed together;
 	 *  before anyone acts he retrieves one of them (heropower `emKeep`). Never outlives the turn. */
 	pending2?: number | null
+	/** Turn slots a Retrieve emptied THIS turn: slot (0–3) → the card that lay there. Another hand card may be placed
+	 *  there (`placeCard`) until the turn moves on; this turn's gap also keeps the player in the acting order. */
+	open?: Record<number, number>
+	/** The card this player acted with this turn, when it has since left the slot (retrieved / discarded): the acting
+	 *  order and its ties keep counting it, so nobody after them is skipped. Never outlives the turn. */
+	was?: number
 }
 
 /** A place a card can live in a player's collection. */
@@ -223,7 +229,8 @@ export function passTurn(s: PlayerCardState): PlayerCardState {
 }
 
 /** Reveal on the shared count-of-three: a real card lands in its slot; a pass clears. */
-export function revealPlayer(s: PlayerCardState, turn: number): PlayerCardState {
+export function revealPlayer(x: PlayerCardState, turn: number): PlayerCardState {
+	const s = x.open || x.was != null ? { ...x, open: undefined, was: undefined } : x
 	if (s.pending == null) return s
 	if (s.pending === PASS) return { ...s, pending: null }
 	return revealTurn(s, turn)
@@ -266,12 +273,30 @@ export function discardPlayed(s: PlayerCardState, idx: number): PlayerCardState 
 	return s
 }
 
-/** An effect returns a card already played (a turn slot, or this turn's card) to the hand. */
-export function retrievePlayed(s: PlayerCardState, idx: number): PlayerCardState {
+/** An effect returns a card already played (a turn slot, or this turn's card) to the hand. With `turn` (the current
+ *  slot, 0–3) the slot it leaves stays open: another card may be placed there this turn. */
+export function retrievePlayed(s: PlayerCardState, idx: number, turn?: number): PlayerCardState {
 	const t = s.turns.indexOf(idx)
-	if (t >= 0) { const turns = s.turns.slice(); turns[t] = null; return { ...s, turns, hand: [...s.hand, idx].sort((a, b) => a - b) } }
-	if (s.pending === idx) return { ...s, pending: PASS, hand: [...s.hand, idx].sort((a, b) => a - b) }
+	if (t >= 0) { const turns = s.turns.slice(); turns[t] = null; return { ...s, turns, hand: [...s.hand, idx].sort((a, b) => a - b), ...(turn != null ? { open: { ...s.open, [t]: idx } } : {}) } }
+	if (s.pending === idx) return { ...s, pending: PASS, hand: [...s.hand, idx].sort((a, b) => a - b), ...(turn != null ? { open: { ...s.open, [turn]: idx } } : {}) }
 	return s
+}
+
+/** The slot the next placed card goes to: this turn's when it is open, else the latest earlier one a Retrieve emptied. */
+export function openSlot(s: PlayerCardState, turn: number): number | null {
+	if (!s.open) return null
+	if (s.open[turn] != null && s.pending === PASS) return turn
+	const t = Object.keys(s.open).map(Number).filter((k) => k < turn && s.turns[k] == null)
+	return t.length ? Math.max(...t) : null
+}
+
+/** After a Retrieve: put a hand card, face up, into the slot it emptied. */
+export function placeCard(s: PlayerCardState, idx: number, turn: number): PlayerCardState {
+	const t = openSlot(s, turn)
+	if (t == null || !s.hand.includes(idx)) return s
+	const open = { ...s.open }; delete open[t]
+	const next = { ...s, hand: s.hand.filter((i) => i !== idx), open: Object.keys(open).length ? open : undefined }
+	return t === turn ? { ...next, pending: idx } : { ...next, turns: s.turns.map((c, k) => (k === t ? idx : c)) }
 }
 
 /** Undo a discard (pull it back into hand). */
@@ -298,6 +323,8 @@ export function endRound(s: PlayerCardState): PlayerCardState {
 		pending: null,
 		pending2: null,
 		discard: [],
+		open: undefined,
+		was: undefined,
 		hidden: undefined
 	})
 }

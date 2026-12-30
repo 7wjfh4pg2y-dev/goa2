@@ -37,6 +37,9 @@ import {
 	undiscard,
 	discardPlayed,
 	retrievePlayed,
+	placeCard,
+	PASS,
+	openSlot,
 	revealPlayer,
 	endRoundAll,
 	levelUp,
@@ -65,6 +68,7 @@ export type CardReq =
 	| { kind: 'undiscard'; pid: string; idx: number }
 	| { kind: 'discardPlayed'; pid: string; idx: number } // an effect discards a card already played (turn slot / this turn's card)
 	| { kind: 'retrievePlayed'; pid: string; idx: number } // an effect returns a card already played to the hand
+	| { kind: 'place'; pid: string; idx: number } // …and another hand card takes the slot it left (this turn only)
 	| { kind: 'coins'; pid: string; delta: number }
 	| { kind: 'cardmove'; pid: string; idx: number; to: CardZone } // move a card between hand/deck/upgrade/removed
 	| { kind: 'hostCoins'; pid: string; target: string; delta: number } // host only: a quiet coin fix on target's purse — never written to the log
@@ -134,9 +138,11 @@ export function turnPlan(s: MatchState): { order: string[]; flips: number[]; cho
 	const cards = s.cards ?? {}
 	const key = turnKey(s)
 	const rev = reversedTurn(s, key)
+	// a player who took this turn's card back keeps their place (another card may take the slot), and one who already acted
+	// or is acting stays counted as they were (`was`) — or everyone after them would move up one and somebody be skipped
 	const items = Object.keys(cards)
-		.filter((pid) => { const i = cards[pid].pending; return i != null && i >= 0 })
-		.map((pid) => ({ pid, ini: cardInitiative(s, pid) ?? 0, team: teamOf(s, pid) }))
+		.filter((pid) => { const i = cards[pid].pending; return (i != null && i >= 0) || cards[pid].open?.[s.turn - 1] != null || cards[pid].was != null })
+		.map((pid) => ({ pid, ini: cardInitiative(s, pid, cards[pid].was) ?? 0, team: teamOf(s, pid) }))
 		// Emmitt's Reverse Time / Tear in Time: this turn lower initiative acts first (ties as normal)
 		.sort((a, b) => (rev ? a.ini - b.ini : b.ini - a.ini) || (a.pid < b.pid ? -1 : 1))
 	let coin: Team = s.tieTurn?.key === key ? s.tieTurn.coin : s.tieBreaker
@@ -360,13 +366,17 @@ function applyCardReqBase(s: MatchState, req: Exclude<CardReq, PowerReq>): Parti
 	let next = cs
 	// no playing a card between the minion battle and the next round (the client hides it; a late request mustn't land)
 	if (req.kind === 'commit' && (s.battlePhase || s.levelPhase)) return {}
+	// this turn's card leaves the slot of someone who has acted (or is acting): the order remembers it
+	const at0 = turnOrder(s).indexOf(req.pid)
+	const keepWas = (x: PlayerCardState) => (x !== cs && cs.pending === (req as { idx: number }).idx && cs.was == null && cardsUp(s, Date.now()) && at0 >= 0 && at0 <= actingIdx(s) ? { ...x, was: cs.pending! } : x)
 	if (req.kind === 'commit') next = commitCard(cs, req.idx)
 	else if (req.kind === 'pass') next = passTurn(cs)
 	else if (req.kind === 'uncommit') next = uncommit(cs)
 	else if (req.kind === 'defend') next = discardCard(cs, req.idx)
 	else if (req.kind === 'undiscard') next = undiscard(cs, req.idx)
-	else if (req.kind === 'discardPlayed') next = discardPlayed(cs, req.idx)
-	else if (req.kind === 'retrievePlayed') next = retrievePlayed(cs, req.idx)
+	else if (req.kind === 'discardPlayed') next = keepWas(discardPlayed(cs, req.idx))
+	else if (req.kind === 'retrievePlayed') next = keepWas(retrievePlayed(cs, req.idx, cardsUp(s, Date.now()) ? turnIdx : undefined))
+	else if (req.kind === 'place') { if (!cardsUp(s, Date.now())) return {}; next = placeCard(cs, req.idx, turnIdx); if (next === cs) return {} }
 	else if (req.kind === 'coins') next = addCoins(cs, req.delta)
 	else if (req.kind === 'cardmove') next = manualMove(cs, req.idx, req.to)
 	else if (req.kind === 'ult') next = { ...cs, ultimate: req.on }
@@ -1869,6 +1879,10 @@ export function joinMatch(
 			const name = heroCards(local.cards?.[req.pid]?.hero ?? '')[req.idx]?.name ?? 'a played card'
 			note(req.pid, req.kind === 'retrievePlayed' ? `retrieved ${name} to their hand` : `discarded ${name} (played)`)
 		}
+		if (req.kind === 'place' && patch.cards?.[req.pid]) {
+			const cs0 = local.cards![req.pid], t = openSlot(cs0, local.turn - 1)
+			note(req.pid, `placed ${heroCards(cs0.hero)[req.idx]?.name ?? 'a card'} in turn slot ${(t ?? local.turn - 1) + 1}`)
+		}
 		if (req.kind === 'endAct' && (patch.acting !== undefined || patch.turn)) { const who = actorOf(local); if (who) note(who, req.pid === who ? 'ends their turn' : 'turn skipped by the host') }
 		if (req.kind === 'endAct' && patch.tieBreaker) note(req.pid, `the tie-breaker coin flips to the ${teamName(patch.tieBreaker)}`)
 		if (req.kind === 'claim' && patch.tieClaims) note(req.pid, 'claims the tie — goes first')
@@ -2324,9 +2338,10 @@ export interface DefeatNews {
 }
 
 /** The initiative of the card a player has out this turn (card + initiative items), or null. */
-export function cardInitiative(s: MatchState, pid: string): number | null {
+export function cardInitiative(s: MatchState, pid: string, of?: number): number | null {
 	const cs = s.cards?.[pid]
-	const idx = cs?.pending
+	// (a card just retrieved still holds its place until another takes the slot)
+	const idx = of != null ? of : cs?.pending === PASS ? cs.open?.[s.turn - 1] : cs?.pending
 	if (!cs || idx == null || idx < 0) return null
 	const adj = iniAdjust(s, pid)
 	const v = adj.printed ?? heroCards(cs.hero)[idx]?.initiative

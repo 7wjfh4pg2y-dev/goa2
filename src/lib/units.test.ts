@@ -339,6 +339,51 @@ describe('active turns (after the reveal the cards act one at a time)', () => {
 		s = { ...s, ...applyCardReq(s, { kind: 'endAct', pid: 'C' }) } as MatchState
 		expect(actorOf(s)).toBe('A')
 	})
+	it('a retrieved card leaves a gap: its player keeps their place, and another hand card can take the slot', () => {
+		const up = (s: MatchState) => ({ ...s, revealAt: Date.now() - 5000 }) as MatchState
+		const go = (s: MatchState, r: Parameters<typeof applyCardReq>[1]) => ({ ...s, ...applyCardReq(s, r) }) as MatchState
+		let s = up(play())
+		const order = turnOrder(s), [first, second] = order
+		const was = s.cards![first].pending!, other = s.cards![first].hand.find((i) => i !== was)!
+		expect(applyCardReq(s, { kind: 'place', pid: first, idx: other })).toEqual({}) // no gap, nothing to place
+		// the acting player takes their card back: still their turn, and nobody else moves up
+		s = go(s, { kind: 'retrievePlayed', pid: first, idx: was })
+		expect(s.cards![first].hand).toContain(was)
+		expect(turnOrder(s)).toEqual(order)
+		expect(actorOf(s)).toBe(first)
+		s = go(s, { kind: 'place', pid: first, idx: other })
+		expect(s.cards![first].pending).toBe(other)
+		expect(s.cards![first].hand).not.toContain(other)
+		expect(s.cards![first].open).toBeUndefined()
+		expect(actorOf(s)).toBe(first)
+		// once they have acted: a card taken back (or discarded) then skips nobody, and a new one gives no second turn
+		s = go(s, { kind: 'endAct', pid: first })
+		expect(actorOf(s)).toBe(second)
+		const gone = go(s, { kind: 'discardPlayed', pid: first, idx: other })
+		expect(actorOf(gone)).toBe(second)
+		s = go(s, { kind: 'retrievePlayed', pid: first, idx: other })
+		expect(actorOf(s)).toBe(second)
+		s = go(s, { kind: 'place', pid: first, idx: was })
+		expect(actorOf(s)).toBe(second)
+		expect(turnOrder(s)[0]).toBe(first)
+		// the turn moves on: the new card lies in the slot
+		const t = s.turn - 1
+		s = go(s, { kind: 'advance', pid: 'H' })
+		expect(s.cards![first].turns[t]).toBe(was)
+	})
+	it('an earlier turn slot can be refilled too, but only until the turn moves on', () => {
+		const s0 = { ...play(), revealAt: Date.now() - 5000 } as MatchState
+		const a = s0.cards!.A, [x, y] = a.hand.filter((i) => i !== 0)
+		const s = { ...s0, cards: { ...s0.cards, A: { ...a, hand: a.hand.filter((i) => i !== x && i !== 0), turns: [x, null, null, null] } } } as MatchState
+		const back = { ...s, ...applyCardReq(s, { kind: 'retrievePlayed', pid: 'A', idx: x }) } as MatchState
+		expect(back.cards!.A.turns[0]).toBeNull()
+		const put = applyCardReq(back, { kind: 'place', pid: 'A', idx: y })
+		expect(put.cards!.A.turns[0]).toBe(y)
+		expect(put.cards!.A.pending).toBe(0) // the card in play stays
+		const later = { ...back, ...applyCardReq(back, { kind: 'advance', pid: 'H' }), revealAt: Date.now() - 5000 } as MatchState
+		expect(later.cards!.A.open).toBeUndefined()
+		expect(applyCardReq(later, { kind: 'place', pid: 'A', idx: y })).toEqual({})
+	})
 	it('after the last card ends its turn nobody acts and the turn waits for the host (Next turn / minion battle)', () => {
 		let s = play()
 		for (const p of turnOrder(play())) s = { ...s, ...applyCardReq(s, { kind: 'endAct', pid: p }) } as MatchState
