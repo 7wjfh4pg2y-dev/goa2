@@ -14,7 +14,7 @@ if SC=='z5': PAL['flesh2']='#2a1a5a #6a58b0 #b0a4ec #f0ecff'
 PAL['polish']='#08060e #1c1430 #3c2c5c #c8b8f0'
 if SC=='z8': PAL['flesh2']='#122038 #245a7c #4aa4b8 #b8f0e4'; PAL['tomb']='#1c1838 #4a4478 #8c88b8 #dcdcf8'
 if SC=='z9': PAL['vest']='#1a0c30 #3c1f66 #6a40a4 #b48cee'; PAL['tomb']='#1c1420 #4a3a4c #8a7888 #dccad0'; PAL['trimz']='#5a5870 #b4b4c8 #ffffff #ffffff'
-PAL={k:[hx(c) for c in v.split()] for k,v in PAL.items()}; PAL['tomb'][0]=PAL['tomb'][0]*.55+PAL['tomb'][1]*.45; tone=np.where(M('skullz','toothz')&(SC in('n5','n6')),np.clip(tone*1.05+.20,0,1),tone); tone=np.clip(tone*.8+.24,0,1) if SC=='n8' else tone; tone=np.where(M('hoodz','cloakz','redz'),np.maximum(tone,.15),tone); col=np.zeros((H,W,3),np.float32)
+PAL={k:[hx(c) for c in v.split()] for k,v in PAL.items()}; PAL['tomb'][0]=PAL['tomb'][0]*.55+PAL['tomb'][1]*.45; tone=np.where(M('skullz','toothz')&(SC in('n5','n6')),np.clip(tone*1.05+.20,0,1),tone); tone=np.where(M('toothz')&(SC in('n5','n6')),np.clip(tone*.7+.45,0,1),tone); tone=np.clip(tone*.8+.24,0,1) if SC=='n8' else tone; tone=np.where(M('hoodz','cloakz','redz'),np.maximum(tone,.15),tone); col=np.zeros((H,W,3),np.float32)
 for m,p in PAL.items():
     q=M(m)
     if not q.any(): continue

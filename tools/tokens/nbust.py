@@ -12,11 +12,17 @@ def skull(g,T,jaw=0.,mood=0):
     mx=[((0,-.38,-.30),(.225,.20,.22)),((0,-.42,-.40),(.20,.16,.09))]
     if h: mx+=two([((.17,-.35,-.31),(.13,.16,.10),(0,-26,0))])
     if sd: mx+=two([((.17,-.36,-.43),(.095,.14,.12),(0,24,0))])
+    if mood:
+        wu,wl=(.245,.205) if h else (.215,.180); cu,cl=(2.1,2.0) if h else (-2.3,-1.9); zu,zl=(-.420 if h else -.375),-.735+j+(-.055 if h else .02)
+        yu=lambda x:-.560+1.5*x*x; yl=lambda x:-.515+1.5*x*x; U=lambda x:V((x,yu(x),zu+cu*x*x)); Lw=lambda x:V((x,yl(x),zl+cl*x*x))
+        rg=lambda f,w,r:[(tuple(f(w*1.06*(-1+2*i/22))),(r,r*1.05,r)) for i in range(23)]
+        mx+=rg(U,wu,.046)+[((x,yu(x)+.05,zu+cu*x*x+.07),(.075,.09,.085)) for x in [wu*.9*(-1+2*i/8) for i in range(9)]]
     b_([((0,.16,.36),(.55,.60,.56)),((0,-.20,.42),(.36,.30,.34)),((0,-.46,.02),(.075,.13,.22))]+mx+two([brow,chk,((.43,-.06,-.03),(.07,.26,.075)),((.17,-.42,-.20),(.10,.12,.17),(0,14,0)),((.40,.05,.20),(.13,.30,.28))]))
     ch=lambda x:chainE([(x*.42,-.04,-.12),(x*.40,-.12,-.42+j*.55),(x*.28,-.27,-.80+j),(x*.07,-.40,-1.02+j)],[.075,.100,.110,.095])
     lo=[((0,-.42,-1.03+j),(.115,.12,.12)),((0,-.38,-.84+j),(.19,.13,.10))]
     if h: lo=[lo[0],((0,-.38,-.90+j),(.20,.13,.09))]+two([((.19,-.33,-.80+j),(.12,.12,.10),(0,-34,0))])
     if sd: lo=[lo[0],((0,-.40,-.80+j),(.15,.13,.12))]+two([((.17,-.34,-.90+j),(.11,.12,.09),(0,34,0))])
+    if mood: lo+=rg(Lw,wl,.044)+[((x,yl(x)+.05,zl+cl*x*x-.07),(.075,.09,.085)) for x in [wl*.9*(-1+2*i/8) for i in range(9)]]
     b_(ch(1)+ch(-1)+lo)
     B_(g,[((0,-.10,-.52+j*.45),(.27,.26,.24-j*.45))]+(two([((.20,-.12,-.44+j*.4),(.12,.22,.15))]) if mood else []),'socket',vox=.035,T=T)
     for s in(-1,1):
@@ -24,11 +30,14 @@ def skull(g,T,jaw=0.,mood=0):
         if h: tube('gl',[(s*.212+.105*math.cos(q),-.570,.015+.100*math.sin(q)) for q in [math.pi*i/10 for i in range(11)]],[.012,.030,.035,.030,.012],g['glowz'],n=30,seg=10).matrix_world=T
         else: B_(g,[((s*.205,-.545,.040 if not sd else .012),(.098,.030,.036 if not sd else .040),(0,s*(-24 if not sd else 28),0))],'glowz',vox=.008,sm=1,T=T)
         hullp(g,[(s*.012,-.60,-.10),(s*.085,-.56,-.245),(s*.014,-.585,-.265),(s*.012,-.47,-.12),(s*.075,-.46,-.24)],'socket','pl').matrix_world=T
-    cv=0 if not mood else 2.7 if h else -2.5; X=(.150,.090,.030) if not mood else (.250,.180,.108,.036) if h else (.225,.162,.097,.032)
-    for x in X:
-        for s in(-1,1): cone('tu',V((s*x,-.555+1.6*x*x,-.42+cv*x*x)),V((s*cv*x*.5,0,-1)),.125 if x<.2 else .10,.038,g['toothz'],n=8,seg=8).matrix_world=T
-    for x in (.115,.057,0) if not mood else (.205,.137,.068,0) if h else (.180,.120,.060,0):
-        for s in((-1,1) if x else (1,)): cone('tl',V((s*x,-.50+1.6*x*x,-.80+j+cv*x*x*.9)),V((-s*cv*x*.4,0,1)),.15 if x<.17 else .12,.035,g['toothz'],n=8,seg=8).matrix_world=T
+    if not mood:
+        for x in(-.150,-.090,-.030,.030,.090,.150): cone('tu',V((x,-.555+1.6*x*x,-.42)),V((0,0,-1)),.125,.038,g['toothz'],n=8,seg=8).matrix_world=T
+        for x in(-.115,-.057,.0,.057,.115): cone('tl',V((x,-.50+1.6*x*x,-.80+j)),V((0,0,1)),.15,.035,g['toothz'],n=8,seg=8).matrix_world=T
+    else:   # the same teeth set in a ridge of bone that carries the smile or the wail; they shrink towards the corners
+        for f,w,n,L,sg in((U,wu,6,.165 if h else .185,-1),(Lw,wl,5,.145 if h else .165,1)):
+            for i in range(n):
+                x=w*(-1+2*i/(n-1)); e=abs(x)/w; k=1-.38*e*e; p=f(x)+V((0,.022 if h or sg>0 else .058,sg*(.030 if h or sg>0 else .040))); sl=2*(cu if sg<0 else cl)*x
+                cone('to',p,V((-sg*sl*-.28 if sg<0 else -sl*.28,-.05,sg)),L*k,min(.047,w/(n-1)*1.02)*(1-.12*e),g['toothz'],n=10,seg=10).matrix_world=T
     for s in(-1,1): tx=.200 if not mood else .262 if h else .235; cone('tk',V((s*tx,-.44+(.03 if mood else 0),-.78+j+(.10 if h else -.05 if sd else 0))),V((s*.10,-.12,1)),.42 if not mood else .36,.068 if not mood else .060,g['toothz'],bend=(s*.10,-.03,0),n=16,seg=10).matrix_world=T
     LN=[([(.05,.14),(.075,.24),(.06,.36)],.013),([(.12,.32),(.24,.40),(.36,.40)],.012),([(.14,.40),(.24,.48),(.33,.47)],.009)] if not mood else [([(.10,.44),(.24,.50),(.38,.44)],.011),([(.12,.54),(.23,.58),(.33,.55)],.008),([(.42,.13),(.49,.17)],.010),([(.43,.08),(.51,.08)],.010)] if h else [([(.05,.30),(.09,.42),(.20,.46)],.013),([(.04,.42),(.09,.53),(.19,.56)],.011),([(.21,-.10),(.18,-.20)],.012)]
     # brush: furrows, temples, seams in the bone, cheek hollows
@@ -130,7 +139,7 @@ def bust(g,turn=0,nod=0,jaw=0.):
     T=M.Translation(V((0,0,.02)))@Rm(turn,'Z')@Rm(nod,'X'); TS=T@M.Translation(V((0,-.14,.06)))@M.Scale(1.36,4); robes(g); collar(g); bighose(g); hood(g,T); hoses(g,T); K=skull(g,TS,jaw); eye(g,T,(0,-.72,1.32),.14); return K
 
 def moodbust(g,mood):
-    T=M.Translation(V((0,0,.02))); TS=T@M.Translation(V((0,-.14,.06)))@M.Scale(1.36,4); robes(g); collar(g); bighose(g); hood(g,T); hoses(g,T); skull(g,TS,.24,mood); eye(g,T,(0,-.72,1.32),.14)
+    T=M.Translation(V((0,0,.02))); TS=T@M.Translation(V((0,-.14,.06)))@M.Scale(1.36,4); robes(g); collar(g); bighose(g); hood(g,T); hoses(g,T); skull(g,TS,.20,mood); eye(g,T,(0,-.72,1.32),.14)
 
 def puppet(g):
     """the hand that holds the strings, reaching down out of the dark. gauntlet, dead blue skin, gilded claws"""
