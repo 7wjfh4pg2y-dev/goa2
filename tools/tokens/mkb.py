@@ -81,7 +81,7 @@ def nmb7(b):   # laid in dry grass, evening
         for k in range(70): x=r.uniform(-1.1,1.1); l=r.uniform(.12,.30); q=r.uniform(-.09,.09); m=np.maximum(m,b.poly([(x-.018,y+.05),(x+.018,y+.05),(x+q,y-l)]))
         m=np.maximum(m,b.soft(b.y-y-.02)); b.shape(m,co,.009); b.mix(m*b.soft(b.y*0+.35-np.abs(b.n(.2,.012))),li,.6)
     
-nmp4=nmp1; nmp5=nmp1
+nmp6=nmp1; nmp4=nmp1; nmp5=nmp1
 ICO=['attack','defense_silver','initiative']; IC='../../src/lib/cards/images/'
 def sink(b,x,y,r,i,a=0):   # a plaque that is itself a downward arrow, dripping, with the game's own symbol on it
     c,q=np.cos(a),np.sin(a); G=lambda P:[(x+r*(u*c-v*q),y+r*(u*q+v*c)) for u,v in P]
@@ -90,7 +90,7 @@ def sink(b,x,y,r,i,a=0):   # a plaque that is itself a downward arrow, dripping,
     o=Image.open(IC+ICO[i]+'.png').convert('RGBA'); k=(1.14 if i==0 else .98)*r*b.h/max(o.size); o=o.resize((max(1,round(o.width*k)),max(1,round(o.height*k))),Image.LANCZOS); o=np.asarray(o).astype(np.float32)/255; X,Y=round(b.W/2+x*b.h-o.shape[1]/2),round(b.W/2+(y-r*.37)*b.h-o.shape[0]/2)
     rgb=np.clip(o[...,:3]*1.25+(.06 if i!=2 else .30),0,1); z=b.c[Y:Y+o.shape[0],X:X+o.shape[1]]; al=o[...,3:]; b.c[Y:Y+o.shape[0],X:X+o.shape[1]]=z*(1-al)+rgb*al
 OVER=dict(nmp4=[(-.50,.46,.26,0,0),(0,.63,.27,1,0),(.50,.46,.26,2,0)],nmp5=[(-.44,-.52,.24,0,0),(-.62,.01,.24,1,0),(-.44,.54,.24,2,0)])
-FIT=dict(nmp4=(.80,-.02,-.20),nmp5=(.88,.23,-.03),nmb4=(1,0,0),nmb5=(1.18,.02,-.06),nmb6=(.96,-.02,.01),nmb7=(.98,0,0),nmp1=(.93,.02,.0),nmp2=(.86,-.03,.0),nmp3=(.98,0,0),nmb1=(.98,0,.02),nmb2=(.93,.0,-.02),nmb3=(.95,.02,-.01))
+FIT=dict(nmp6=(.93,.02,.0),nmp4=(.80,-.02,-.20),nmp5=(.88,.23,-.03),nmb4=(1,0,0),nmb5=(1.18,.02,-.06),nmb6=(.96,-.02,.01),nmb7=(.98,0,0),nmp1=(.93,.02,.0),nmp2=(.86,-.03,.0),nmp3=(.98,0,0),nmb1=(.98,0,.02),nmb2=(.93,.0,-.02),nmb3=(.95,.02,-.01))
 if __name__=='__main__':
     for s in sys.argv[1:]:
         z=np.load(P+f'lay-{dict(nmp5="nmp4").get(s,s)}.npz'); c,a=z['c'],z['a']; H,W=a.shape; S=W/1000; h=70/176*W; k,dx,dy=FIT[s]; A=np.float32([[k,0,W/2*(1-k)+dx*h],[0,k,H/2*(1-k)+dy*h]]); c,a=[cv2.warpAffine(q,A,(W,H),flags=cv2.INTER_AREA) for q in(c,a)]
