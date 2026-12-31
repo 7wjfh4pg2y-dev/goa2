@@ -43,7 +43,7 @@ def mside(W):   # Pyro: a hide of great dragon scales, lit by its own fire
     for k in range(40):
         x,y=r.rand()*2-.9,r.rand()*2.2-1.1; z=.006+.012*r.rand()**2; b.mix(b.soft(z-np.abs(b.x-x)-np.abs(b.y-y)*.7),'#ffd84a')
     b.fr('#14030a',.75,1.25,.55); return b.c
-def twhole(W):   # the Turret: Trinkets' own blueprint
+def blueprint(W):   # the Turret's first setting: Trinkets' own blueprint (it clashed with his Barrier)
     b=B(W,4,'#1450a0'); b.mix(st(b.n(.5),-.6,1.6),'#1f66bd',.8); b.mix(st(b.n(.03,.03),1.2,2.6),'#0e3f86',.35)
     lt='#cfe8ff'
     for g,w,o in ((.1,.0035,.28),(.5,.007,.5)):
@@ -352,6 +352,32 @@ def xth(W):   # the same sky under a fine pen: engraved smoke, focus lines, bird
     m=b.poly(ridge(b,.44,.05,.45,81,peaks=[(-.6,.14,.5),(.7,.16,.5)])); b.shape(m,'#d8903a',.009); g_=(b.y-.44)/.030+1.6*np.sin(b.x*3.1)+.8*b.n(.10,.3); b.mix((1-st(np.abs(g_%1-.5),.05,.13))*m,'#6e3a1c',.95); b.hatch(m*st(b.x,-.2,1.2)*.8,52,INK,.022,.34,.9,1)
     for k in range(70): x,y=r.uniform(-1.1,1.1,2); q=.004+.012*r.rand()**2; b.mix(b.soft(q-np.abs(b.x-x)-np.abs(b.y-y)*.7),'#ffb84a' if k%3 else '#ffffff')
     b.fr('#060818',.80,1.3,.6); return b.c
+def twhole(W):   # the Turret: out in the same wasteland as the Barrier, the smoke parted where the gun points
+    b=B(W,62,'#1c5fa6'); f=b.y+.03*b.n(.12,.6); r=np.random.RandomState(6)
+    for y,co in ((-.66,'#2f7fc4'),(-.34,'#58a8de'),(-.04,'#94cdee'),(.16,'#d4ecf6')): b.mix(b.soft(f-y),co)
+    N_=b.n(.02); sl=lambda q:np.roll(N_,(int(q*131)%b.W,int(q*77)%b.W),(0,1))
+    for x,y,s_ in ((-.70,.10,.24),(.66,.10,.26),(.24,.14,.18)):   # cloud banks
+        m=np.zeros_like(b.x); li=np.zeros_like(b.x)
+        for q in range(9): a=r.rand()*6.28; z=s_*(.30+.32*r.rand()); cx,cy=x+np.cos(a)*s_*.8,y+np.sin(a)*s_*.30; h=z-np.hypot(b.x-cx,b.y-cy)+.004*sl(q); m=np.maximum(m,b.soft(h)); li=np.maximum(li,b.soft(h)*b.soft(-(b.x-cx)*.5-(b.y-cy)*.85-z*.05))
+        b.shape(m,'#9fc4e4',.006); b.mix(m*li,'#f6fbff'); b.hatch(m*(1-li)*.7,-38,hx('#1c3f74'),.020,.34,.9,1)
+    pyre(b,((-.52,.34,-.98,-1.35,.13,.56),(1.02,.30,.92,-1.35,.10,.42)),17)
+    for x,y,s_ in ((.16,-.74,.055),(.36,-.62,.038),(-.02,-.58,.032)): m=np.maximum(b.poly([(x-s_*1.6,y-s_*.5),(x-s_*.5,y-s_*.55),(x,y),(x-s_*.4,y-s_*.22)]),b.poly([(x+s_*1.6,y-s_*.6),(x+s_*.5,y-s_*.55),(x,y),(x+s_*.4,y-s_*.2)])); b.mix(m,INK)
+    # what is left out there: wall slabs like the Barrier's, shot through, and a cartwheel
+    def slab(x,y,w,h,a,co):
+        c,q=np.cos(a),np.sin(a); G=lambda u,v:(x+u*c-v*q,y+u*q+v*c); m=b.poly([G(-w,.3),G(-w,-h*.72),G(0,-h),G(w,-h*.66),G(w,.3)]); b.shape(m,'#a8622c',.009); i=b.poly([G(-w*.72,.3),G(-w*.72,-h*.66),G(0,-h*.86),G(w*.72,-h*.60),G(w*.72,.3)]); b.shape(i,co,.006); b.hatch(i*.8*st(b.x-x,-w,w),52,INK,.020,.34,.9,1); b.mix(b.soft(.013-np.hypot(b.x-G(w*.1,-h*.45)[0],b.y-G(w*.1,-h*.45)[1])),INK)
+    slab(.62,.25,.085,.26,.62,'#8390ac'); slab(.66,.27,.085,.33,-.30,'#6f7c9a'); slab(-.84,.27,.085,.30,.46,'#6f7c9a'); [(b.mix(b.line(q_,.030),INK),b.mix(b.line(q_,.015),'#b8763a')) for q_ in([(.50,.24),(.40,.02)],[(-.74,.24),(-.90,.03)])]
+    far=b.poly(ridge(b,.17,.03,.5,81,peaks=[(-.75,.07,.4),(.7,.05,.4)])); b.shape(far,'#a8622e',.009); b.hatch(far*.55,-14,INK,.020,.30,.8,1)
+    wx,wy=-.62,.27; t0=.3
+    for q_,w_,co in((.145,.046,INK),(.145,.028,'#b8763a')): b.mix(b.ring(wx,wy,q_,w_),co)
+    for k in range(4): t=t0+k*np.pi/4; p=[(wx-.14*np.cos(t),wy-.14*np.sin(t)),(wx+.14*np.cos(t),wy+.14*np.sin(t))]; b.mix(b.line(p,.034),INK); b.mix(b.line(p,.017),'#b8763a')
+    b.shape(b.soft(.034-np.hypot(b.x-wx,b.y-wy)),'#8390ac',.007)
+    Y0=ridge(b,.31,.03,.45,12); m=b.poly(Y0); b.shape(m,'#e2b06a',.010); dep=np.clip((b.y-.31)/.7,0,1)
+    g_=(b.y-.31)/(.030+.05*dep)+1.3*np.sin(b.x*3.1+1)+.8*b.n(.10,.3); b.mix((1-st(np.abs(g_%1-.5),.03,.09))*m*st(b.n(.10,.24),-.7,.1),'#9a5a28',.95); b.mix(m*b.soft(b.y-.62-.05*np.sin(b.x*4)-.02*b.n(.08,.3)),'#c98a48')
+    b.hatch(m*st(b.x+.6*(b.y-.4),.1,1.2)*.8,52,INK,.022,.34,.9,1)
+    sh=b.soft(.0+.60-np.hypot((b.x+.02)*.80,(b.y-.74)*2.6)); b.mix(sh*m,'#7a4422',.95); b.hatch(sh*m*.8,-14,INK,.020,.34,.9,1)   # the turret's own shadow
+    for x,y,s_ in ((.84,.62,.040),(-.88,.55,.035),(.70,.46,.024),(-.36,.40,.020),(.40,.40,.018),(.90,.42,.018)): Q=[(x+s_*r.uniform(.8,1.3)*np.cos(t),y+s_*r.uniform(.5,.9)*np.sin(t)) for t in np.linspace(0,6.283,8)[:-1]]; m2=b.poly(Q); b.shape(m2,'#8a5a3c',.007); b.mix(m2*b.soft(-(b.x-x)*.5-(b.y-y)*.9),'#d8a878')
+    for k in range(46): x,y=r.uniform(-1.1,1.1),r.uniform(-1.1,.25); q=.004+.012*r.rand()**2; b.mix(b.soft(q-np.abs(b.x-x)-np.abs(b.y-y)*.7),'#ffb84a' if k%3 else '#ffffff')
+    b.fr('#060818',.85,1.35,.55); return b.c
 if __name__=='__main__':
     for s in sys.argv[1:] or 'mside twhole msign xdeath xsmoke xr x8 xz6'.split():
         d=np.load(f'cut-{s}.npz'); f=d['b'].astype(np.float32)/65535; a=(d['a'].astype(np.float32)/65535)[...,None]
