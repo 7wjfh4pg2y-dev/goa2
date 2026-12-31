@@ -16,6 +16,7 @@
 	import InkHero from '$lib/board/InkHero.svelte';
 	import InkKit from '$lib/board/InkKit.svelte';
 	import { tokenImg } from '$lib/board/tokenArt';
+	import { MARKER_ART } from '$lib/board/compArt';
 	import { withObstacles, outlineLoops, loopsPath } from '$lib/board/hexgeo';
 	import { zoneTable } from '$lib/zones';
 
@@ -979,14 +980,15 @@
 					{@const ang = ((-45 - rotEff) * Math.PI) / 180 + (badgeIdx[p.id] ?? 0) * 0.62} <!-- upper-right on screen, whatever the board's rotation -->
 					{@const c = { x: hc.x + Math.cos(ang) * size * 0.66, y: hc.y + Math.sin(ang) * size * 0.66 }}
 					{@const sel = selected === p.id || dragId === p.id}
+					{@const art = (p.token && MARKER_ART[p.token]) || tokenImg(p.token)}
 					<!-- a marker riding on a hero (poison / bounty): a small badge that moves with them -->
 					<g class="piece" class:selectable={!!onMovePiece} class:selected={sel} class:lifted={carryId === p.id && !!hoverHex} role="button" tabindex="-1" data-piece={p.id} aria-label="{p.token ?? 'marker'} on a hero"
 						transform={rotEff ? `rotate(${-rotEff} ${c.x} ${c.y})` : undefined}>
 						<circle cx={c.x} cy={c.y} r={size * 0.35} fill={sel ? '#fde047' : '#0d1118'} />
 						<circle cx={c.x} cy={c.y} r={size * 0.315} fill={p.color ?? '#f4ecd8'} />
 						<circle cx={c.x} cy={c.y} r={size * 0.27} fill="#0d1118" />
-						{#if tokenImg(p.token)}
-							<image href={tokenImg(p.token)} x={c.x - size * 0.27} y={c.y - size * 0.27} width={size * 0.54} height={size * 0.54} preserveAspectRatio="xMidYMid meet" pointer-events="none" />
+						{#if art}
+							<image href={art} x={c.x - size * 0.27} y={c.y - size * 0.27} width={size * 0.54} height={size * 0.54} preserveAspectRatio="xMidYMid meet" pointer-events="none" />
 						{/if}
 					</g>
 				{/if}

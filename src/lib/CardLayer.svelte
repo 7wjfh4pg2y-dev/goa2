@@ -5,7 +5,7 @@
 	// cards are considered revealed and flip face-up simultaneously on every client
 	// — nothing to desync. Committing/advancing route through the host (single
 	// writer for the card map). Advancing locks the turn's cards into their slots.
-	import { COMP_ART, COMP_HALF, TOKEN_ART } from '$lib/board/compArt';
+	import { COMP_ART, COMP_HALF, MARKER_ART, TOKEN_ART } from '$lib/board/compArt';
 	import { teamName } from '$lib/teams';
 	import type { Readable } from 'svelte/store';
 	import type { MatchSession, MatchState, Player } from '$lib/match';
@@ -128,7 +128,7 @@
 		{ key: 'radius', icon: 'item_area', baseIdx: null, label: 'Radius' }
 	];
 	const ui = import.meta.glob('./cards/images/*.png', { eager: true, import: 'default' }) as Record<string, string>;
-	const icon = (n: string) => ui[`./cards/images/${n}.png`];
+	const icon = (n: string) => MARKER_ART[n] ?? ui[`./cards/images/${n}.png`];
 	// the tie-breaker coin as a small webp (the 330 px png is ~190 KB; the HUD shows it at a few dozen px)
 	const hudArt = import.meta.glob('./images/hud/tiebreaker_*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 	const coinArt = (t: string) => hudArt[`./images/hud/tiebreaker_${t}.webp`];
