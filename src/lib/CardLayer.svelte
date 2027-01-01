@@ -497,10 +497,21 @@
 	function armIgnatiaFlip() { if (igReady) { powerArm = { op: 'ignatiaFlip', label: 'Flip coin', sub: 'Chaos Incarnate' }; armed = null; playedArm = null; orderArm = null; } }
 	// the rune panel hands over the arrangement to confirm (a stable function: the panel calls it reactively)
 	function snDraft(o: Rune[] | null) {
+		snHeld = o;
 		if (!o) { if (powerArm?.op === 'snorriInscribe' && !powerArm.target) powerArm = null; return; }
 		if (powerArm?.op === 'snorriInscribe' && powerArm.order?.join() === o.join()) return;
 		powerArm = { op: 'snorriInscribe', label: 'Inscribe', sub: 'the runes', order: [...o] }; armed = null; playedArm = null; orderArm = null;
 	}
+	// how far up a phone's screen the raised hand reaches, a tapped card grown (1.45 ×, 36 px up) included (real px): the
+	// rune panel stands above it
+	$: snHandUp = bannerHand
+		? (land ? 60 : 108) + handOrdered.length * (Math.min(44, Math.max(34, vhPx * 0.052)) + 3)
+		: land ? Math.min(66, Math.max(54, vhPx * 0.15)) * 1.396 * 1.45 + 38 : 100 + 62 * 1.396 * 1.45 + 38;
+	// a card's Discard takes over the ring; once it's done or dropped, the arrangement still on the panel comes back to it
+	let snHeld: Rune[] | null = null;
+	const snFree = () => !!snHeld && snEdit && !powerArm && armed == null && !playedArm && !orderArm;
+	// (a beat later: set inside the reactive pass, the ring above had already been worked out and kept its old words)
+	$: if (snHeld && snEdit && !powerArm && armed == null && !playedArm && !orderArm) queueMicrotask(() => { if (snFree()) powerArm = { op: 'snorriInscribe', label: 'Inscribe', sub: 'the runes', order: [...snHeld!] }; });
 	function snPickSecond(r: Rune | null) { session.cardAction({ kind: 'power', pid: clientId, op: 'snorriSecond', rune: r }); }
 	// the host fixing a Snorri's runes from the Game lobby
 	let runeFor: string | null = null;
@@ -1206,7 +1217,7 @@
 	function skipGap() { gapNo = gapKey; }
 	function placeTake(idx: number) { if (!placing_ || (armed === idx && armedKind === 'place')) return false; armFor('place', idx); return true; }
 	$: if (armed != null && (!mine || !mine.hand.includes(armed) || (armedKind === 'commit' && !canCommit) || (armedKind === 'place' && !canPlace))) armed = null;
-	function armFor(kind: 'commit' | 'discard' | 'place', idx: number) { armed = idx; armedKind = kind; selected = null; playedArm = null; orderArm = null; }
+	function armFor(kind: 'commit' | 'discard' | 'place', idx: number) { armed = idx; armedKind = kind; selected = null; playedArm = null; orderArm = null; if (powerArm?.op === 'snorriInscribe' && !powerArm.target) powerArm = null; }
 	// Takahide's swap offer catches a hand pick from any hand style (fan, banners, the docked rack): true = taken
 	function mateTake(idx: number) {
 		if (em2Take(idx)) return true;
@@ -1254,7 +1265,7 @@
 		if (rzArm) { const a = rzArm; return { label: a.label, sub: a.sub, kind: 'bad', pulse: true, run: () => { a.run(); rzArm = null; }, cancel: () => (rzArm = null) }; }
 		if (gyArm) { const a = gyArm; return { label: a.label, sub: a.sub, kind: 'go', pulse: true, run: () => { gyArm = null; a.run(); }, cancel: () => (gyArm = null) }; }
 		if (gyPick) { const sp = spellOf(gyPick); return { label: 'Cast', sub: sp?.name, kind: 'go', pulse: true, run: gyCastGo, cancel: () => (gyPick = null) }; }
-		if (powerArm) { const a = powerArm; return { label: a.label, sub: a.sub, kind: 'go', pulse: true, card: a.op === 'takaSwap' || a.op === 'mateSwap', run: () => { session.cardAction({ kind: 'power', pid: clientId, op: a.op, order: a.order, target: a.target, idx: a.idx, src: a.src, dir: a.dir, color: a.color }); powerArm = null; if (a.target) { runeFor = null; goldFor = null; } }, cancel: () => { powerArm = null; if (a.target) { runeFor = null; goldFor = null; } } }; }
+		if (powerArm) { const a = powerArm; return { label: a.label, sub: a.sub, kind: 'go', pulse: true, card: a.op === 'takaSwap' || a.op === 'mateSwap' || a.op === 'snorriInscribe', run: () => { session.cardAction({ kind: 'power', pid: clientId, op: a.op, order: a.order, target: a.target, idx: a.idx, src: a.src, dir: a.dir, color: a.color }); powerArm = null; snHeld = null; if (a.target) { runeFor = null; goldFor = null; } }, cancel: () => { powerArm = null; snHeld = null; if (a.target) { runeFor = null; goldFor = null; } } }; }
 		// Time Warp names you: pick a resolved slot, then the ring swaps it in
 		if (warpOff && mine) {
 			if (warpPick != null) { const t = warpPick, i = mine.turns[t]; return { label: 'Swap in', sub: i != null ? heroCards(mine.hero)[i]?.name : '', card: true, kind: 'go', pulse: true, run: () => sendWarp(t), cancel: dropWarpPick }; }
@@ -1355,7 +1366,7 @@
 </script>
 
 <!-- Escape closes the card view (its scrim never has focus, and the dialog inside stops keys) -->
-<svelte:window on:pointerdown={onWindowDown} on:keydown={(e) => { if (e.key === 'Escape' && examine) examine = null; }} bind:innerWidth={winW} bind:innerHeight={winH} />
+<svelte:window on:pointerdown={onWindowDown} on:keydown={(e) => { if (e.key === 'Escape' && (examine || selected != null)) { if (examine) examine = null; else closePreview(); e.preventDefault(); } }} bind:innerWidth={winW} bind:innerHeight={winH} />
 
 <!-- controls shared by the desktop dash and the phone dash -->
 {#snippet plate(p: Player, cs: PlayerCardState, w = npW)}
@@ -1380,7 +1391,7 @@
 		<GydionBook {size} phone={mobile} fx={dashFx} ult={!!mine?.ultimate} mode={gyBtnMode} school={gySchool} left={gyBookL.filter((x) => x !== 'wish').length} wishes={gySt.wish ?? 0}
 			label={gyM === 'prepare' ? 'Spellbook · Prepare Spells' : gyM === 'cast' ? 'Spellbook · cast a spell' : 'Spellbook'} onPress={() => (gyOpen = !gyOpen)} />
 	{:else if myPower === 'snorri'}
-		<SnorriRunes {size} runes={snRunes} {turnIdx} second={snSecond} ult={!!mine?.ultimate} canEdit={snEdit} canSecond={snCan2} fx={dashFx} phone={mobile} onDraft={snDraft} onSecond={snPickSecond} />
+		<SnorriRunes {size} runes={snRunes} {turnIdx} second={snSecond} ult={!!mine?.ultimate} canEdit={snEdit} canSecond={snCan2} fx={dashFx} phone={mobile} {land} reading={selected != null} handUp={snHandUp} onDraft={snDraft} onSecond={snPickSecond} />
 	{/if}
 {/snippet}
 {#snippet radiusCtl()}

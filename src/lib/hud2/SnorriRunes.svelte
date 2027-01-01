@@ -19,6 +19,11 @@
 	export let fx = true
 	export let size = 48
 	export let phone = false
+	/** a hand / discard card is being read large: the phone's panel steps aside until it's closed, and Escape is the card's */
+	export let reading = false
+	/** the phone's hand, raised: how far up the screen it reaches (px), so the panel stands clear of it */
+	export let handUp = 200
+	export let land = false
 	/** the arrangement to inscribe (the ring confirms it), or null when there's nothing to confirm */
 	export let onDraft: (o: Rune[] | null) => void = () => {}
 	export let onSecond: (r: Rune | null) => void = () => {}
@@ -40,15 +45,18 @@
 	$: pending = open && canEdit && (!runes || draft.some((r, i) => r !== runes![i])) ? draft : null
 	$: onDraft(pending)
 	// the inscription landed (or the panel's chance passed): back to the runes as they are
-	let seen = runes
-	$: if (runes !== seen) { seen = runes; draft = [...(runes ?? RUNES)]; if (canEdit) open = false }
+	// (compared by what they say: every update from another player hands us a new array, which used to wipe a half-made arrangement)
+	let seen = (runes ?? []).join()
+	$: if ((runes ?? []).join() !== seen) { seen = (runes ?? []).join(); draft = [...(runes ?? RUNES)]; if (canEdit) open = false }
 	function toggle() { open = !open; if (open) draft = [...(runes ?? RUNES)] }
-	const onKey = (e: KeyboardEvent) => { if (open && e.key === 'Escape') open = false }
+	const onKey = (e: KeyboardEvent) => { if (open && !reading && !e.defaultPrevented && e.key === 'Escape') open = false }
+	// the panel stays open while he looks through his cards: the hand, a card read large, the played ones
+	const KEEP = '.rp, .tray, .bstack, .brow, .ribbons, .pvscrim, .pvwrap, .pvbar, .scrim2'
 	onDestroy(() => onDraft(null))
 </script>
 
 <svelte:window on:keydown={onKey} />
-<span class="sr" class:ph={phone} use:outside={{ on: open, close: () => (open = false) }} style="--z:{phone ? size - 7 : size}px">
+<span class="sr" class:ph={phone} use:outside={{ on: open, close: () => (open = false), keep: KEEP }} style="--z:{phone ? size - 7 : size}px">
 	<span class="circ {lit ?? 'rest'}" class:spin={!!lit && fx} aria-hidden="true">
 		{#if lit}
 			<svg class="cg" viewBox="0 0 200 200"><defs><filter id={uid} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.2" /></filter></defs>
@@ -62,7 +70,7 @@
 		{#if second}<span class="two"><RuneMark rune={second} size={Math.round(size * 0.42)} second fx={false} /></span>{/if}
 	</button>
 	{#if open}
-		<RunePanel {runes} bind:draft {turnIdx} {canEdit} {canSecond} {second} {fx} variant={phone ? 'sheet' : 'pop'} {onSecond} onClose={() => (open = false)} />
+		<RunePanel {runes} bind:draft {turnIdx} {canEdit} {canSecond} {second} {fx} variant={phone ? 'sheet' : 'pop'} hidden={phone && reading} {handUp} {land} {onSecond} onClose={() => (open = false)} />
 	{/if}
 </span>
 
