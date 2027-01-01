@@ -4,7 +4,7 @@
 	// before his first Inscribe), inside a RUNE CIRCLE (the user's pick A, 2026-10-16: the 24 Elder Futhark between two
 	// thin circles). The circle rests dim and still; it lights ice-blue and turns while he can (re)inscribe — his silver
 	// is the card acting — and violet all through his acting turn once Rune Mastery is his (second rune picked or not) (the turning + breathing glow = the
-	// Dashboard switch). The second rune rides as a violet badge. A tap opens the rune panel (the phone: a bottom sheet).
+	// Dashboard switch). The second rune rides as a violet badge. A tap opens the rune panel: a drawer inside the dash (the phone: a sheet above the hand).
 	import { onDestroy } from 'svelte'
 	import { RUNES, type Rune } from '$lib/heropower'
 	import RuneMark from './RuneMark.svelte'
@@ -36,7 +36,8 @@
 	const K = 15 / 16, R = 72.5
 	const GLYPHS = FUTHARK.map((d, i) => ({ d, tf: `rotate(${i * 15} 100 100) translate(${100 - 5 * K} ${100 - R - 8 * K}) scale(${K})` }))
 	const uid = `snr${Math.random().toString(36).slice(2, 8)}`
-	let open = false
+	/** the panel is out (desktop: the dash makes room for it) */
+	export let open = false
 	let draft: Rune[] = [...(runes ?? RUNES)]
 	$: active = runes?.[turnIdx] ?? null
 	// the circle lights: ice while he may inscribe, violet while Rune Mastery waits for a second rune
@@ -70,7 +71,7 @@
 		{#if second}<span class="two"><RuneMark rune={second} size={Math.round(size * 0.42)} second fx={false} /></span>{/if}
 	</button>
 	{#if open}
-		<RunePanel {runes} bind:draft {turnIdx} {canEdit} {canSecond} {second} {fx} variant={phone ? 'sheet' : 'pop'} hidden={phone && reading} {handUp} {land} {onSecond} onClose={() => (open = false)} />
+		<RunePanel {runes} bind:draft {turnIdx} {canEdit} {canSecond} {second} {fx} variant={phone ? 'sheet' : 'drawer'} hidden={phone && reading} {handUp} {land} {onSecond} onClose={() => (open = false)} />
 	{/if}
 </span>
 

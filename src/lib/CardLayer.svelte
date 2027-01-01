@@ -251,6 +251,7 @@
 	$: igReady = myPower === 'ignatia' && canFlip($ms, clientId, pctx);
 	$: igUsed = myPower === 'ignatia' && flipUsed($ms, clientId, pctx);
 	// Snorri: his runes (public — every board shows them under his slots), Inscribe while his silver acts, Rune Mastery
+	let snOpen = false;
 	$: snRunes = myPower === 'snorri' ? runesOf($ms, clientId) : null;
 	$: snSecond = myPower === 'snorri' ? secondRune($ms, clientId, pctx) : null;
 	$: snEdit = myPower === 'snorri' && canInscribe($ms, clientId, pctx);
@@ -1391,7 +1392,7 @@
 		<GydionBook {size} phone={mobile} fx={dashFx} ult={!!mine?.ultimate} mode={gyBtnMode} school={gySchool} left={gyBookL.filter((x) => x !== 'wish').length} wishes={gySt.wish ?? 0}
 			label={gyM === 'prepare' ? 'Spellbook · Prepare Spells' : gyM === 'cast' ? 'Spellbook · cast a spell' : 'Spellbook'} onPress={() => (gyOpen = !gyOpen)} />
 	{:else if myPower === 'snorri'}
-		<SnorriRunes {size} runes={snRunes} {turnIdx} second={snSecond} ult={!!mine?.ultimate} canEdit={snEdit} canSecond={snCan2} fx={dashFx} phone={mobile} {land} reading={selected != null} handUp={snHandUp} onDraft={snDraft} onSecond={snPickSecond} />
+		<SnorriRunes {size} bind:open={snOpen} runes={snRunes} {turnIdx} second={snSecond} ult={!!mine?.ultimate} canEdit={snEdit} canSecond={snCan2} fx={dashFx} phone={mobile} {land} reading={selected != null} handUp={snHandUp} onDraft={snDraft} onSecond={snPickSecond} />
 	{/if}
 {/snippet}
 {#snippet radiusCtl()}
@@ -2201,7 +2202,7 @@
 			</div>
 		{/if}
 		<div class="h2dash">
-			<HudDash cs={mine} swapOffer={!!mateOff} runes={runeMap[clientId]} runeFx={dashFx} power={myPower ? powerBtn : undefined} name={myName} color={colorHex(myColor)} team={myTeam === 'blue' ? 'blue' : 'orange'} {turnIdx} {revealed} ini={myInit} marks={statusMap[clientId] ?? EMPTY_STATUS} {markArt}
+			<HudDash drawer={myPower === 'snorri' ? snOpen : undefined} drawerTight={canvasW / 2 < DASH_W / 2 + 70 + Math.max(myUltOpen ? 96 : 0, dockRack)} cs={mine} swapOffer={!!mateOff} runes={runeMap[clientId]} runeFx={dashFx} power={myPower ? powerBtn : undefined} name={myName} color={colorHex(myColor)} team={myTeam === 'blue' ? 'blue' : 'orange'} {turnIdx} {revealed} ini={myInit} marks={statusMap[clientId] ?? EMPTY_STATUS} {markArt}
 				ultIdx={myUlt} {ultReady} deckCount={deckCards(mine).length} levelUp={iMustLevel} order={order2} fxAt={(t) => !!fxFor(clientId, slotIdx(mine, t))}
 				autoHide={autoRetract} spread={spreadHand} docked={dockHand} hand={handOrdered} onReorder={reorderHand} rowMax={h2rowMax} {ringColor} {armed} {pingArmed} discOpen={discOpen === 'dash'} radius={radiusCtl} tokens={tokenCtl}
 				onMe={() => (overlayId = clientId)} onCoins={changeCoins} onSlot={(e, t) => peekSlot(e, mine, t)}

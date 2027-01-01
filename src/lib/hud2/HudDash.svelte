@@ -55,6 +55,11 @@
 	export let order: Order = { label: 'Commit', kind: 'off' };
 	export let fxAt: (t: number) => boolean = () => false;
 	// hand options (1.0)
+	/** Snorri's rune drawer: open = the item bubbles step aside and the runes take their place (it widens ~100 px; the
+	 *  RunePanel hangs itself in .dstat). undefined = no drawer on this dash */
+	export let drawer: boolean | undefined = undefined;
+	/** no room to widen (a portrait tablet, or the hand docked on a small window): the name steps aside too while it's open */
+	export let drawerTight = false;
 	export let autoHide = true;
 	export let spread = false;
 	export let docked = false;
@@ -183,7 +188,7 @@
 	const fire = (fn?: () => void) => { if (Date.now() - ringAt < 450) return; fn?.(); };
 </script>
 
-<div class="mydash is-{team}" class:haspow={!!power} class:docked={docked && !!cs} class:ulted={ultOpen} class:ascended={cs?.ultimate} class:ringonly={!cs} style="--dw:{dockW}px">
+<div class="mydash is-{team}" class:haspow={!!power} class:docked={docked && !!cs} class:ulted={ultOpen} class:ascended={cs?.ultimate} class:ringonly={!cs} class:dtight={drawer && drawerTight} style="--dw:{dockW}px">
 	<div class="dbody">
 		{#if cs}
 		<!-- the ultimate's compartment (opens out from under the level ring, which slides left) -->
@@ -220,7 +225,7 @@
 			</span>
 		</div>
 		{#if power}<div class="dpow">{@render power(48)}</div>{/if}
-		<StatBubbles {cs} size={27} cols={3} />
+		{#if drawer === undefined}<StatBubbles {cs} size={27} cols={3} />{:else}<div class="dstat" class:wide={drawer}><span class="dsb"><StatBubbles {cs} size={27} cols={3} /></span></div>{/if}
 
 		<div class="dwells" class:rw={!!runes}>
 			{#each [0, 1, 2, 3] as t (t)}
@@ -324,6 +329,13 @@
 	.dme { flex: none; display: flex; flex-direction: column; gap: 4px; width: 112px; }
 	/* a 4★ hero's button: the name block gives up a little room for it */
 	.haspow .dme { width: 100px; }
+	.dstat { flex: none; position: relative; width: 93px; height: 66px; display: flex; align-items: center; transition: width 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+	.dstat.wide { width: 198px; }
+	.dsb { transition: opacity 0.16s 0.14s; }
+	.dstat.wide .dsb { opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+	@media (prefers-reduced-motion: reduce) { .dstat { transition: none; } }
+	.haspow .dme { transition: width 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), margin-right 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.14s; }
+	.dtight .dme { width: 0; margin-right: -20px; opacity: 0; overflow: hidden; pointer-events: none; }
 	.dpow { flex: none; min-width: 52px; height: 52px; display: grid; place-items: center; }
 	.dmn { padding: 0; border: 0; background: none; text-align: left; font-size: 19px; line-height: 1; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 	.dmh { font-size: 11px; line-height: 1; color: var(--th); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

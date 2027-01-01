@@ -2,10 +2,10 @@
 	// Snorri's rune panel: the four runes in a row under I–IV. While he may inscribe (his silver acting, or the host
 	// fixing them) drag a rune onto another slot and the two trade places, or tap one and then the other — the action
 	// ring then confirms "Inscribe". With his ultimate, on his own turn, a row of the three inactive runes picks Rune Mastery's second
-	// rune for this turn (acts at once; tap it again to clear). variant: pop = the
-	// desktop's slim column, I at the top, in the gap between the left player boards and the cards (2027-01-01, the user:
-	// it must never cover the hand or a card being read), sheet = the phone's, above the raised hand, modal = the host's
-	// window from the Game lobby. pop / sheet hang on the game's root, so they sit above the card view's dimming.
+	// rune for this turn (acts at once; tap it again to clear). variant: drawer = the
+	// desktop's: inside the dash, in the item bubbles' place beside his rune button (2027-01-01, the user's pick of three;
+	// a panel anywhere over the board covered cards or looked lost) — while he can't inscribe, a tap on an inactive rune
+	// there IS Rune Mastery's pick; sheet = the phone's, above the raised hand, modal = the host's window from the lobby.
 	import { RUNES, RUNE_NAME, type Rune } from '$lib/heropower'
 	import RuneMark from './RuneMark.svelte'
 
@@ -17,7 +17,7 @@
 	export let second: Rune | null = null
 	export let fx = true
 	export let title = 'Inscribe the Runes'
-	export let variant: 'pop' | 'sheet' | 'modal' = 'pop'
+	export let variant: 'drawer' | 'sheet' | 'modal' = 'sheet'
 	export let onSecond: (r: Rune | null) => void = () => {}
 	export let onClose: () => void = () => {}
 	/** out of the way for now (the phone, while a card is read large) */
@@ -32,6 +32,7 @@
 	$: if (!canEdit) drag = null
 	function swap(a: number, b: number) { const d = [...draft]; [d[a], d[b]] = [d[b], d[a]]; draft = d }
 	function tap(i: number) {
+		if (pick2) { const r = runes![i]; if (r && r !== active) onSecond(second === r ? null : r); return }
 		if (!canEdit || Date.now() < quiet) return
 		if (pick == null) { pick = i; return }
 		if (pick !== i) swap(pick, i)
@@ -67,23 +68,25 @@
 		drag = null; over = null
 	}
 	const drop = () => { drag = null; over = null }
-	/** hang the panel on the game's root */
+	/** hang the panel where it lives: the drawer in the dash, the sheet on the game's root */
 	function onRoot(node: HTMLElement) {
-		const home = variant === 'modal' ? null : node.closest('.gamewrap')
+		const home = variant === 'modal' ? null : variant === 'drawer' ? node.closest('.mydash')?.querySelector('.dstat') : node.closest('.gamewrap')
 		home?.appendChild(node)
 		return { destroy() { if (home) node.remove() } }
 	}
 	$: active = runes?.[turnIdx] ?? null
 	$: inactive = runes ? runes.filter((r) => r !== active) : []
-	$: big = variant === 'pop' ? 40 : 46
+	$: big = variant === 'drawer' ? 40 : 46
+	/** the drawer, when the runes themselves are the second-rune buttons */
+	$: pick2 = variant === 'drawer' && !canEdit && canSecond && !!runes
 </script>
 
-<div class="rp {variant}" class:edit={canEdit} class:land class:away={hidden} style="--hu:{handUp}px; --ph:{canSecond && runes ? 306 : 247}px" bind:this={box} use:onRoot role="dialog" tabindex="-1" aria-label={title} on:click|stopPropagation on:keydown={(e) => { if (variant === 'modal') { e.stopPropagation(); if (e.key === 'Escape') onClose() } }}>
-	<div class="rh"><b>{variant === 'pop' ? 'Runes' : title}</b><button class="rx" on:click={onClose} aria-label="Close">✕</button></div>
+<div class="rp {variant}" class:edit={canEdit} class:vio={pick2} class:land class:away={hidden} style="--hu:{handUp}px;" bind:this={box} use:onRoot role="dialog" tabindex="-1" aria-label={title} on:click|stopPropagation on:keydown={(e) => { if (variant === 'modal') { e.stopPropagation(); if (e.key === 'Escape') onClose() } }}>
+	{#if variant !== 'drawer'}<div class="rh"><b>{title}</b><button class="rx" on:click={onClose} aria-label="Close">✕</button></div>{/if}
 	<div class="row">
 		{#each [0, 1, 2, 3] as i (i)}
 			{@const r = shown?.[i] ?? null}
-			<button class="cell" class:now={i === turnIdx} class:pick={pick === i} class:edit={canEdit} class:over={over === i} class:held={drag?.on && drag.i === i} disabled={!canEdit} title={r ? `${ROMAN[i]} · ${RUNE_NAME[r]}` : ROMAN[i]}
+			<button class="cell" class:now={i === turnIdx} class:pick={pick === i} class:edit={canEdit} class:over={over === i} class:held={drag?.on && drag.i === i} class:two={pick2 && r !== active} disabled={!canEdit && !(pick2 && r !== active)} title={r ? `${ROMAN[i]} · ${RUNE_NAME[r]}` : ROMAN[i]}
 				on:click={() => tap(i)} on:pointerdown={(e) => down(e, i)} on:pointermove={move} on:pointerup={up} on:pointercancel={drop}>
 				<small>{ROMAN[i]}</small>
 				<span class="mk" style={drag?.on && drag.i === i ? `transform: translate(${drag.dx}px, ${drag.dy}px) scale(1.12)` : ''}><RuneMark rune={r} size={big} on={!canEdit && !!r && i === turnIdx} second={!canEdit && !!r && r === second} {fx} /></span>
@@ -91,7 +94,7 @@
 			</button>
 		{/each}
 	</div>
-	{#if canSecond && runes}
+	{#if canSecond && runes && variant !== 'drawer'}
 		<div class="sec">
 			<span class="sl">Second rune</span>
 			{#each inactive as r (r)}
@@ -106,20 +109,21 @@
 		background: linear-gradient(180deg, rgba(16, 40, 66, 0.99), rgba(6, 19, 34, 0.99)); border: 1px solid rgba(216, 179, 106, 0.45); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6); }
 	.rp.edit { user-select: none; -webkit-user-select: none; }
 	.rp.away { display: none; }
-	/* desktop: 96 wide, its right edge 258 left of the middle = between the left boards (they end at 364) and the large
-	   card's arrows; its foot above the tallest a hovered hand card gets (340 over the hand's foot), below the order row */
-	.rp.pop { position: absolute; z-index: 32; zoom: var(--uis, 1); width: 96px; left: calc(50% - 354px); bottom: min(470px, calc(100% - 164px - var(--ph))); padding: 7px 8px 8px; }
-	.pop .rh { margin-bottom: 5px; gap: 2px; }
-	.pop .rh b { font-size: 14px; }
-	.pop .rx { width: 20px; height: 20px; font-size: 9px; padding: 0; }
-	.pop .row { grid-template-columns: 1fr; gap: 4px; }
-	.pop .cell { flex-direction: row; gap: 6px; padding: 3px 8px 3px 6px; }
-	.pop .cell small { width: 15px; text-align: center; }
-	.pop .cell em { display: none; }
-	.pop .sec { margin-top: 7px; padding-top: 6px; gap: 3px; }
-	.pop .sec .chip { padding: 0; justify-content: center; }
-	.pop .sec .chip span:last-child { display: none; }
-	.pop .sl { font-size: 10px; text-align: center; margin: 0; }
+	/* the drawer: a lit compartment of the dash — ice while he may inscribe, violet while he may pick a second rune */
+	.rp.drawer { --dc: rgba(216, 179, 106, 0.4); position: absolute; left: 0; top: 50%; z-index: 4; width: 198px; height: 68px; margin-top: -34px; padding: 0 5px; display: flex; align-items: center; border: 0; border-radius: 12px;
+		background: linear-gradient(180deg, rgba(127, 208, 255, 0.1), rgba(4, 14, 26, 0.35)); box-shadow: inset 0 0 0 1px var(--dc); animation: rpd 0.24s 0.08s ease-out both; }
+	.rp.drawer.edit { --dc: rgba(127, 208, 255, 0.65); } .rp.drawer.vio { --dc: rgba(185, 138, 240, 0.7); }
+	@keyframes rpd { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+	.drawer .row { flex: 1; gap: 2px; }
+	.drawer .cell { gap: 4px; padding: 3px 0 4px; background: none; border-radius: 9px; }
+	.drawer .cell.edit { border-color: transparent; }
+	.drawer .cell.over { border-color: var(--brass-hi); background: rgba(216, 179, 106, 0.2); }
+	.drawer .cell.held { border-color: rgba(244, 223, 168, 0.5); }
+	.drawer .cell.pick { border: 1px dashed var(--brass-hi); }
+	.drawer .cell small { font-size: 10px; }
+	.drawer .cell em { display: none; }
+	.drawer .cell.two { cursor: pointer; }
+	.drawer .cell.two:hover { border-color: rgba(185, 138, 240, 0.7); }
 	.rp.sheet { position: fixed; z-index: 32; left: 8px; right: 8px; width: auto; bottom: calc(var(--hu) + 8px + env(safe-area-inset-bottom, 0px)); }
 	.rp.sheet.land { left: calc(var(--lw, 0px) + 6px); right: calc(var(--rw, 0px) + 6px); bottom: calc(var(--hu) + 6px); padding: 6px 10px 8px; }
 	.sheet.land .rh { margin-bottom: 3px; }
