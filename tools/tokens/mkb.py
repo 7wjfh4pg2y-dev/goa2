@@ -81,6 +81,81 @@ def nmb7(b):   # laid in dry grass, evening
         for k in range(70): x=r.uniform(-1.1,1.1); l=r.uniform(.12,.30); q=r.uniform(-.09,.09); m=np.maximum(m,b.poly([(x-.018,y+.05),(x+.018,y+.05),(x+q,y-l)]))
         m=np.maximum(m,b.soft(b.y-y-.02)); b.shape(m,co,.009); b.mix(m*b.soft(b.y*0+.35-np.abs(b.n(.2,.012))),li,.6)
     
+def swirl(b,cx,cy,cols,arms=3,tw=3.2):
+    R=np.hypot(b.x-cx,b.y-cy)+1e-3; a=np.arctan2(b.y-cy,b.x-cx)+tw*np.log(R+.25)+.10*b.n(.12); v=np.sin(a*arms)+.55*np.sin(a*(arms*2+1)+1.3)
+    for lv,co in cols: b.mix(st(v,lv,lv+.07),co)
+def nr1(b):   # light welling up round the stone
+    R=np.hypot(b.x,b.y); b.mix(b.x*0+1,'#06122c'); swirl(b,0,0,((-.5,'#0c3a7a'),(.2,'#1484d0'),(.85,'#6ae4ff'),(1.25,'#f0ffff')),4,2.4)
+def nr2(b):   # the golden ring he turns them on
+    R=np.hypot(b.x,b.y); b.mix(b.x*0+1,'#1a0c34')
+    for q,co in((1.0,'#331356'),(.80,'#5a1e6c')): b.mix(b.soft(q+.03*b.n(.12)-R),co)
+    b.hatch(np.clip(R-.35,0,.7)*.9,-38,'#0a0420',.024,.36,.95)
+    for q,w,co in((.86,.120,'#8a3410'),(.86,.078,'#f0901c'),(.86,.030,'#fff0a0')): b.mix(b.soft(w*(.62+.38*np.sin(np.arctan2(b.y,b.x)*2+.6))*.5-np.abs(R-q-.018*np.sin(np.arctan2(b.y,b.x)*7))),co)
+    r=np.random.RandomState(4)
+    for k in range(26): a=r.uniform(0,6.28); q=r.uniform(.62,1.0); s=.006+.012*r.rand()**2; b.mix(b.soft(s-np.abs(b.x-q*np.cos(a))-np.abs(b.y-q*np.sin(a))*.6),'#ffd870')
+def nr3(b): b.mix(b.x*0+1,'#141c2c')
+def nr4(b):   # the fells at night
+    f=bands(b,'#060a20',((-.62,'#0c1838'),(-.26,'#122a54'),(.06,'#1a4470'),(.30,'#2a6a8c'))); b.hatch(np.clip(.0-f,0,.7)*.8,-14,'#030614',.026,.34,.9); r=np.random.RandomState(5)
+    for k in range(34): b.mix(b.soft(.004+.009*r.rand()**2-np.abs(b.x-r.uniform(-1,1))-np.abs(b.y-r.uniform(-1,.1))),'#d8f4ff')
+    for y,pk,co,li,sd in((.40,[(-.62,.42,.30),(.10,.24,.22),(.72,.50,.30)],'#10284a','#4a88b0',3),(.66,[(-.9,.20,.3),(.4,.16,.3)],'#0a1630','#244a72',8)):
+        m=b.poly(ridge(b,y,.05,.6,sd,peaks=pk)); b.shape(m,co,.010); b.hatch(m*.5,52,'#030614',.024,.32,.9,1); b.mix(m*st(b.n(.03,.02)-3.2*(b.y-y+.22),.6,1.0),li)
+def nr5(b):   # the hall of the fathers, the red light behind them
+    R=np.hypot(b.x,b.y+.10); b.mix(b.x*0+1,'#1c0830')
+    for q,co in((1.10,'#4a0c4c'),(.86,'#8c1258'),(.62,'#e02468'),(.40,'#ff6a80')): b.mix(b.soft(q+.03*b.n(.10)-R),co)
+    an=np.arctan2(b.y+.10,b.x)/(2*np.pi)*26; r=np.random.RandomState(4); i_=np.floor(an).astype(int)%26; b.mix((np.abs(an%1-.5)<(.08+.20*r.rand(26))[i_])*st(R,.46,.60)*1.,'#ff3a74',.45)
+    for s in(-1,1): m=b.poly([(s*1.3,-1.2),(s*.80,-1.2),(s*.72,-.55),(s*.80,-.1),(s*.70,.4),(s*.78,1.2),(s*1.3,1.2)]); b.shape(m,'#241248',.012); b.hatch(m*.7,52*s,'#0a0420',.026,.34,.9,1)
+def nr6(b):   # the high fells after snow; what the giants left
+    f=bands(b,'#2a4a9c',((-.60,'#4a78c8'),(-.26,'#86b4e4'),(.04,'#f8c8b0'),(.24,'#ffe8b8'))); b.hatch(np.clip(-.30-f,0,.6)*1.0,-14,'#142a6c',.026,.34,.9)
+    for x,y,s,k in((-.62,-.44,.17,1),(.66,-.30,.20,5)): cloud(b,x,y,s,'#a8c0e8','#ffffff',k)
+    for y,pk,co,li,sd in((.30,[(-.70,.40,.26),(.05,.22,.20),(.74,.46,.28)],'#5a78b8','#e8f4ff',3),(.52,[(-.95,.24,.3),(.62,.20,.3)],'#34508c','#c8dcf8',8)):
+        m=b.poly(ridge(b,y,.05,.6,sd,peaks=pk)); b.shape(m,co,.011); b.hatch(m*.45,52,'#14204c',.024,.32,.9,1); b.mix(m*st(b.n(.03,.02)-3.4*(b.y-y+.20),.4,.7),li)
+FRONT=dict()
+def front6(b):   # snow lying over its foot, and pines to say how big it is
+    r=np.random.RandomState(7); top=.50+.05*np.sin(b.x*5+1)+.10*np.exp(-(b.x*2.4)**2)*-1+.02*b.n(.08,.3); m=b.soft(b.y-top); b.shape(m,'#f4faff',.012); b.mix(m*b.soft(b.y-top-.10-.03*np.sin(b.x*8)),'#b4cdec'); b.hatch(m*st(b.y,.66,1.0)*.8,-10,'#3a5a9c',.026,.32,.9,1)
+    for x,y,s in((-.80,.70,.17),(-.62,.76,.13),(.80,.68,.18),(.62,.77,.12),(.48,.70,.09)):
+        for k in range(3): z=y-s*(.25+.42*k); w=s*(.52-.13*k); b.shape(b.poly([(x-w,z),(x+w,z),(x,z-s*.62)]),'#1c4a4c',.008); b.mix(b.poly([(x-w*.5,z-s*.24),(x+w*.12,z-s*.24),(x,z-s*.60)]),'#e8f6ff')
+AG={'1':('#2a0610','#7a1020','#d8283a','#ff8a6a','#fff0d8'),'2':('#061640','#123c90','#2a86e0','#8ad4ff','#f4ffff'),'3':('#042a20','#0c6048','#22a870','#9cf0a0','#fcffe0'),'4':('#3a1404','#8c3c08','#f08c18','#ffd050','#fffbe0')}
+def agate(b,k):   # a split stone: every ring grew round the shape at its heart
+    z=np.load(P+f'lay-nr9{k}.npz')['a'].astype(np.float32); H=z.shape[0]; s=.80; A=np.float32([[s,0,H/2*(1-s)],[0,s,H/2*(1-s)]]); z=cv2.warpAffine(z,A,(H,H),flags=cv2.INTER_AREA); z=cv2.resize(z,(b.W,b.W),interpolation=cv2.INTER_AREA) if H!=b.W else z
+    q=(z>.5).astype(np.uint8); kk=max(3,int(.018*b.h))|1; q=cv2.morphologyEx(q,cv2.MORPH_CLOSE,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(kk,kk))); d=cv2.distanceTransform(1-q,cv2.DIST_L2,5)/b.h; di=cv2.distanceTransform(q,cv2.DIST_L2,5)/b.h; R=np.hypot(b.x,b.y); C=AG[k]; w=.10*b.n(.22)+.035*b.n(.07); rim=.90+.020*b.n(.06); t=np.clip(d/(np.maximum(rim-R,0)+d+1e-3),0,1); u=t+w*np.clip(d/.12,0,1)*.32
+    b.mix(b.x*0+1,C[0]); E=np.array([.0,.07,.12,.20,.25,.36,.42,.47,.58,.64,.70,.80,.86,.93]); cs=[C[4],C[2],C[1],C[3],C[2],C[1],C[4],C[2],C[1],C[3],C[2],C[0],C[1],C[0]]
+    for e,co in zip(E,cs): b.mix(st(u,e-.004,e+.004),co)
+    fine=np.abs((u*46)%1-.5); b.mix((1-st(fine,.05,.16))*st(b.n(.16),-.3,.3)*.9,INK,.55); jag=np.zeros_like(b.x)
+    for e in E[1:]: jag=np.maximum(jag,1-st(np.abs(u-e)/np.maximum(np.hypot(*np.gradient(u))*b.h,1e-3)*1.0,.004,.0075))
+    b.mix(jag,INK,.95)
+    # the heart: clear crystal, cut in facets
+    r=np.random.RandomState(int(k)+3); pts=r.uniform(-1,1,(90,2)); D=np.full(b.x.shape,9.,np.float32); I=np.zeros(b.x.shape,int); D2=D.copy()
+    for i,(px,py) in enumerate(pts): e=np.hypot((b.x-px)*1.0,(b.y-py)*1.0); c=e<D; D2=np.where(c,D,np.minimum(D2,e)); D=np.where(c,e,D); I=np.where(c,i,I)
+    v=r.rand(90)[I]; cc=np.zeros(b.c.shape,np.float32)
+    for lo,co in((-1,C[3]),(.30,C[4]),(.72,'#ffffff')): m_=(v>lo)[...,None]; cc=np.where(m_,hx(co),cc)
+    qm=st(cv2.GaussianBlur(q.astype(np.float32),(0,0),1.2),.4,.6); b.mix(qm,cc); b.mix(qm*(1-st(D2-D,.006,.014)),C[2]); b.hatch(qm*st(b.x*.6+b.y,-.2,.7)*.6,-38,C[1],.022,.32,.9,1); b.mix(np.clip(b.edge(q.astype(np.float32),.013,.4),0,1),INK); 
+    m=b.soft(R-rim); b.shape(m,'#4a4656',.013); b.mix(m*b.soft(-(b.x*.6+b.y*.8)-.45),'#8a86a0'); b.hatch(m*.8,38,INK,.022,.34,.9,1)
+def nrg1(b): b.mix(b.x*0+1,'#141020')
+nrg2=nrg3=nrg4=nrg1
+def pen(b,k):   # what the pen adds over the painted stone: growth lines in every ring, light struck off the crystal
+    z=np.load(P+f'geo-{k}.npz'); W=b.W; h=b.h; n=z['u'].shape[0]; f=h*2/n; A=np.float32([[f,0,W/2-h+f/2],[0,f,W/2-h+f/2]]); g=lambda a,i=cv2.INTER_CUBIC:cv2.warpAffine(a.astype(np.float32),A,(W,W),flags=i,borderMode=cv2.BORDER_REPLICATE)
+    u=g(z['u']); q=g(z['q'],1); lip=g(z['lip'],1); bi=g(np.where(z['bi']==99,-5,z['bi']),0); di=g(z['di']); on=(bi>=0)*(1-lip); E=np.array([0,.055,.115,.20,.255,.345,.41,.445,.52,.60,.665,.70,.78,.855,.90,.955,1.01]); j=np.clip(np.round(bi).astype(int),0,15); t=np.clip((u-E[j])/(E[j+1]-E[j]),0,1); wd=E[j+1]-E[j]; N1=b.n(.09); N2=b.n(.20)
+    gu=np.maximum(np.hypot(*np.gradient(cv2.GaussianBlur(u,(0,0),1.5)))*h,.2)   # u per unit, so lines keep one weight
+    lines=np.zeros_like(u)
+    for c in(.16,.33,.52,.70,.86): dd=np.abs(t-c-.05*N1)*wd/gu; lines=np.maximum(lines,(1-st(dd,.0016+.0014*np.clip(N2,-.8,1.5),.0042+.0014*np.clip(N2,-.8,1.5)))*st(b.n(.05)+.6*b.n(.14),-.5+.5*abs(c-.5),.2)*(wd/gu>.018))
+    b.mix(lines*on,INK,.88); dd=np.abs(t-.08)*wd/gu; b.mix((1-st(dd,.002,.0045))*on*st(N1,-.2,.4)*st(-(b.x*.6+b.y*.8),-.35,.25),'#ffffff',.75)
+    b.mix(st(b.n(.004),2.15,2.6)*on*st(N2,-.2,.8),INK,.8); sh=st(b.x*.55+b.y*.83,.25,.95)*on; b.hatch(sh*.8,-52,INK,.017,.34,.8,1)
+    glow=cv2.GaussianBlur(q,(0,0),.045*h); b.c=1-(1-b.c)*(1-(np.clip(glow-.0,0,1)*on*.42)[...,None]*hx({'1':'#ff4a40','2':'#30b0ff','3':'#40f0a0','4':'#ffa820'}[k]))
+    r=np.random.RandomState(int(k)+2); ys,xs=np.nonzero((di>.045)&(q>.9)); 
+    for i in r.choice(len(xs),7,replace=False):
+        x,y=(xs[i]-W/2)/h,(ys[i]-W/2)/h; s=r.uniform(.022,.052); X,Y=np.abs(b.x-x),np.abs(b.y-y); st_=np.maximum(b.soft(.0045*(1-X/s/1.0)-Y)*(X<s),b.soft(.0045*(1-Y/s/1.3)-X)*(Y<s*1.3)); st_=np.maximum(st_,b.soft(.0085-np.hypot(b.x-x,b.y-y))); b.mix(st_,'#ffffff')
+nr9=nr1
+for _k in(1,2,3,4,5,6,9):
+    for _i in(1,2,3,4): globals()[f'nr{_k}{_i}']=globals()[f'nr{_k}']
+RMP=[hx(c) for c in ('#04204c','#0b4c9c','#1a8ce0','#62d4ff','#e4fcff')]
+def holo(c): v=np.clip((c*np.float32([.30,.50,.35])).sum(-1)*1.02-.06,0,1)*4; i=np.clip(v.astype(int),0,3); f=st((v-i)[...,None],.3,.7); R_=np.stack(RMP).astype(np.float32); return R_[i]*(1-f)+R_[i+1]*f
+def nr8(b):   # firelight on a hall's painted boards
+    R=np.hypot(b.x,b.y); b.mix(b.x*0+1,'#3c0c1c'); 
+    for q,co in((1.02,'#7a1424'),(.78,'#b8282c'),(.52,'#e0482c')): b.mix(b.soft(q+.03*b.n(.12)-R),co)
+    b.hatch(np.clip(R-.35,0,.7)*.8,-38,'#1c0410',.024,.36,.95); a=np.arctan2(b.y,b.x)
+    for q,w in((.93,.012),(.80,.010)): b.mix(b.soft(w-np.abs(R-q)),'#ffb838')
+    z=np.abs(((a/(2*np.pi))*36)%1-.5)*2; b.mix(b.soft(.014-np.abs(R-.835-.06*z)),'#ffb838')
+for _i in(1,2,3,4): globals()[f'nr8{_i}']=nr8
 nmp6=nmp1; nmp4=nmp1; nmp5=nmp1
 ICO=['attack','defense_silver','initiative']; IC='../../src/lib/cards/images/'
 def sink(b,x,y,r,i,a=0):   # a plaque that is itself a downward arrow, dripping, with the game's own symbol on it
@@ -90,13 +165,19 @@ def sink(b,x,y,r,i,a=0):   # a plaque that is itself a downward arrow, dripping,
     o=Image.open(IC+ICO[i]+'.png').convert('RGBA'); k=(1.14 if i==0 else .98)*r*b.h/max(o.size); o=o.resize((max(1,round(o.width*k)),max(1,round(o.height*k))),Image.LANCZOS); o=np.asarray(o).astype(np.float32)/255; X,Y=round(b.W/2+x*b.h-o.shape[1]/2),round(b.W/2+(y-r*.37)*b.h-o.shape[0]/2)
     rgb=np.clip(o[...,:3]*1.25+(.06 if i!=2 else .30),0,1); z=b.c[Y:Y+o.shape[0],X:X+o.shape[1]]; al=o[...,3:]; b.c[Y:Y+o.shape[0],X:X+o.shape[1]]=z*(1-al)+rgb*al
 OVER=dict(nmp4=[(-.50,.46,.26,0,0),(0,.63,.27,1,0),(.50,.46,.26,2,0)],nmp5=[(-.44,-.52,.24,0,0),(-.62,.01,.24,1,0),(-.44,.54,.24,2,0)])
-FIT=dict(nmp6=(.93,.02,.0),nmp4=(.80,-.02,-.20),nmp5=(.88,.23,-.03),nmb4=(1,0,0),nmb5=(1.18,.02,-.06),nmb6=(.96,-.02,.01),nmb7=(.98,0,0),nmp1=(.93,.02,.0),nmp2=(.86,-.03,.0),nmp3=(.98,0,0),nmb1=(.98,0,.02),nmb2=(.93,.0,-.02),nmb3=(.95,.02,-.01))
+FIT=dict(nr51=(.90,0,.02),nr52=(.96,0,.02),nr53=(.94,0,.03),nr54=(.95,0,.02),nr61=(1.02,0,.16),nr62=(1.0,0,.10),nr63=(1.02,-.02,.20),nr64=(1.02,0,.18),nmp6=(.93,.02,.0),nmp4=(.80,-.02,-.20),nmp5=(.88,.23,-.03),nmb4=(1,0,0),nmb5=(1.18,.02,-.06),nmb6=(.96,-.02,.01),nmb7=(.98,0,0),nmp1=(.93,.02,.0),nmp2=(.86,-.03,.0),nmp3=(.98,0,0),nmb1=(.98,0,.02),nmb2=(.93,.0,-.02),nmb3=(.95,.02,-.01))
 if __name__=='__main__':
     for s in sys.argv[1:]:
-        z=np.load(P+f'lay-{dict(nmp5="nmp4").get(s,s)}.npz'); c,a=z['c'],z['a']; H,W=a.shape; S=W/1000; h=70/176*W; k,dx,dy=FIT[s]; A=np.float32([[k,0,W/2*(1-k)+dx*h],[0,k,H/2*(1-k)+dy*h]]); c,a=[cv2.warpAffine(q,A,(W,H),flags=cv2.INTER_AREA) for q in(c,a)]
-        d=cv2.GaussianBlur(cv2.distanceTransform((a<.5).astype(np.uint8),cv2.DIST_L2,5)/S,(0,0),max(.3,S)); q1=1-st(d,9,10.5); q2=1-st(d,5,6.2); o=np.zeros_like(c)+hx('#fffaf0'); o=o*(1-q2[...,None])+INK*q2[...,None]; o=o*(1-a[...,None])+c*a[...,None]; q1=np.maximum(q1,a)
-        b=B(W,31,'#000000'); globals()[s](b); b.fr('#0a0618',.82,1.12,.55); g=b.c; y=np.arange(H)
+        if s[:3]=='nr7': b=B(int(sys.argv[-1]) if sys.argv[-1].isdigit() and len(sys.argv[-1])>2 else 1000,31,'#000000'); agate(b,s[3]); b.fr('#0a0618',.90,1.12,.4); W=b.W; o=b.c; ed=st(np.hypot(b.x,b.y),.972,.985)[...,None]; o=o*(1-ed)+INK*ed; al=1-st(np.hypot(b.x,b.y),.992,1.0); h=int(b.h)+1; Image.fromarray((np.dstack([np.clip(o,0,1),al])[W//2-h:W//2+h,W//2-h:W//2+h]*255+.5).astype(np.uint8)).save(P+f'mark-{s}.png'); continue
+        if s.isdigit(): continue
+        z=np.load(P+f'lay-{dict(nmp5="nmp4").get(s,s)}.npz'); c,a=z['c'],z['a']; H,W=a.shape; S=W/1000; h=70/176*W; sp=s[:3]=='nr4'; c=holo(c) if sp else c; KL,IN=(hx('#7ae0ff'),hx('#04142e')) if sp else (hx('#dff6ff'),INK) if s[:3]=='nr1' else (hx('#fffaf0'),INK); k,dx,dy=FIT.get(s,(1,0,0)); A=np.float32([[k,0,W/2*(1-k)+dx*h],[0,k,H/2*(1-k)+dy*h]]); c,a=[cv2.warpAffine(q,A,(W,H),flags=cv2.INTER_AREA) for q in(c,a)]
+        d=cv2.GaussianBlur(cv2.distanceTransform((a<.5).astype(np.uint8),cv2.DIST_L2,5)/S,(0,0),max(.3,S)); q1=1-st(d,9,10.5); q2=1-st(d,5,6.2); o=np.zeros_like(c)+KL; o=o*(1-q2[...,None])+IN*q2[...,None]; o=o*(1-a[...,None])+c*a[...,None]; q1=np.maximum(q1,a)
+        b=B(W,31,'#000000'); globals()[s](b); b.fr('#0a0618',.82,1.12,.55); g=b.c
+        if sp: gl=cv2.GaussianBlur(a.astype(np.float32),(0,0),34*S)[...,None]*.75; g=1-(1-g)*(1-gl*hx('#2a9cff'))
+        y=np.arange(H)
         o=g*(1-q1[...,None])+o*q1[...,None]; 
+        if s[:3]=='nrg': b.c=o; pen(b,s[3]); o=b.c
+        if s[:3]=='nr6': b.c=o; front6(b); o=b.c
         if s in OVER: b.c=o; [sink(b,*q[:4],q[4]) for q in OVER[s]]; o=b.c
         ed=st(np.hypot(b.x,b.y),.972,.985)[...,None]; o=o*(1-ed)+INK*ed; al=1-st(np.hypot(b.x,b.y),.992,1.0); h=int(h)+1; m=np.dstack([np.clip(o,0,1),al])[H//2-h:H//2+h,W//2-h:W//2+h]
         Image.fromarray((m*255+.5).astype(np.uint8)).save(P+f'mark-{s}.png'); Image.fromarray((np.clip(o,0,1)*255).astype(np.uint8)).save(P+f'mfull-{s}.png')
