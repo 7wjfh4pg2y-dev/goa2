@@ -840,6 +840,7 @@ export function updateCanvas(
 	}
 }
 
+import { MARKER_ART } from "../board/compArt"
 import {
 	cardStats,
 	Color,
@@ -854,6 +855,12 @@ import {
 
 export const images: Map<string, HTMLImageElement> = new Map();
 const baseImageModules = import.meta.glob("./images/*.png", { eager: true, import: "default" }) as Record<string, string>
+// Snorri's runes in his card text are the same split agates as his markers (the user, 2027-01-01: far more readable than
+// the printed grey symbols): both spellings (rune_axe, rune_axe_marker) draw the marker's picture
+for (const r of ['axe', 'bird', 'anvil', 'horn']) {
+  const art = MARKER_ART[`rune_${r}_marker`]
+  if (art) baseImageModules[`./images/rune_${r}.png`] = baseImageModules[`./images/rune_${r}_marker.png`] = art
+}
 const cardImageModules = import.meta.glob("./images/cards/*/*.webp", { eager: true, import: "default" }) as Record<string, string>
 let cardDescriptionIndent = 490
 let descriptionFontSizeAdjustment = 0
