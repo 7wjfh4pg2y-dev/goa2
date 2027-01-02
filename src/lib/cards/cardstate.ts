@@ -58,6 +58,8 @@ export interface PlayerCardState {
 	/** The card this player acted with this turn, when it has since left the slot (retrieved / discarded): the acting
 	 *  order and its ties keep counting it, so nobody after them is skipped. Never outlives the turn. */
 	was?: number
+	/** Min's Inner Strength / Perfect Self is on this round: every item bonus counts twice (autocards `syncDoubled`) */
+	doubled?: boolean
 }
 
 /** A place a card can live in a player's collection. */
@@ -82,6 +84,7 @@ export function statDeltas(s: PlayerCardState): Partial<Record<StatKey, number>>
 		const k = item ? ITEM_STAT[item] : undefined
 		if (k) out[k] = (out[k] ?? 0) + 1
 	}
+	if (s.doubled) for (const k of Object.keys(out) as StatKey[]) out[k] = (out[k] ?? 0) * 2
 	return out
 }
 
@@ -99,6 +102,7 @@ export function statColors(s: PlayerCardState): Partial<Record<StatKey, string[]
 		if (k) (out[k] ??= []).push(cards[idx]?.color ?? 'BRASS')
 	}
 	for (const [k, n] of Object.entries(s.items ?? {}) as Array<[StatKey, number]>) for (let i = 0; i < (n ?? 0); i++) (out[k] ??= []).push('BRASS')
+	if (s.doubled) for (const k of Object.keys(out) as StatKey[]) out[k] = out[k]!.flatMap((c) => [c, c])
 	return out
 }
 
@@ -325,7 +329,8 @@ export function endRound(s: PlayerCardState): PlayerCardState {
 		discard: [],
 		open: undefined,
 		was: undefined,
-		hidden: undefined
+		hidden: undefined,
+		doubled: undefined
 	})
 }
 

@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { applyCardReq, minionDefense, type MatchState, type Piece } from './match'
-import { newPlayerCardState } from './cards/cardstate'
+import { applyCardReq, cardInitiative, minionDefense, type MatchState, type Piece } from './match'
+import { newPlayerCardState, statDeltas, statColors, endRound } from './cards/cardstate'
 import { heroCards } from './cards/deck'
 import { hexNeighbour, hexNeighbours } from './board/hexgeo'
-import { autoOn, behindRule, spacesBehind, heroesOn, leapSpaces, spawnPoints, swapMinions, auraRadius, immuneNow, AUTO_LIVE, saveCards, hexDist } from './autocards'
+import { autoOn, behindRule, spacesBehind, heroesOn, leapSpaces, spawnPoints, swapMinions, auraRadius, immuneNow, AUTO_LIVE, saveCards, hexDist, syncDoubled, playedDefence } from './autocards'
 
 const idx = (hero: string, name: string) => heroCards(hero).findIndex((c) => c.name === name)
 const card = (hero: string, name: string) => heroCards(hero)[idx(hero, name)]
@@ -146,7 +146,21 @@ describe('Brogan', () => {
 		// orange down to 1 minion + Brogan vs 5: they lose 1 — the minion; then the zone is empty and the Titans push
 		const few = { ...ult, pieces: Object.fromEntries(Object.entries(ult.pieces).filter(([, q]) => q.team !== 'orange' || q.kind !== 'minion' || q.id === zoneMinions(ult, 'orange')[0].id)) } as MatchState
 		expect(battleResult(few)).toMatchObject({ orange: 2, blue: 5, loser: 'orange', remove: 1 })
-		expect(battleResult({ ...ult, labRules: false } as MatchState)).toMatchObject({ orange: 6 }) // not without Lab rules
+		expect(battleResult({ ...ult, labRules: false } as MatchState)).toMatchObject({ orange: 7, notes: ['One Man Army counts as a minion'] }) // every game, not only Lab rules
+	})
+	it('Claim / Assert Dominance: enemy minions next to Wuk do not count — heavies too, and only while the effect is on', () => {
+		const s0 = field(false)
+		const blue = zoneMinions(s0, 'blue')
+		// Wuk stands where two Titan minions are next to him: move two beside a free space
+		const spot = s0.pieces.O.hex
+		const pieces = { ...s0.pieces, O: hero('O', 'orange', spot, 'wuk'), [blue[0].id]: { ...blue[0], hex: hexNeighbour(spot, 0) }, [blue[1].id]: { ...blue[1], hex: hexNeighbour(spot, 1) } }
+		const s = { ...s0, pieces, cards: { ...s0.cards, O: newPlayerCardState('wuk') } } as unknown as MatchState
+		const near = [0, 1].filter((d) => inZone(s, hexNeighbour(spot, d))).length
+		expect(near).toBe(2)
+		const on = (name: string) => ({ ...s, effects: [{ id: 'e', pid: 'O', hero: 'wuk', idx: idx('wuk', name), name, dur: 'round', round: 1, turn: 2 }] }) as unknown as MatchState
+		expect(battleResult(s).notes).toBeUndefined()
+		expect(battleResult(on('Claim Dominance'))).toMatchObject({ orange: 6, blue: 5, loser: 'blue', remove: 1, notes: ['Claim Dominance: 1 minion not counted'] })
+		expect(battleResult(on('Assert Dominance'))).toMatchObject({ orange: 6, blue: 4, loser: 'blue', remove: 2 })
 	})
 	it('Shield: a friendly minion defeated in his radius waits; discarding the silver keeps it, × lets it fall', () => {
 		const s0 = field()
@@ -211,5 +225,66 @@ describe('Brogan', () => {
 		const s = field()
 		const a = { ...s, ...applyCardReq(s, { kind: 'defeatHero', pid: 'W', target: 'T' }) } as MatchState
 		expect(a.fallen).toEqual({ round: 1, n: 1 })
+	})
+})
+
+describe('cards that change the turn order or a defence in every game (2027-01-02)', () => {
+	const on = (h: string, name: string) => ({ id: 'e', pid: 'B', hero: h, idx: idx(h, name), name, dur: 'round' as const, round: 1, turn: 2, endRound: 1, endTurn: 4 })
+	const two = (a: string, b: string, bCard: string, more: Partial<MatchState> = {}): MatchState => ({
+		round: 1, turn: 2, seats: 2, host: 'A', map: { cells: {} }, life: { orange: 6, blue: 6 }, tieBreaker: 'orange', revealAt: 1,
+		pieces: { A: hero('A', 'orange', '8_8', a), B: hero('B', 'blue', '20_20', b) },
+		cards: { A: { ...newPlayerCardState(a), pending: 0 }, B: { ...newPlayerCardState(b), pending: idx(b, bCard) } }, ...more
+	}) as unknown as MatchState
+	const printed = (h: string, name: string) => heroCards(h)[idx(h, name)].initiative!
+
+	it('Poison lowers initiative: −1 from Poisoned Dagger, −2 from Poisoned Dart, gone with the marker', () => {
+		const s = two('tigerclaw', 'arien', 'Noble Blade'), base = printed('arien', 'Noble Blade')
+		const poisoned = (card: string) => ({ ...s, pieces: { ...s.pieces, m: { id: 'm', kind: 'token', token: 'marker_poison', team: 'orange', owner: 'A', hex: '20_20', attachedTo: 'B' } }, cards: { ...s.cards, A: { ...s.cards!.A, turns: [idx('tigerclaw', card), null, null, null] } } }) as unknown as MatchState
+		expect(cardInitiative(s, 'B')).toBe(base)
+		expect(cardInitiative(poisoned('Poisoned Dagger'), 'B')).toBe(base - 1)
+		expect(cardInitiative(poisoned('Poisoned Dart'), 'B')).toBe(base - 2)
+		expect(cardInitiative(poisoned('Poisoned Dart'), 'A')).toBe(cardInitiative(s, 'A')) // only who carries it
+	})
+	it('Metamorphosis: +1 initiative for each enemy unit next to Xargatha, with the ultimate only', () => {
+		const s = two('arien', 'xargatha', 'Charm'), base = printed('xargatha', 'Charm')
+		const mn = (id: string, team: string, d: number) => ({ id, kind: 'minion', role: 'melee', team, hex: hexNeighbour('20_20', d) })
+		const pieces = { ...s.pieces, a: mn('a', 'orange', 0), b: mn('b', 'orange', 1), c: mn('c', 'blue', 2), A: hero('A', 'orange', hexNeighbour('20_20', 3), 'arien') }
+		const near = { ...s, pieces } as unknown as MatchState
+		expect(cardInitiative(near, 'B')).toBe(base)
+		expect(cardInitiative({ ...near, cards: { ...near.cards, B: { ...near.cards!.B, ultimate: true } } } as MatchState, 'B')).toBe(base + 3)
+	})
+	it('Inner Strength doubles every item until the round ends', () => {
+		const it0 = { init: 1, atk: 2 }
+		const s = two('arien', 'min', 'Inner Strength')
+		s.cards!.B = { ...s.cards!.B, items: it0 }
+		const e = { ...s, effects: [on('min', 'Inner Strength')] } as unknown as MatchState
+		const d = syncDoubled(e)!
+		expect(statDeltas(d.B)).toEqual({ init: 2, atk: 4 })
+		expect(statColors(d.B).atk).toHaveLength(4)
+		expect(cardInitiative({ ...e, cards: d } as MatchState, 'B')).toBe(printed('min', 'Inner Strength') + 2)
+		expect(syncDoubled({ ...e, cards: d } as MatchState)).toBeNull() // in step: nothing to write
+		expect(syncDoubled({ ...e, cards: d, effects: [] } as MatchState)!.B.doubled).toBeUndefined()
+		expect(statDeltas(endRound(d.B))).toEqual(it0)
+	})
+	it('Stone Carapace / Rock Solid: the played card is his defence, and answers a forced discard', () => {
+		for (const name of ['Stone Carapace', 'Rock Solid']) {
+			const c = idx('mrak', name)
+			const s = two('arien', 'mrak', 'Boulder Rush')
+			s.cards!.B = { ...s.cards!.B, turns: [c, null, null, null] }
+			expect(playedDefence(s, 'B')).toBe(c)
+			const atk = { ...s, attacks: { B: { by: 'A', at: 1, defending: false } } } as unknown as MatchState
+			const a = { ...atk, ...applyCardReq(atk, { kind: 'discardPlayed', pid: 'B', idx: c }) } as MatchState
+			expect(a.attacks!.B).toMatchObject({ discarded: true, card: c })
+			expect(a.cards!.B.discard).toContain(c)
+			expect(applyCardReq(a, { kind: 'attackResolve', pid: 'B', target: 'B', result: 'defended' }).attacks).toEqual({})
+			const f = { ...s, forced: { B: { by: 'A', die: true, at: 1 } } } as unknown as MatchState
+			expect(applyCardReq(f, { kind: 'discardPlayed', pid: 'B', idx: c }).forced).toEqual({})
+		}
+		// any other played card is no defence; the card in play counts only once its effect is on
+		const s = two('arien', 'mrak', 'Stone Carapace', { attacks: { B: { by: 'A', at: 1, defending: false } } } as Partial<MatchState>)
+		expect(playedDefence(s, 'B')).toBeNull()
+		expect(playedDefence({ ...s, effects: [on('mrak', 'Stone Carapace')] } as MatchState, 'B')).toBe(idx('mrak', 'Stone Carapace'))
+		const o = idx('mrak', 'Boulder Rush'), t = { ...s, cards: { ...s.cards, B: { ...s.cards!.B, turns: [o, null, null, null] } } } as MatchState
+		expect(applyCardReq(t, { kind: 'discardPlayed', pid: 'B', idx: o }).attacks).toBeUndefined()
 	})
 })

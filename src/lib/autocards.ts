@@ -212,16 +212,75 @@ export function saveCards(cs: PlayerCardState, kind: 'silver' | 'basic'): number
 	return cs.hand.filter(ok).sort((a, b) => (cards[a]?.color === 'SILVER' ? 0 : 1) - (cards[b]?.color === 'SILVER' ? 0 : 1))
 }
 
-// ── Battle count: heroes who count as minions (Brogan's One Man Army) ──
+// ── Battle count: heroes who count as minions (Brogan's One Man Army), minions that don't count (Wuk's Dominance) ──
+// Live in every game (2027-01-02): without them the wrong team takes minions off.
 const RE_ARMY = /during minion battle you count as a heavy minion/i
-/** extra minions per team in the battle zone's count */
-export function battleExtras(s: AutoS, inZone: (hex: string) => boolean): Record<'orange' | 'blue', number> {
-	const out = { orange: 0, blue: 0 }
+const RE_DOMINATE = /up to (\d) enemy minions? adjacent to you do(?:es)? not count towards the minion total/i
+/** how each team's count in the battle zone changes, and the log's words for it */
+export function battleExtras(s: AutoS, inZone: (hex: string) => boolean): Record<'orange' | 'blue', number> & { notes: string[] } {
+	const out = { orange: 0, blue: 0, notes: [] as string[] }
 	for (const [pid, cs] of Object.entries(s.cards ?? {})) {
 		const me = s.pieces?.[pid]
-		if (!cs.ultimate || !me || me.kind !== 'hero' || !autoOn(s, pid) || !inZone(me.hex)) continue
+		if (!cs.ultimate || !me || me.kind !== 'hero' || !inZone(me.hex) || (me.team !== 'orange' && me.team !== 'blue')) continue
 		const ult = heroCards(cs.hero).find((c) => c.color === 'PURPLE')
-		if (RE_ARMY.test(textOf(ult)) && (me.team === 'orange' || me.team === 'blue')) out[me.team]++
+		if (RE_ARMY.test(textOf(ult))) { out[me.team]++; out.notes.push(`${ult!.name} counts as a minion`) }
+	}
+	const gone = new Set<string>()
+	for (const e of s.effects ?? []) {
+		const c = heroCards(e.hero)[e.idx], me = s.pieces?.[e.pid], r = RE_DOMINATE.exec(textOf(c))
+		if (!r || me?.kind !== 'hero') continue
+		const near = Object.values(s.pieces ?? {}).filter((p) => p.kind === 'minion' && p.team !== me.team && (p.team === 'orange' || p.team === 'blue') && inZone(p.hex) && !gone.has(p.id) && hexDist(p.hex, me.hex) === 1).slice(0, Number(r[1]))
+		for (const p of near) { gone.add(p.id); out[p.team as 'orange' | 'blue']-- }
+		if (near.length) out.notes.push(`${c.name}: ${near.length} minion${near.length > 1 ? 's' : ''} not counted`)
 	}
 	return out
+}
+
+// ── Initiative from the board: Tigerclaw's Poison marker, Xargatha's Metamorphosis ──
+const RE_POISON = /poison marker has (?:::\w+::\s*)?-(\d)\s*(?:::\w+::\s*)?initiative/i
+const RE_META = /gain .*\+1\s*(?:::\w+::\s*)?initiative for each enemy unit adjacent to you/i
+const isHeroPiece = (p: Pc | undefined): p is Pc => p?.kind === 'hero'
+/** the change to this player's initiative right now */
+export function boardInitiative(s: Pick<AutoS, 'cards' | 'pieces'>, pid: string): number {
+	const me = s.pieces?.[pid], cs = s.cards?.[pid]
+	let d = 0
+	for (const m of Object.values(s.pieces ?? {})) {
+		if (m.token !== 'marker_poison' || !m.attachedTo) continue
+		const on = s.pieces?.[m.attachedTo]
+		if (!isHeroPiece(on) || (on.id !== pid && on.owner !== pid)) continue
+		// −1 (Poisoned Dagger) or −2 (Poisoned Dart): whichever of the two its owner holds
+		const o = m.owner ? s.cards?.[m.owner] : undefined
+		const held = o ? [...o.hand, ...o.turns, o.pending, ...o.discard].map((i) => (i != null && i >= 0 ? RE_POISON.exec(textOf(heroCards(o.hero)[i])) : null)).filter((x) => !!x).map((x) => Number(x![1])) : []
+		d -= held.length ? Math.max(...held) : 1
+	}
+	if (cs?.ultimate && isHeroPiece(me)) {
+		const ult = heroCards(cs.hero).find((c) => c.color === 'PURPLE')
+		if (RE_META.test(textOf(ult))) d += Object.values(s.pieces ?? {}).filter((p) => (p.kind === 'minion' || p.kind === 'hero') && p.team !== me.team && hexDist(p.hex, me.hex) === 1).length
+	}
+	return d
+}
+
+// ── Min: Inner Strength / Perfect Self — "This round: Double your item bonuses." ──
+const RE_DOUBLE = /double your item bonuses/i
+/** keeps each player's `doubled` in step with the effect; null = nothing to change */
+export function syncDoubled(s: Pick<AutoS, 'cards' | 'effects'> & { battlePhase?: boolean; levelPhase?: boolean }): Record<string, PlayerCardState> | null {
+	let out: Record<string, PlayerCardState> | null = null
+	for (const [pid, cs] of Object.entries(s.cards ?? {})) {
+		const on = !s.battlePhase && !s.levelPhase && (s.effects ?? []).some((e) => e.pid === pid && e.hero === cs.hero && RE_DOUBLE.test(textOf(heroCards(e.hero)[e.idx])))
+		if (on !== !!cs.doubled) (out ??= { ...s.cards })[pid] = { ...cs, doubled: on || undefined }
+	}
+	return out
+}
+
+// ── Mrak: Stone Carapace / Rock Solid — "This round: If you would discard a card from your hand, you may discard this
+// card instead; you may discard this card to perform its defense action, as if it was in your hand." ──
+const RE_CARAPACE = /you may discard this card to perform its (?:::\w+::\s*)?defense action, as if it was in your hand/i
+/** a played card that may be discarded as if from the hand: resolved this round, or in play with its effect on */
+export function playedDefence(s: Pick<AutoS, 'cards' | 'effects'>, pid: string): number | null {
+	const cs = s.cards?.[pid]
+	if (!cs) return null
+	const ok = (i: number | null) => i != null && i >= 0 && RE_CARAPACE.test(textOf(heroCards(cs.hero)[i]))
+	const t = cs.turns.find(ok)
+	if (t != null) return t
+	return ok(cs.pending) && (s.effects ?? []).some((e) => e.pid === pid && e.hero === cs.hero && e.idx === cs.pending) ? cs.pending : null
 }

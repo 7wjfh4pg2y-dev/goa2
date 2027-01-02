@@ -39,6 +39,7 @@ export interface Battle {
 	blue: number
 	loser: Team | null
 	remove: number // minions the loser still has to take off
+	notes?: string[] // cards that changed the count
 }
 
 const other = (t: Team): Team => (t === 'orange' ? 'blue' : 'orange')
@@ -69,11 +70,12 @@ export function battleResult(s: Pick<MatchState, 'map' | 'lane' | 'pieces'> & Pa
 	const m = minionCount(s)
 	// heroes that count as minions in the battle (autocards: Brogan's One Man Army) — never removed: once the minions
 	// are gone the zone is empty and the other team pushes ('lose the push instead')
-	const x = s.cards ? battleExtras(s as MatchState, (h) => inZone(s, h)) : { orange: 0, blue: 0 }
+	// … and minions that don't count at all (Wuk's Claim / Assert Dominance)
+	const x = s.cards ? battleExtras(s as MatchState, (h) => inZone(s, h)) : { orange: 0, blue: 0, notes: [] }
 	const c = { orange: m.orange + x.orange, blue: m.blue + x.blue }
 	const loser: Team | null = c.orange < c.blue ? 'orange' : c.blue < c.orange ? 'blue' : null
 	const remove = loser ? Math.min(Math.abs(c.orange - c.blue), m[loser]) : 0
-	return { ...c, loser, remove }
+	return { ...c, loser, remove, ...(x.notes.length ? { notes: x.notes } : {}) }
 }
 
 /** Heavy minions are immune — can't be moved, defeated, removed or otherwise touched —
@@ -282,4 +284,4 @@ export function laneNotes(before: MatchState, patch: Partial<MatchState>): strin
 	return out
 }
 export const battleText = (b: Battle) =>
-	`minion battle — Atlanteans ${b.orange} : ${b.blue} Titans` + (b.loser && b.remove ? ` · ${teamName(b.loser)} remove ${b.remove}` : ' · no minions removed')
+	`minion battle — Atlanteans ${b.orange} : ${b.blue} Titans` + (b.loser && b.remove ? ` · ${teamName(b.loser)} remove ${b.remove}` : ' · no minions removed') + (b.notes?.length ? ` · ${b.notes.join(' · ')}` : '')

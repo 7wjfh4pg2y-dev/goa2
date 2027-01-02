@@ -41,7 +41,7 @@ export function itemLines(cs: PlayerCardState | undefined, stat: 'ATTACK' | 'DEF
 	if (made) out.push({ label: 'Item', value: made, pip: 'BRASS' })
 	// statDeltas is the source of truth; if it disagrees (an item stat this file doesn't know), show the difference
 	const want = statDeltas(cs)[key] ?? 0, have = out.reduce((a, l) => a + l.value, 0)
-	if (want !== have) out.push({ label: 'Items', value: want - have, pip: 'BRASS' })
+	if (want !== have) out.push({ label: cs.doubled ? 'Items doubled' : 'Items', value: want - have, pip: 'BRASS' })
 	return out
 }
 

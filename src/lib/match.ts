@@ -18,7 +18,7 @@ import { applyPower, syncPowers, takaHit, comicNewsOf, hasPower, isDouble, RZ, r
 import { teamName, aMinion } from './teams'
 import { hexCube, cubeDist } from './zones'
 import { hexNeighbours } from './board/hexgeo'
-import { attackBarred, defenceImmunity, defenceCard, RE_NO_MINION_MODS, textOf, saverFor, saveCards, giftOffer, actingCard, markOf, type Immune, type Saving } from './autocards'
+import { attackBarred, defenceImmunity, defenceCard, RE_NO_MINION_MODS, textOf, saverFor, saveCards, giftOffer, actingCard, markOf, type Immune, type Saving, syncDoubled, boardInitiative, playedDefence } from './autocards'
 import { tokenExpiry, sweepTokens, statusFrom, isTurret } from './tokens'
 import { expireEffects, type Effect } from './effects'
 import { startBattle, pushCheck, battleRemove, battleSettle, battleAuto, battleResult, laneNotes, heavyImmune, type Battle, type PushNews } from './battle'
@@ -218,6 +218,8 @@ export function applyCardReq(s: MatchState, req: CardReq): Partial<MatchState> {
 	}
 	// heroes defeated this round (War Drummer / Master Skald)
 	if (patch.lastDefeat && patch.lastDefeat.id !== s.lastDefeat?.id) patch.fallen = { round: s.round, n: (s.fallen?.round === s.round ? s.fallen.n : 0) + 1 }
+	const dbl = syncDoubled({ ...s, ...patch } as MatchState)
+	if (dbl) patch.cards = dbl
 	const next = { ...s, ...patch }
 	if (!Object.values(next.cards ?? {}).some((c) => hasPower(c.hero))) { const kept = req.kind === 'claim' ? null : keepActor(s, next as MatchState); return kept ? { ...patch, ...kept } : patch }
 	// Takahide's "after the attack" swap opens once his acting card has hit
@@ -385,12 +387,14 @@ function applyCardReqBase(s: MatchState, req: Exclude<CardReq, PowerReq>): Parti
 	// a card some race dropped out of every pile comes back (cardstate repairCards; a no-op when all is well)
 	const changed = next !== cs
 	next = repairCards(next)
+	// Mrak's Stone Carapace / Rock Solid, already played, is discarded as if from the hand: it answers both below
+	const asHand = req.kind === 'defend' || (req.kind === 'discardPlayed' && playedDefence(s, req.pid) === req.idx)
 	// a discard while forced to discard answers the demand (any card will do)
 	const fd = s.forced?.[req.pid]
-	if (req.kind === 'defend' && fd && changed) { const forced = { ...s.forced }; delete forced[req.pid]; return { cards: { ...cards, [req.pid]: next }, forced, lastClash: clashNews('force', fd.by, req.pid, 'defended', true) } }
+	if (asHand && fd && changed) { const forced = { ...s.forced }; delete forced[req.pid]; return { cards: { ...cards, [req.pid]: next }, forced, lastClash: clashNews('force', fd.by, req.pid, 'defended', true) } }
 	// a discard while being attacked is the defence: the defender may now answer Defended
 	const atk = s.attacks?.[req.pid]
-	if (req.kind === 'defend' && atk && changed) return { cards: { ...cards, [req.pid]: next }, attacks: { ...s.attacks, [req.pid]: { ...atk, defending: true, discarded: true, card: atk.card ?? req.idx } } }
+	if (asHand && atk && changed) return { cards: { ...cards, [req.pid]: next }, attacks: { ...s.attacks, [req.pid]: { ...atk, defending: true, discarded: true, card: atk.card ?? req.idx } } }
 	return { cards: { ...cards, [req.pid]: next } }
 }
 
@@ -1744,8 +1748,10 @@ export function joinMatch(
 			const sync = syncPowers(after, powerCtx(after))
 			if (sync) Object.assign(after, sync)
 		}
+		const dbl = 'effects' in patch || 'battlePhase' in patch ? syncDoubled(after) : null
+		if (dbl) after.cards = dbl
 		// a move / token / host edit mid-turn never takes the turn away from the card acting (Tali's Ice, …)
-		if ('pieces' in patch || 'cards' in patch) { const kept = keepActor(before, after); if (kept) Object.assign(after, kept) }
+		if (dbl || 'pieces' in patch || 'cards' in patch) { const kept = keepActor(before, after); if (kept) Object.assign(after, kept) }
 		recordHistory(before, after)
 		local = after
 		state.set(local)
@@ -2348,7 +2354,8 @@ export function cardInitiative(s: MatchState, pid: string, of?: number): number 
 	return v == null ? null : v + (statDeltas(cs).init ?? 0) + adj.delta
 }
 /** Card text that changes a player's initiative this turn: Hanu's Hurry up! (`printed` = 11 while the card it was
- *  set on is still the one in play) and Tali's Ice tokens (−1 for every Ice token of an ENEMY Tali next to the hero) */
+ *  set on is still the one in play), Tali's Ice tokens (−1 for every Ice token of an ENEMY Tali next to the hero),
+ *  Tigerclaw's Poison and Xargatha's Metamorphosis (autocards boardInitiative) */
 export function iniAdjust(s: Pick<MatchState, 'cards' | 'pieces' | 'hurry' | 'round' | 'turn'>, pid: string): { printed?: number; delta: number } {
 	const cs = s.cards?.[pid]
 	const h = s.hurry?.[pid]
@@ -2360,6 +2367,7 @@ export function iniAdjust(s: Pick<MatchState, 'cards' | 'pieces' | 'hurry' | 'ro
 		for (const p of Object.values(s.pieces ?? {}))
 			if (p.kind === 'token' && p.token === 'token_ice' && near.has(p.hex) && p.owner && s.cards?.[p.owner]?.hero === 'tali' && s.pieces?.[p.owner]?.team !== me.team) delta--
 	}
+	delta += boardInitiative(s, pid)
 	return { printed, delta }
 }
 /** Hanu's Hurry up!: is this player's card acting now the one that sets an initiative to 11? */

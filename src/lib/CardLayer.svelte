@@ -39,6 +39,7 @@
 	import CardBanner from '$lib/CardBanner.svelte';
 	import TurnSlot from '$lib/cards/TurnSlot.svelte';
 	import PlayerIcon from '$lib/PlayerIcon.svelte';
+	import { playedDefence } from '$lib/autocards';
 	import { heroCards, heroName, heroTitle, heroStat } from '$lib/cards/deck';
 	import { heroAvatar, heroLogo, heroSplash } from '$lib/heroes';
 	import { detectDuration, endOf, effectLabel, DUR_LABEL, type Effect, type EffectDur } from '$lib/effects';
@@ -800,6 +801,9 @@
 		if (hud2 || phone2) { playedArm = a; armed = null; return; }
 		runPlayed(a);
 	}
+	// Mrak: his played Stone Carapace / Rock Solid can answer an attack or a forced discard (autocards playedDefence)
+	$: mrakPlayed = myAttack || myForced ? playedDefence($ms, clientId) : null;
+	function armMrak() { if (mrakPlayed != null && mine) { playedArm = { pid: clientId, idx: mrakPlayed, hid: mine.hero, kind: 'discard' }; armed = null; } }
 	function runPlayed(a: { pid: string; idx: number; kind: 'retrieve' | 'discard' }) {
 		session.cardAction({ kind: a.kind === 'retrieve' ? 'retrievePlayed' : 'discardPlayed', pid: a.pid, idx: a.idx });
 		playedArm = null;
@@ -1280,8 +1284,12 @@
 		// attacked: Defeated until you discard a card (your defence); then the ring splits — Defended | Defeated
 		if (myAttack) return myAttack.discarded
 			? { label: 'Defended', kind: 'team', split: { left: { label: rzCrowdOn ? `Defended +${rzCrowd}` : 'Defended', run: () => answerAttack('defended') }, right: { label: 'Defeated', run: () => answerAttack('defeated') } } }
+			: mrakPlayed != null ? { label: 'Defend', kind: 'team', split: { left: { label: 'Defend', run: armMrak }, right: { label: 'Defeated', run: () => answerAttack('defeated') } } }
 			: { label: 'Defeated', sub: temporal ? 'Defend with Initiative' : rzCrowdOn ? `Crowd Control +${rzCrowd}` : undefined, subShort: rzCrowdOn && !temporal ? `+${rzCrowd}` : undefined, kind: 'bad', run: () => answerAttack('defeated') };
 		// forced to discard: pick a card (it arms Discard, above); "…or die" can also take the defeat
+		if (myForced && mrakPlayed != null && !forcedColor) { const nm = heroCards(mine?.hero ?? '')[mrakPlayed]?.name ?? 'Played card'; return myForced.die
+			? { label: 'Discard', kind: 'team', split: { left: { label: 'Discard', run: armMrak }, right: { label: 'Defeated', run: () => forceAnswer(clientId, 'defeated') } } }
+			: { label: 'Discard', sub: `or ${nm}`, subShort: nm, kind: 'go', run: armMrak }; }
 		if (myForced) return myForced.die
 			? { label: 'Defeated', sub: 'or discard', kind: 'bad', run: () => forceAnswer(clientId, 'defeated') }
 			: forcedColor ? (hasForcedColor ? { label: 'Discard', sub: `A ${colName(forcedColor)} card`, subShort: colName(forcedColor), kind: 'wait', cancel: () => forceAnswer(clientId, 'cancel') } : { label: `No ${colName(forcedColor)}`, sub: 'card to discard', kind: 'go', run: () => forceAnswer(clientId, 'none') })
